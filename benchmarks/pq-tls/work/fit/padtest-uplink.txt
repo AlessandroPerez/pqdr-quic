@@ -1,0 +1,16 @@
+20/20000/1000 none   strict     L1-classical  n=  20 ttfb p50    66.0 p90    66.1 >1RTT   
+20/20000/1000 none   strict     L5-pq         n=  20 ttfb p50   130.1 p90   130.6 >1RTT 10
+20/20000/1000 none   lax        L1-classical  n=  20 ttfb p50    66.0 p90    66.1 >1RTT   
+20/20000/1000 none   lax        L5-pq         n=  20 ttfb p50   109.1 p90   109.9 >1RTT 10
+20/20000/1000 none   p5         L1-classical  n=  20 ttfb p50    84.7 p90    84.8 >1RTT   
+20/20000/1000 none   p5         L5-pq         n=  20 ttfb p50   117.3 p90   117.3 >1RTT 10
+20/20000/1000 none   p10        L1-classical  n=  20 ttfb p50   134.4 p90   134.4 >1RTT   
+20/20000/1000 none   p10        L5-pq         n=  20 ttfb p50   167.0 p90   167.2 >1RTT 10
+20/20000/2500 none   strict     L1-classical  n=  20 ttfb p50    51.5 p90    51.6 >1RTT   
+20/20000/2500 none   strict     L5-pq         n=  20 ttfb p50   103.1 p90   103.7 >1RTT 10
+20/20000/2500 none   lax        L1-classical  n=  20 ttfb p50    51.5 p90    51.6 >1RTT   
+20/20000/2500 none   lax        L5-pq         n=  20 ttfb p50    69.1 p90    69.8 >1RTT 10
+20/20000/2500 none   p5         L1-classical  n=  20 ttfb p50    51.5 p90    51.6 >1RTT   
+20/20000/2500 none   p5         L5-pq         n=  20 ttfb p50    69.0 p90    70.0 >1RTT 10
+20/20000/2500 none   p10        L1-classical  n=  20 ttfb p50    66.2 p90    66.2 >1RTT   
+20/20000/2500 none   p10        L5-pq         n=  20 ttfb p50    84.2 p90    84.3 >1RTT 10

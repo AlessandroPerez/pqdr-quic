@@ -1,0 +1,22 @@
+[package]
+name = "pq-tls-harness"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "BSD-2-Clause"
+description = "HTTP/3 client and server for the post-quantum TLS over QUIC benchmark, built on unmodified quiche"
+
+# A workspace of its own, so that the quiche repository's workspace stays as
+# upstream has it.
+[workspace]
+
+[dependencies]
+# Upstream quiche, unmodified. Its default feature uses BoringSSL through the
+# `boring` crate, the version of which (5.x) also has ML-KEM and ML-DSA.
+quiche = { path = "../../../quiche" }
+boring = "5"
+mio = { version = "1", features = ["net", "os-poll"] }
+url = "2"
+
+[profile.release]
+debug = true

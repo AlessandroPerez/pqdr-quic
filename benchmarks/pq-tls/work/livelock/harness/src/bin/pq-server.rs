@@ -1,0 +1,481 @@
+// Copyright (C) 2019, Cloudflare, Inc.
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are
+// met:
+//
+//     * Redistributions of source code must retain the above copyright notice,
+//       this list of conditions and the following disclaimer.
+//
+//     * Redistributions in binary form must reproduce the above copyright
+//       notice, this list of conditions and the following disclaimer in the
+//       documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+// IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+// CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+// PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+// PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+// LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+// NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+// SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+//! HTTP/3 file server for the benchmark, adapted from quiche's
+//! `examples/http3-server.rs`. Changes: TLS settings and certificate chain
+//! from the command line (through `Config::with_boring_ssl_ctx_builder`),
+//! the transport settings of the benchmark, packets sent at the times
+//! quiche's pacer gives them (`--pacing`), no stateless Retry, files served
+//! from `--root`.
+
+use std::collections::HashMap;
+use std::net;
+
+use boring::ssl::SslFiletype;
+use pq_tls_harness::*;
+use quiche::h3::NameValue;
+
+const USAGE: &str = "Usage: pq-server [options]
+
+  --listen ADDR        Address to listen on [default: 127.0.0.1:4433]
+  --chain FILE         Certificate chain, leaf first (PEM)
+  --key FILE           Private key of the leaf (PEM)
+  --root DIR           Directory to serve files from
+  --groups LIST        Key exchange groups to accept
+                       [default: X25519MLKEM768:MLKEM1024:X25519:P-256:P-384:P-521]
+  --sigalgs LIST       Signature algorithms to sign with, e.g. mldsa65
+  --idle-timeout MS    Idle timeout [default: 30000]";
+
+struct PartialResponse {
+    headers: Option<Vec<quiche::h3::Header>>,
+
+    body: Vec<u8>,
+
+    written: usize,
+}
+
+struct Client {
+    conn: quiche::Connection,
+
+    http3_conn: Option<quiche::h3::Connection>,
+
+    partial_responses: HashMap<u64, PartialResponse>,
+
+    /// The destination connection ID of the client's first Initial
+    /// packets, which it keeps using until it hears from the server.
+    original_dcid: quiche::ConnectionId<'static>,
+
+    /// A packet waiting for its pacing time.
+    paced: Option<Paced>,
+}
+
+fn main() {
+    let args = Args::parse(&format!("{USAGE}\n{KNOB_USAGE}"));
+    let knobs = Knobs::from_args(&args);
+
+    let listen = args.get("listen").unwrap_or("127.0.0.1:4433");
+    let root = args.required("root").to_string();
+
+    let mut buf = [0; 65535];
+    let mut out = vec![0; knobs.payload];
+
+    let mut poll = mio::Poll::new().unwrap();
+    let mut events = mio::Events::with_capacity(1024);
+
+    let mut socket = mio::net::UdpSocket::bind(listen.parse().unwrap()).unwrap();
+    poll.registry()
+        .register(&mut socket, mio::Token(0), mio::Interest::READABLE)
+        .unwrap();
+
+    let mut tls = tls_context(
+        args.get("groups")
+            .unwrap_or("X25519MLKEM768:MLKEM1024:X25519:P-256:P-384:P-521"),
+        args.required("sigalgs"),
+    );
+    tls.set_certificate_chain_file(args.required("chain"))
+        .expect("cannot load certificate chain");
+    tls.set_private_key_file(args.required("key"), SslFiletype::PEM)
+        .expect("cannot load private key");
+
+    let mut config = quiche::Config::with_boring_ssl_ctx_builder(
+        quiche::PROTOCOL_VERSION,
+        tls,
+    )
+    .unwrap();
+
+    config
+        .set_application_protos(quiche::h3::APPLICATION_PROTOCOL)
+        .unwrap();
+
+    config.set_max_idle_timeout(args.number("idle-timeout", 30_000));
+    config.set_initial_max_data(100_000_000);
+    config.set_initial_max_stream_data_bidi_local(100_000_000);
+    config.set_initial_max_stream_data_bidi_remote(100_000_000);
+    config.set_initial_max_stream_data_uni(100_000_000);
+    config.set_initial_max_streams_bidi(100);
+    config.set_initial_max_streams_uni(100);
+    config.set_disable_active_migration(true);
+    knobs.apply(&mut config);
+
+    let h3_config = quiche::h3::Config::new().unwrap();
+
+    // Connections by the server's connection ID, and the server's connection
+    // ID by the client's original destination connection ID.
+    let mut clients: HashMap<quiche::ConnectionId<'static>, Client> =
+        HashMap::new();
+    let mut by_original_dcid: HashMap<
+        quiche::ConnectionId<'static>,
+        quiche::ConnectionId<'static>,
+    > = HashMap::new();
+
+    let local_addr = socket.local_addr().unwrap();
+
+    loop {
+        let timeout = clients
+            .values()
+            .filter_map(|c| c.conn.timeout())
+            .chain(clients.values().filter_map(|c| c.paced.as_ref()).map(Paced::wait))
+            .min();
+
+        poll.poll(&mut events, timeout).unwrap();
+
+        'read: loop {
+            if events.is_empty() {
+                clients.values_mut().for_each(|c| c.conn.on_timeout());
+
+                break 'read;
+            }
+
+            let (len, from) = match socket.recv_from(&mut buf) {
+                Ok(v) => v,
+
+                Err(e) => {
+                    if e.kind() == std::io::ErrorKind::WouldBlock {
+                        break 'read;
+                    }
+
+                    panic!("recv() failed: {e:?}");
+                },
+            };
+
+            let pkt_buf = &mut buf[..len];
+
+            let hdr = match quiche::Header::from_slice(
+                pkt_buf,
+                quiche::MAX_CONN_ID_LEN,
+            ) {
+                Ok(v) => v,
+
+                Err(_) => continue 'read,
+            };
+
+            let dcid = hdr.dcid.clone().into_owned();
+            let scid = if clients.contains_key(&dcid) {
+                dcid
+            } else if let Some(scid) = by_original_dcid.get(&dcid) {
+                scid.clone()
+            } else {
+                if hdr.ty != quiche::Type::Initial {
+                    continue 'read;
+                }
+
+                if !quiche::version_is_supported(hdr.version) {
+                    let len = quiche::negotiate_version(
+                        &hdr.scid,
+                        &hdr.dcid,
+                        &mut out,
+                    )
+                    .unwrap();
+
+                    send(&socket, &out[..len], from);
+                    continue 'read;
+                }
+
+                // No stateless Retry: the server answers the first Initial
+                // directly, under the anti-amplification limit, as servers
+                // usually do when not under attack.
+                let scid = random_cid();
+                let mut conn =
+                    quiche::accept(&scid, None, local_addr, from, &mut config)
+                        .unwrap();
+
+                if let Ok(dir) = std::env::var("QLOGDIR") {
+                    let f = std::fs::File::create(format!(
+                        "{dir}/server-{}.sqlog",
+                        hex(&dcid)
+                    ))
+                    .unwrap();
+                    conn.set_qlog_with_level(
+                        Box::new(f),
+                        "server".into(),
+                        "server".into(),
+                        quiche::QlogLevel::Extra,
+                    );
+                }
+
+                by_original_dcid.insert(dcid.clone(), scid.clone());
+                clients.insert(scid.clone(), Client {
+                    conn,
+                    http3_conn: None,
+                    partial_responses: HashMap::new(),
+                    original_dcid: dcid,
+                    paced: None,
+                });
+
+                scid
+            };
+
+            let client = clients.get_mut(&scid).unwrap();
+
+            let recv_info = quiche::RecvInfo {
+                to: local_addr,
+                from,
+            };
+
+            if client.conn.recv(pkt_buf, recv_info).is_err() {
+                continue 'read;
+            }
+
+            if (client.conn.is_in_early_data() || client.conn.is_established()) &&
+                client.http3_conn.is_none()
+            {
+                client.http3_conn = Some(
+                    quiche::h3::Connection::with_transport(
+                        &mut client.conn,
+                        &h3_config,
+                    )
+                    .unwrap(),
+                );
+            }
+
+            if client.http3_conn.is_some() {
+                for stream_id in client.conn.writable() {
+                    handle_writable(client, stream_id);
+                }
+
+                loop {
+                    let http3_conn = client.http3_conn.as_mut().unwrap();
+
+                    match http3_conn.poll(&mut client.conn) {
+                        Ok((
+                            stream_id,
+                            quiche::h3::Event::Headers { list, .. },
+                        )) => {
+                            handle_request(
+                                &mut client.conn,
+                                http3_conn,
+                                stream_id,
+                                &list,
+                                &mut client.partial_responses,
+                                &root,
+                            );
+                        },
+
+                        Ok(_) => (),
+
+                        Err(quiche::h3::Error::Done) => break,
+
+                        Err(_) => break,
+                    }
+                }
+            }
+        }
+
+        for client in clients.values_mut() {
+            // A packet waiting for its pacing time holds back the rest.
+            if let Some(paced) = &client.paced {
+                if !paced.is_due() {
+                    continue;
+                }
+
+                send(&socket, &paced.data, paced.to);
+                client.paced = None;
+            }
+
+            loop {
+                let (write, send_info) = match client.conn.send(&mut out) {
+                    Ok(v) => v,
+
+                    Err(quiche::Error::Done) => break,
+
+                    Err(_) => {
+                        client.conn.close(false, 0x1, b"fail").ok();
+                        break;
+                    },
+                };
+
+                if Paced::must_wait(knobs.pacing, send_info.at) {
+                    client.paced = Some(Paced {
+                        data: out[..write].to_vec(),
+                        to: send_info.to,
+                        at: send_info.at,
+                    });
+                    break;
+                }
+
+                send(&socket, &out[..write], send_info.to);
+            }
+        }
+
+        clients.retain(|_, c| {
+            if c.conn.is_closed() {
+                by_original_dcid.remove(&c.original_dcid);
+            }
+
+            !c.conn.is_closed()
+        });
+    }
+}
+
+fn send(socket: &mio::net::UdpSocket, buf: &[u8], to: net::SocketAddr) {
+    while let Err(e) = socket.send_to(buf, to) {
+        if e.kind() != std::io::ErrorKind::WouldBlock {
+            panic!("send() failed: {e:?}");
+        }
+    }
+}
+
+fn handle_request(
+    conn: &mut quiche::Connection, http3_conn: &mut quiche::h3::Connection,
+    stream_id: u64, headers: &[quiche::h3::Header],
+    partial_responses: &mut HashMap<u64, PartialResponse>, root: &str,
+) {
+    conn.stream_shutdown(stream_id, quiche::Shutdown::Read, 0)
+        .ok();
+
+    let (headers, body) = build_response(root, headers);
+
+    match http3_conn.send_response(conn, stream_id, &headers, false) {
+        Ok(v) => v,
+
+        Err(quiche::h3::Error::StreamBlocked) => {
+            let response = PartialResponse {
+                headers: Some(headers),
+                body,
+                written: 0,
+            };
+
+            partial_responses.insert(stream_id, response);
+            return;
+        },
+
+        Err(_) => return,
+    }
+
+    let written = match http3_conn.send_body(conn, stream_id, &body, true) {
+        Ok(v) => v,
+
+        Err(quiche::h3::Error::Done) => 0,
+
+        Err(_) => return,
+    };
+
+    if written < body.len() {
+        let response = PartialResponse {
+            headers: None,
+            body,
+            written,
+        };
+
+        partial_responses.insert(stream_id, response);
+    }
+}
+
+/// Builds an HTTP/3 response given a request.
+fn build_response(
+    root: &str, request: &[quiche::h3::Header],
+) -> (Vec<quiche::h3::Header>, Vec<u8>) {
+    let mut file_path = std::path::PathBuf::from(root);
+    let mut path = std::path::Path::new("");
+    let mut method = None;
+
+    for hdr in request {
+        match hdr.name() {
+            b":path" =>
+                path = std::path::Path::new(
+                    std::str::from_utf8(hdr.value()).unwrap(),
+                ),
+
+            b":method" => method = Some(hdr.value()),
+
+            _ => (),
+        }
+    }
+
+    let (status, body) = match method {
+        Some(b"GET") => {
+            for c in path.components() {
+                if let std::path::Component::Normal(v) = c {
+                    file_path.push(v)
+                }
+            }
+
+            match std::fs::read(file_path.as_path()) {
+                Ok(data) => (200, data),
+
+                Err(_) => (404, b"Not Found!".to_vec()),
+            }
+        },
+
+        _ => (405, Vec::new()),
+    };
+
+    let headers = vec![
+        quiche::h3::Header::new(b":status", status.to_string().as_bytes()),
+        quiche::h3::Header::new(b"server", b"quiche"),
+        quiche::h3::Header::new(
+            b"content-length",
+            body.len().to_string().as_bytes(),
+        ),
+    ];
+
+    (headers, body)
+}
+
+/// Handles newly writable streams.
+fn handle_writable(client: &mut Client, stream_id: u64) {
+    let conn = &mut client.conn;
+    let http3_conn = &mut client.http3_conn.as_mut().unwrap();
+
+    if !client.partial_responses.contains_key(&stream_id) {
+        return;
+    }
+
+    let resp = client.partial_responses.get_mut(&stream_id).unwrap();
+
+    if let Some(ref headers) = resp.headers {
+        match http3_conn.send_response(conn, stream_id, headers, false) {
+            Ok(_) => (),
+
+            Err(_) => return,
+        }
+    }
+
+    resp.headers = None;
+
+    let body = &resp.body[resp.written..];
+
+    let written = match http3_conn.send_body(conn, stream_id, body, true) {
+        Ok(v) => v,
+
+        Err(quiche::h3::Error::Done) => 0,
+
+        Err(_) => {
+            client.partial_responses.remove(&stream_id);
+            return;
+        },
+    };
+
+    resp.written += written;
+
+    if resp.written == resp.body.len() {
+        client.partial_responses.remove(&stream_id);
+    }
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
