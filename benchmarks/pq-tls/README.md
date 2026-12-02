@@ -396,6 +396,9 @@ cd benchmarks/pq-tls
 ./run.py knobs --reps-scale 0.05                 # a quick check
 ./analyze.py results/*.csv --out results/report.md
 ./plot.py                                        # bar charts, see below
+./plot_transition.py                             # the four summary figures
+./plot_literature.py                             # prior work's forms
+harness/target/release/crypto-speed              # the primitives' timings
 ```
 
 The results in this branch are committed compressed: `xz -dk
@@ -420,13 +423,50 @@ quiche, `boring` and `boring-sys`, the kernel and the CPU. `analyze.py` turns
 one or more CSV files into Markdown tables.
 
 `plot.py` (needs matplotlib and numpy) draws the `webpki` timings as bar
-charts in `results/plots/`. It draws one figure per strategy and metric: TTFB
-of the 1 KB response and TTLB of the 1 MB one (`--ttfb-size` and
-`--ttlb-size` choose others). Each figure has a panel per path, with bars
-grouped by security level. A bar is the median, its whisker ± 1 standard
-deviation, and two markers give the 90th and 99th percentiles. A path's y-axis
-is the same in every strategy's figure. `webpki-stats.csv` holds the numbers
-behind the charts.
+charts in `results/plots/`, with the strategies side by side. There is one
+figure per metric: TTFB of the 1 KB response and TTLB of the 1 MB one
+(`--ttfb-size` and `--ttlb-size` choose others).
+
+- **Layout:** a row per suite kind (classical, PQ key exchange, full PQ) and a
+  column per path. Within each security level, the five strategies stand in
+  the same order and color.
+- **Marks:** a bar is the median, its whisker ± 1 standard deviation, and two
+  markers give the 90th and 99th percentiles. In the PQ rows, a line over
+  each bar marks the classical suite's median under the same strategy.
+- **Axes:** a path's panels share their y-axis.
+
+`webpki-stats.csv` holds the numbers behind the charts.
+
+`plot_transition.py` (same requirements, after `plot.py`) draws four figures,
+`results/plots/transition-*`, on what QUIC needs for post-quantum TLS:
+
+1. **The flights:** each suite's server flight against the amplification
+   budgets and initial windows.
+2. **Round trips:** handshake round trips per suite and strategy.
+3. **Extra TTFB:** each PQ suite's extra TTFB over classical under strict,
+   per strategy and path.
+4. **Stall rates:** under loss, per strategy and per limit.
+
+`plot_literature.py` (same requirements, after `plot.py`) draws the data in
+the forms the prior work uses (see
+[LITERATURE.md](LITERATURE.md#how-results-are-presented)), as
+`results/plots/literature-*`:
+
+1. **Response size:** the extra TTLB of full PQ over classical, in percent,
+   against the response size (as Kampanakis & Childs-Klein, Figs. 10 and
+   12). The baseline is the classical suite of the same level under the same
+   strategy, so the line shows PQ's cost alone.
+2. **Loss rate:** the median TTFB against the loss rate, with 95% intervals
+   (as Raavi et al., Fig. 2).
+3. **Distribution:** CDFs of the TTFB at one loss rate (`--cdf-loss`,
+   default `bern5`), on a logit y-axis so the slowest few percent show.
+
+Under loss, failed runs count as the slowest instead of being dropped.
+`literature-loss-stats.csv` holds the numbers behind figures 2 and 3, for
+every loss model, the bursty ones included.
+
+`harness/target/release/crypto-speed` times the handshake's public-key
+operations in the same BoringSSL (see [On lan](#on-lan-the-cryptography)).
 
 ## quiche and the harness
 
@@ -478,6 +518,11 @@ behind the charts.
     packets, and the connection's state and error codes. Such runs count as
     failed.
 
+- **crypto-speed** (`harness/src/bin/crypto-speed.rs`) calls BoringSSL
+  through `boring-sys`. It times key generation, key agreement or
+  encapsulation, signing and verification for X25519, Ed25519, P-256/384/521,
+  ML-KEM-768/1024 and ML-DSA-44/65/87.
+
 quiche sends at most 1200-byte datagrams until the handshake completes,
 whatever the configured payload size
 (`Connection::max_send_udp_payload_size`), so during the handshake the
@@ -499,6 +544,53 @@ Where to find the results:
   each experiment in `results/*.json`.
 - The bar charts of the `webpki` timings are in [results/plots](results/plots).
 - `results/daily-*.md` are the reports written while the runs progressed.
+
+The four figures below summarize what QUIC needs for post-quantum TLS
+(`plot_transition.py`):
+
+![The server's handshake flight against the amplification budgets and initial windows](results/plots/transition-1-flight.png)
+
+![Handshake round trips per suite and strategy](results/plots/transition-2-round-trips.png)
+
+![Extra TTFB of PQ suites over classical under strict, per strategy and path](results/plots/transition-3-ttfb.png)
+
+![Stalled handshakes under loss, per strategy and per limit](results/plots/transition-4-stalls.png)
+
+The same data in the forms the prior work uses (`plot_literature.py`; see
+[LITERATURE.md](LITERATURE.md#how-results-are-presented)):
+
+![Extra TTLB of full PQ over classical against the response size, per strategy and path](results/plots/literature-1-size.png)
+
+- **Response size:** with the window raised (lax, padded, retry), full PQ adds
+  under 10% to the time to last byte at every size on broadband, lte and
+  longhaul. On those paths, under strict, it adds 50-98% at 1 KB, and still
+  9-24% at 1 MB.
+  - token, limited only by the window, behaves like Kampanakis &
+    Childs-Klein's TCP with a window of 10 (their Fig. 4b): its extra round
+    trip is gone by 100 KB on broadband and longhaul.
+  - On slow4g sending the larger flight takes time under every strategy,
+    but its share falls to 1-5% at 1 MB.
+  - Kampanakis & Childs-Klein measured 4-5% at 300 KiB over 1 Mbit/s with a
+    window of 20 (Table II).
+
+![Median TTFB against the loss rate, per strategy](results/plots/literature-2-loss.png)
+
+- **Loss rate:**
+  - Up to 3% loss, lax and padded keep L1-pq's median at its no-loss value,
+    below strict's and token's.
+  - At 10%, strict and retry have the highest medians, for both PQ suites on
+    every path.
+  - Up to 5% loss, the classical and PQ-key-exchange medians differ only by
+    retry's extra round trip; at 10% they spread.
+
+![CDFs of TTFB at 5% loss, per strategy](results/plots/literature-3-cdf.png)
+
+- **Distribution at 5% loss:** the strategies differ most in the tail.
+  - Under strict and token, 2-4% of L1-pq handshakes never finished within
+    60 s; under lax, padded and retry, none failed.
+  - Under strict, 3-4% of L5-pq handshakes took over 10 s, against 1% or
+    less under the other strategies.
+  - The classical and PQ-key-exchange suites have no such tail.
 
 ### Round trips
 
@@ -551,9 +643,9 @@ TTFB of a 1 KB response, full PQ against classical at the same level
 
 - **What remains under lax and padded is the time to send the flight** over
   the rate-limited paths: 12 Mbit/s on lte, 1.6 Mbit/s on slow4g.
-- **On lan, the differences are CPU time**, a few milliseconds. BoringSSL's
-  ECDSA P-384 and P-521 are slower than ML-DSA-65 and -87, so full PQ beats
-  classical at levels 3 and 5.
+- **On lan, the differences are CPU time**, a few milliseconds. Full PQ beats
+  classical at levels 3 and 5 only because BoringSSL computes P-384 and P-521
+  slowly (see [On lan](#on-lan-the-cryptography)).
 - **A window of 30 also shortens large responses.** The 1 MB TTLB under lax
   drops by these amounts against strict:
 
@@ -574,6 +666,52 @@ TTFB of a 1 KB response, full PQ against classical at the same level
     byte takes the same time for every suite.
   - The code path is confirmed, and the timings fit it, but this hasn't been
     traced per run.
+
+### On lan: the cryptography
+
+On lan, full PQ is faster than classical at levels 3 and 5 (L5: 3.5 against
+12.6 ms TTFB), but slower at level 1 (2.4 against 1.3 ms). `crypto-speed`
+shows why. It times each operation in microseconds, in the benchmark's
+BoringSSL, on the machine that ran the benchmark (a QEMU virtual CPU):
+
+| | keygen | ECDH / decap | encap | sign | verify |
+|---|---|---|---|---|---|
+| X25519, Ed25519 | 27 | 43 | | 28 | 56 |
+| P-256 | 12 | 62 | | 25 | 73 |
+| P-384 | 501 | 541 | | 585 | 578 |
+| P-521 | 1,266 | 1,369 | | 1,484 | 1,468 |
+| ML-KEM-768 / -1024 | 36 / 53 | 33 / 43 | 22 / 28 | | |
+| ML-DSA-44 / -65 / -87 | | | | 262 / 398 / 478 | 69 / 110 / 182 |
+
+A handshake needs these operations:
+
+- the client's key share and the server's (two keygens, or one keygen and
+  one encapsulation);
+- two key agreements (or one decapsulation);
+- the server's CertificateVerify signature;
+- three verifications by the client: the two certificates and
+  CertificateVerify. The SCTs are not checked.
+
+Summed per suite, these account for the lan TTFB:
+
+| Suite | Cryptography | lan TTFB | Rest |
+|---|---|---|---|
+| L1-classical | 0.34 ms | 1.3 ms | 1.0 ms |
+| L1-pq | 0.70 ms | 2.4 ms | 1.7 ms |
+| L3-classical | 4.40 ms | 5.5 ms | 1.1 ms |
+| L3-pq | 0.96 ms | 2.9 ms | 1.9 ms |
+| L5-classical | 11.16 ms | 12.6 ms | 1.4 ms |
+| L5-pq | 1.15 ms | 3.5 ms | 2.4 ms |
+
+- **The NIST curves above P-256 are slow in this BoringSSL.** Every P-521
+  operation costs about 1.4 ms, 20–100× more than P-256's, so most of
+  classical L3 and L5's time is ECDH and ECDSA.
+- **For full PQ, the cryptography is about 1 ms.** The rest grows with the
+  flight: encrypting, sending and receiving its 17–30 datagrams.
+- **The comparison at levels 3 and 5 is a property of BoringSSL, not of PQ.**
+  OpenSSL 4.1 computes P-521 2.5–4.6× faster on the same machine (sign 0.32
+  ms, verify 0.62 ms, ECDH 0.37 ms). Deployments rarely use P-384 or P-521.
+- **On the emulated paths these are a few milliseconds** against 60–800 ms.
 
 ### Handshakes that stall
 

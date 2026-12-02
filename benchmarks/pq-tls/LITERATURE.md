@@ -1,7 +1,8 @@
 # Literature basis for the benchmark parameters
 
 Sources for choosing response sizes, network paths, loss rates, repetitions
-and QUIC settings, collected in November 2026. [P] means read in the primary
+and QUIC settings, collected in November 2026, and for how the results are
+presented, collected in December 2026. [P] means read in the primary
 source, [S] secondary (someone citing it), [D] derived here. Items marked
 "unverified" could not be checked against a primary source.
 
@@ -294,6 +295,120 @@ Under 5% and 10% loss, padding beyond the exact fit did not help.
 - Report p50/p75/p90; p95/p99 need several thousand samples.
 - Interleave configurations to avoid drift between batches (Paquin;
   Cloudflare's second experiment).
+
+## How results are presented
+
+Collected in December 2026 from the papers' figures [P]. Paquin et al. could
+not be downloaded.
+
+**Kampanakis & Childs-Klein, MADWeb 2024** [P] (TLS over TCP):
+
+- Handshake time as grouped bars per percentile (50th, 75th, 90th):
+  classical against PQ chains of 8 and 16 KB, one panel per loss rate or
+  RTT (Figs. 3, 4a, 5a-b, 6).
+- The same as a % increase over classical (Figs. 5c, 7).
+- The TTLB % increase over classical against the response size (0-200 KiB),
+  one line per percentile, one panel per loss rate (Figs. 4b, 10, 12), and
+  at 300 KiB as tables (Tables II, III).
+- CDFs on linear axes: handshake time per chain size and loss rate (Fig. 8),
+  TTLB per loss rate (Figs. 13, 14).
+
+**Sikeridis et al., NDSS 2020** [P]:
+
+- Mean ± standard deviation bars per signature algorithm, for one and two
+  intermediates (Figs. 3, 7a).
+- Empirical CDFs (Figs. 4, 7b).
+- Cumulative bytes over 200 handshakes, and the mean certificate transfer
+  time (Figs. 6, 8).
+- Handshake time from clients around the world (Fig. 9); server connections
+  per second (Figs. 11, 12).
+
+**Raavi et al., ISC 2022** [P]: the mean with 95% confidence intervals per
+algorithm (Fig. 1); handshake time against the drop rate (0-40%), one line
+per algorithm, TCP/TLS and QUIC side by side (Fig. 2).
+
+**Montenegro, Rios, Bonilla, Computer Networks 2026** [P]:
+
+- Violin plots per key exchange, TLS and QUIC side by side, one figure per
+  security level (Figs. 3-5).
+- The same grouped by added delay, with tables of the coefficient of
+  variation, the share of outliers and a slope (Figs. 7-9).
+- Handshake bytes (Fig. 6).
+- Uniform loss (5, 10, 20%) as tables only: the change from no loss to 20%,
+  and a regression slope in ms per 1% loss (Tables 9, 10).
+- Gilbert-Elliott loss as violins on a log10 axis (Figs. 10, 11).
+
+https://www.nics.uma.es/wp-content/papers/Monte2026pqc.pdf
+
+**Sosnowski et al., CoNEXT 2023** [P]:
+
+- Medians only.
+- How far each key-agreement and signature pair's latency deviates from the
+  sum of its parts, as dot plots per level (Fig. 3).
+- Algorithms ranked by log latency (Fig. 4).
+- A white-box table of CPU cost and packets (Table 3).
+
+**Kempf et al., IFIP Networking 2024** [P]: boxplots (median, mean,
+quartiles) of goodput; tables of median TTFB and handshake packet counts;
+key sizes by NIST level.
+
+**Nawrocki et al., CoNEXT 2022** [P] (classical chains, measured on the
+Internet):
+
+- Handshake outcome (1-RTT, Retry, multi-RTT, amplifying) as stacked bars
+  against the client's Initial size (Fig. 3).
+- Certificate chain sizes as stacked horizontal bars, with dotted lines at
+  3× the Initial (Fig. 7).
+- A CDF of the amplification factor, with a line at 3×.
+
+**NIST NCCoE SP 1800-38C preliminary draft** [P] (s2n-quic):
+
+- QUIC connection time per configuration, with brackets marking "1 extra
+  RTT due to Initial Congestion Window / Amplification Protection" and the
+  65 ms pacing delay (Figs. 4, 5).
+- Fig. 5 crosses the amplification budget (3.6 or 20 KB), the initial window
+  (14 or 25 KB) and the initial RTT (333 or 50 ms).
+
+**Cloudflare** [P]:
+
+- "Sizing up post-quantum signatures" (2021): handshake time (weighted
+  median and 75th percentile) against added dummy kB, absolute and as %
+  slowdown over a control, showing the wall at about 40 kB; and missing
+  requests against added kB.
+- 2024 posts: signature tables normalized to a baseline algorithm.
+
+**Conventions** [D]:
+
+- Medians and percentiles (50th/75th/90th) are more common than means; means
+  appear with a standard deviation (Sikeridis) or a 95% interval (Raavi).
+- The PQ cost is shown as a % increase over a classical baseline on the same
+  stack.
+- Papers that measure both protocols put TLS-over-TCP and QUIC side by side.
+- No paper reports handshakes that stall; Montenegro counts outliers.
+
+**Used here** [D] (`plot.py`, `plot_transition.py`, `plot_literature.py`):
+
+- **plot.py:** `webpki-ttfb-1KB` and `webpki-ttlb-1MB` are Sikeridis's
+  mean ± std bars, but with the median, plus p90 and p99 markers.
+- **plot_transition.py:**
+  - `transition-1-flight` follows Nawrocki's Fig. 7: sizes against the
+    limits.
+  - `transition-2-round-trips` and `transition-3-ttfb` answer the question
+    of NCCoE's Figs. 4-5 (which setting removes which round trip), for five
+    strategies and four paths.
+  - `transition-4-stalls` has no counterpart.
+- **plot_literature.py:**
+  - `literature-1-size` is Kampanakis's Figs. 10 and 12, with lines per
+    strategy instead of percentile and panels per path instead of loss rate.
+  - `literature-2-loss` is Raavi's Fig. 2, with medians and their
+    distribution-free 95% intervals instead of means.
+  - `literature-3-cdf` is Kampanakis's Figs. 13-14 and Sikeridis's Fig. 4,
+    with time on a log axis and the y-axis on a logit scale, so the slowest
+    few percent show.
+
+**Not read**: Rigon et al., CNS 2025
+(https://researchr.org/publication/RigonFCF25); Souvatzidaki & Limniotis,
+Cryptography 9(4), 2025 (https://www.mdpi.com/2410-387X/9/4/73).
 
 ## Unverified
 

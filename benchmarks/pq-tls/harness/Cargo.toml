@@ -15,6 +15,9 @@ description = "HTTP/3 client and server for the post-quantum TLS over QUIC bench
 # `boring` crate, the version of which (5.x) also has ML-KEM and ML-DSA.
 quiche = { path = "../../../quiche" }
 boring = "5"
+# The raw BoringSSL API, for crypto-speed's timings of the primitives (the
+# same library `boring` links).
+boring-sys = "5"
 mio = { version = "1", features = ["net", "os-poll"] }
 url = "2"
 
