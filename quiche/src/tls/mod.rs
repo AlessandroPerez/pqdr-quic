@@ -50,6 +50,23 @@ const TLS1_3_VERSION: u16 = 0x0304;
 const TLS_ALERT_ERROR: u64 = 0x100;
 const INTERNAL_ERROR: u64 = 0x01;
 
+/// TLS key exchange groups, in order of preference: the post-quantum hybrid
+/// X25519MLKEM768 (ML-KEM-768 combined with X25519), then classical groups
+/// for peers without it.
+pub(crate) const DEFAULT_GROUPS: &str = "X25519MLKEM768:X25519:P-256";
+
+/// The groups a new context starts with.
+///
+/// quiche's own unit tests predate post-quantum key shares: they expect the
+/// client's whole ClientHello to fit in its first 1200-byte datagram, which
+/// an ML-KEM key share does not. They run with BoringSSL's classical
+/// defaults, which they were written for; tests of post-quantum handshakes
+/// set `DEFAULT_GROUPS` with `Context::set_groups_list()`.
+#[cfg(not(test))]
+const CONTEXT_GROUPS: &str = DEFAULT_GROUPS;
+#[cfg(test)]
+const CONTEXT_GROUPS: &str = "X25519:P-256:P-384";
+
 #[allow(non_camel_case_types)]
 #[repr(transparent)]
 struct SSL_METHOD {
@@ -142,11 +159,12 @@ impl Context {
 
             ctx.load_ca_certs()?;
 
-            // Configure post-quantum hybrid key exchange (X25519_MLKEM768) and fallbacks
-            // Try to set PQ groups, but don't fail if unsupported
-            let groups = ffi::CString::new("X25519_MLKEM768:X25519:P-256")
-                .map_err(|_| Error::TlsFail)?;
-            let _ = SSL_CTX_set1_groups_list(ctx.as_mut_ptr(), groups.as_ptr());
+            // Post-quantum hybrid key exchange first, classical fallbacks
+            // after it. BoringSSL rejects the whole list if any name is
+            // unknown, so the result must be checked: an earlier version
+            // asked for "X25519_MLKEM768" and silently kept BoringSSL's
+            // classical defaults.
+            ctx.set_groups_list(CONTEXT_GROUPS)?;
 
             // Use HIGH cipher suite list (includes both AES-GCM and ChaCha20-Poly1305)
             // TLS will negotiate the best cipher - typically AES-GCM with hardware acceleration
@@ -156,6 +174,16 @@ impl Context {
 
             Ok(ctx)
         }
+    }
+
+    /// Sets the key exchange groups to offer and accept, as a colon-separated
+    /// list of BoringSSL group names.
+    pub(crate) fn set_groups_list(&mut self, groups: &str) -> Result<()> {
+        let groups = ffi::CString::new(groups).map_err(|_| Error::TlsFail)?;
+
+        map_result(unsafe {
+            SSL_CTX_set1_groups_list(self.as_mut_ptr(), groups.as_ptr())
+        })
     }
 
     #[cfg(feature = "boringssl-boring-crate")]

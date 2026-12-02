@@ -57,6 +57,9 @@ fn pqdr_config(interval: Duration) -> Config {
     config.verify_peer(false);
     config.enable_pqdr_quic(true);
     config.set_pqdr_ratchet_interval(interval);
+    // Unit tests start with classical groups (see `tls::CONTEXT_GROUPS`);
+    // PQDR-QUIC tests use the post-quantum key exchange, as deployments do.
+    config.tls_ctx.set_groups_list(tls::DEFAULT_GROUPS).unwrap();
     config
 }
 
@@ -678,6 +681,35 @@ fn pqdr_first_ratchet_packets_lost() {
     run_until_epoch(&mut pipe, &mut counts, 2, 65535);
     assert_eq!(epoch(&pipe.client), epoch(&pipe.server));
     assert_healthy(&pipe, &counts);
+}
+
+#[test]
+fn hybrid_key_exchange_negotiated() {
+    // The TLS handshake uses the post-quantum hybrid, which makes the
+    // ClientHello span two datagrams.
+    let pipe = pqdr_pipe(Duration::from_secs(60));
+
+    assert_eq!(
+        pipe.client.handshake.curve().as_deref(),
+        Some("X25519MLKEM768")
+    );
+    assert_eq!(
+        pipe.server.handshake.curve().as_deref(),
+        Some("X25519MLKEM768")
+    );
+}
+
+#[test]
+fn default_groups_accepted() {
+    // BoringSSL rejects a list with an unknown name, such as the
+    // "X25519_MLKEM768" that an earlier version asked for, so that it kept
+    // its classical defaults.
+    let mut ctx = tls::Context::new().unwrap();
+    assert_eq!(ctx.set_groups_list(tls::DEFAULT_GROUPS), Ok(()));
+    assert_eq!(
+        ctx.set_groups_list("X25519_MLKEM768:X25519:P-256"),
+        Err(Error::TlsFail)
+    );
 }
 
 #[test]

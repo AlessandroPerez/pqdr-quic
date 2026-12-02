@@ -58,6 +58,7 @@ Together, these properties provide **continuous security**: compromise of any si
    - `KEY_RATCHET` frame type 0x40 exists in `frame.rs` but is deprecated and ignored; reception is silently dropped for backwards compatibility
 
 5. **Connection Integration** (`quiche/src/lib.rs`)
+   - TLS handshake with the post-quantum hybrid key exchange X25519MLKEM768, falling back to X25519 or P-256 for peers without it (`quiche/src/tls/mod.rs`)
    - Ratchet state initialized after TLS handshake
    - Timer-based epoch activation in the send path
    - Packet encryption using ratchet-derived keys
@@ -259,7 +260,7 @@ Upstream BoringSSL prefers AES-GCM in TLS 1.3 on CPUs with AES instructions, and
 - `quiche/src/crypto/mod.rs`: `PqdrAead` against a context set up for each packet (identical output for 300 packet lengths, each opens what the other sealed, a wrong key is rejected)
 - `quiche/src/crypto/boringssl.rs`: BoringSSL's ChaCha20-Poly1305 context holds nothing but its key, and the kept context holds a key only while a packet is sealed or opened
 - `quiche/src/crypto/ratchet.rs`: ratchet state machine unit tests (key agreement, out-of-order delivery, epoch switches with lost or reordered packets, forged packets, public key chunk positions and decoding)
-- `quiche/src/pqdr_tests.rs`: end-to-end tests over an in-memory client/server pipe, with epochs shortened via `Config::set_pqdr_ratchet_interval` (many epoch switches, ciphertext split over several packets, lost HANDSHAKE_DONE, tampered packets, lost and reordered packets at an epoch switch, the server's first ratchet-protected packets lost, three quarters of the public key chunks lost in every epoch, ChaCha20 negotiation)
+- `quiche/src/pqdr_tests.rs`: end-to-end tests over an in-memory client/server pipe, with epochs shortened via `Config::set_pqdr_ratchet_interval` (many epoch switches, ciphertext split over several packets, lost HANDSHAKE_DONE, tampered packets, lost and reordered packets at an epoch switch, the server's first ratchet-protected packets lost, three quarters of the public key chunks lost in every epoch, ChaCha20 negotiation, X25519MLKEM768 negotiation)
 
 Run tests:
 ```bash
@@ -426,6 +427,7 @@ PQDR-QUIC provides multiple layers of security:
 ### 1. Post-Quantum Security
 - **Achieved via**: ML-KEM-768 (NIST FIPS 203, security level 3)
 - **Protects against**: Quantum computer attacks using Shor's algorithm
+- **From the first packet**: the TLS handshake already uses the hybrid X25519MLKEM768, so epoch 0, whose keys come from the TLS exporter secret, is post-quantum too. (Earlier versions asked BoringSSL for the misspelled "X25519_MLKEM768"; BoringSSL rejected the list and the handshake used classical X25519.)
 - **Key exchange every 60 seconds** introduces fresh post-quantum entropy
 - Equivalent classical security: AES-192
 
