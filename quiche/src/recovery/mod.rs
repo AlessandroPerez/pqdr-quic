@@ -143,6 +143,7 @@ pub struct RecoveryConfig {
     pub unchecked_congestion_window: usize,
     pub enable_relaxed_loss_threshold: bool,
     pub enable_cubic_idle_restart_fix: bool,
+    pub loss_time_erratum_fix: bool,
 }
 
 impl RecoveryConfig {
@@ -161,6 +162,7 @@ impl RecoveryConfig {
             unchecked_congestion_window: config.unchecked_congestion_window,
             enable_relaxed_loss_threshold: config.enable_relaxed_loss_threshold,
             enable_cubic_idle_restart_fix: config.enable_cubic_idle_restart_fix,
+            loss_time_erratum_fix: config.loss_time_erratum_fix,
         }
     }
 
@@ -213,7 +215,6 @@ pub trait RecoveryOps {
     fn get_largest_acked_on_epoch(&self, epoch: packet::Epoch) -> Option<u64>;
     fn has_lost_frames(&self, epoch: packet::Epoch) -> bool;
     fn loss_probes(&self, epoch: packet::Epoch) -> usize;
-    #[cfg(test)]
     fn inc_loss_probes(&mut self, epoch: packet::Epoch);
     #[cfg(test)]
     fn lost_frames_count(&self, epoch: packet::Epoch) -> usize;

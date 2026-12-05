@@ -30,9 +30,15 @@
 //! with quiche's own `Config` setters).
 
 use std::collections::HashMap;
+use std::sync::Mutex;
 use std::time::Duration;
 use std::time::Instant;
 
+use std::io::Read;
+use std::io::Write;
+
+use boring::ssl::CertificateCompressionAlgorithm;
+use boring::ssl::CertificateCompressor;
 use boring::ssl::SslContextBuilder;
 use boring::ssl::SslMethod;
 
@@ -118,6 +124,25 @@ pub struct Knobs {
     /// Client only: datagrams to pad the first flight to (0: no padding).
     pub pad: usize,
 
+    /// Client only: what the padding datagrams are.
+    pub pad_with: PadWith,
+
+    /// Client only: send each datagram of the first flight at least this many
+    /// times (1: once), as copies counted in `pad`.
+    pub min_copies: usize,
+
+    /// Congestion control algorithm, by quiche's name for it.
+    pub cc: String,
+
+    /// Patched quiche only: PTOs also probe earlier spaces with data waiting.
+    pub stall_fix: bool,
+
+    /// Patched quiche only: the loss timer follows RFC 9002 erratum 9169.
+    pub loss_timer_fix: bool,
+
+    /// Patched quiche only: handshake datagrams follow the peer's size.
+    pub hs_datagram_peer: bool,
+
     /// Server only: answer each new client with a Retry, which validates its
     /// address before the handshake.
     pub retry: bool,
@@ -131,6 +156,22 @@ pub const KNOB_USAGE: &str =
   --pacing on|off      Send packets when quiche's pacer asks [default: on]
   --pad DATAGRAMS      Client: pad the first flight to this many 1200-byte
                        datagrams [default: 0, none]
+  --pad-with junk|copies
+                       Client: pad with undecryptable Handshake packets, or
+                       with copies of the first flight's datagrams
+                       [default: junk]
+  --min-copies N       Client: send each first-flight datagram at least N
+                       times, padding with copies [default: 1]
+  --cc NAME            Congestion control: cubic, reno, bbr2_gcongestion
+                       [default: cubic]
+  --stall-fix on|off   Patched quiche: PTOs also probe earlier packet number
+                       spaces with data waiting [default: off]
+  --loss-timer-fix on|off
+                       Patched quiche: the loss timer follows RFC 9002
+                       erratum 9169 [default: off]
+  --hs-datagram 1200|peer
+                       Patched quiche: handshake datagrams of 1200 bytes, or
+                       following the peer's [default: 1200]
   --retry on|off       Server: validate new clients with a Retry [default: off]";
 
 impl Knobs {
@@ -149,6 +190,19 @@ impl Knobs {
                 },
             },
             pad: args.number("pad", 0),
+            pad_with: match args.get("pad-with").unwrap_or("junk") {
+                "junk" => PadWith::Junk,
+                "copies" => PadWith::Copies,
+                v => {
+                    eprintln!("--pad-with: expected junk or copies, not {v}");
+                    std::process::exit(2);
+                },
+            },
+            min_copies: args.number("min-copies", 1),
+            cc: args.get("cc").unwrap_or("cubic").to_string(),
+            stall_fix: args.get("stall-fix").unwrap_or("off") == "on",
+            loss_timer_fix: args.get("loss-timer-fix").unwrap_or("off") == "on",
+            hs_datagram_peer: args.get("hs-datagram").unwrap_or("1200") == "peer",
             retry: match args.get("retry").unwrap_or("off") {
                 "on" => true,
                 "off" => false,
@@ -168,7 +222,25 @@ impl Knobs {
         config.set_max_send_udp_payload_size(self.payload);
         config.set_initial_rtt(self.irtt);
         config.enable_pacing(self.pacing);
+        config.set_probe_lost_lower_spaces(self.stall_fix);
+        config.set_loss_time_erratum_fix(self.loss_timer_fix);
+        config.set_handshake_datagram_size_from_peer(self.hs_datagram_peer);
+        config.set_cc_algorithm_name(&self.cc).unwrap_or_else(|e| {
+            eprintln!("--cc: unknown algorithm {}: {e:?}", self.cc);
+            std::process::exit(2);
+        });
     }
+}
+
+/// What the client pads its first flight with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PadWith {
+    /// 1200-byte Handshake packets that no one can decrypt.
+    Junk,
+
+    /// Copies of the datagrams of the first flight, which the server counts
+    /// as it does the padding, and which stand in for a lost original.
+    Copies,
 }
 
 /// Packets due within this much time are sent right away: the event loop's
@@ -214,6 +286,110 @@ pub fn tls_context(groups: &str, sigalgs: &str) -> SslContextBuilder {
     });
 
     ctx
+}
+
+/// Registers RFC 8879 certificate compression with `alg` ("none", "brotli"
+/// or "zlib"): a server compresses its Certificate message with it if the
+/// client offers it, and a client offers it and decompresses.
+pub fn cert_compression(ctx: &mut SslContextBuilder, alg: &str) {
+    match alg {
+        "none" => (),
+        "brotli" => ctx
+            .add_certificate_compression_algorithm(Brotli::default())
+            .expect("cannot register brotli"),
+        "zlib" => ctx
+            .add_certificate_compression_algorithm(Zlib::default())
+            .expect("cannot register zlib"),
+        v => {
+            eprintln!("--compress: expected none, brotli or zlib, not {v}");
+            std::process::exit(2);
+        },
+    }
+}
+
+/// The compressed form of each Certificate message compressed before. A
+/// server compresses the same chain for every handshake; production servers
+/// keep the result, so that only the bytes saved show in the timings.
+#[derive(Default)]
+struct Cache(Mutex<HashMap<Vec<u8>, Vec<u8>>>);
+
+impl Cache {
+    fn compress<W: Write>(
+        &self, input: &[u8], output: &mut W,
+        compress: impl FnOnce(&[u8]) -> std::io::Result<Vec<u8>>,
+    ) -> std::io::Result<()> {
+        let mut cache = self.0.lock().unwrap();
+        if let Some(out) = cache.get(input) {
+            return output.write_all(out);
+        }
+
+        let out = compress(input)?;
+        output.write_all(&out)?;
+        cache.insert(input.to_vec(), out);
+        Ok(())
+    }
+}
+
+/// Brotli at its highest quality.
+#[derive(Default)]
+struct Brotli(Cache);
+
+impl CertificateCompressor for Brotli {
+    const ALGORITHM: CertificateCompressionAlgorithm =
+        CertificateCompressionAlgorithm::BROTLI;
+    const CAN_COMPRESS: bool = true;
+    const CAN_DECOMPRESS: bool = true;
+
+    fn compress<W: Write>(
+        &self, input: &[u8], output: &mut W,
+    ) -> std::io::Result<()> {
+        self.0.compress(input, output, |input| {
+            let mut out = Vec::new();
+            {
+                let mut w = brotli::CompressorWriter::new(&mut out, 4096, 11, 22);
+                w.write_all(input)?;
+            }
+            Ok(out)
+        })
+    }
+
+    fn decompress<W: Write>(
+        &self, input: &[u8], output: &mut W,
+    ) -> std::io::Result<()> {
+        brotli::BrotliDecompress(&mut std::io::Cursor::new(input), output)
+    }
+}
+
+/// zlib at its highest level.
+#[derive(Default)]
+struct Zlib(Cache);
+
+impl CertificateCompressor for Zlib {
+    const ALGORITHM: CertificateCompressionAlgorithm =
+        CertificateCompressionAlgorithm::ZLIB;
+    const CAN_COMPRESS: bool = true;
+    const CAN_DECOMPRESS: bool = true;
+
+    fn compress<W: Write>(
+        &self, input: &[u8], output: &mut W,
+    ) -> std::io::Result<()> {
+        self.0.compress(input, output, |input| {
+            let mut w = flate2::write::ZlibEncoder::new(
+                Vec::new(),
+                flate2::Compression::best(),
+            );
+            w.write_all(input)?;
+            w.finish()
+        })
+    }
+
+    fn decompress<W: Write>(
+        &self, input: &[u8], output: &mut W,
+    ) -> std::io::Result<()> {
+        let mut out = Vec::new();
+        flate2::read::ZlibDecoder::new(input).read_to_end(&mut out)?;
+        output.write_all(&out)
+    }
 }
 
 /// A random connection ID.

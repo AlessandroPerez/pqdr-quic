@@ -36,7 +36,14 @@
 //! server (the example sends one datagram and waits, which delays a
 //! ClientHello that needs two by a round trip). With `--pad`, the first
 //! flight is padded with datagrams the server counts toward its
-//! anti-amplification allowance and discards.
+//! anti-amplification allowance: undecryptable ones it discards, or copies
+//! of the first flight's own datagrams (`--pad-with copies`).
+//!
+//! Other options: `--compress` offers RFC 8879 certificate compression;
+//! `--session-in`/`--session-out` resume a session saved by an earlier run,
+//! and `--early-data on` sends the request in 0-RTT; `--mute MS` sends the
+//! first flight and then nothing, and counts what the server sends back
+//! within MS milliseconds (what a spoofed address would receive).
 
 use std::net;
 use std::sync::Arc;
@@ -44,7 +51,9 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use boring::ssl::SslInfoCallbackMode;
+use foreign_types::ForeignTypeRef;
 use pq_tls_harness::*;
+use quiche::h3::NameValue;
 
 const USAGE: &str = "Usage: pq-client [options] URL
 
@@ -53,7 +62,17 @@ const USAGE: &str = "Usage: pq-client [options] URL
   --groups LIST        Key exchange groups to offer, e.g. X25519MLKEM768
   --sigalgs LIST       Signature algorithms to accept, e.g. mldsa65
   --idle-timeout MS    Idle timeout [default: 10000]
-  --deadline MS        Give up after this long, and report how far it got";
+  --deadline MS        Give up after this long, and report how far it got
+  --compress ALG       Offer certificate compression: none, brotli, zlib
+                       [default: none]
+  --session-in FILE    Resume the TLS session saved in FILE
+  --session-out FILE   Save the TLS session to FILE after the response
+  --early-data on|off  Send the request in 0-RTT when resuming [default: off]
+  --mute MS            Send the first flight, then nothing: count what the
+                       server sends within MS milliseconds, and exit
+  --key-shares LIST    Send key shares for exactly these groups, e.g.
+                       X25519MLKEM768:MLKEM1024:X25519 (each must also be in
+                       --groups) [default: BoringSSL's choice]";
 
 /// UDP datagrams sent and received, with their payload sizes. Unlike
 /// quiche's byte counts, these include the padding of Initial datagrams: the
@@ -73,6 +92,34 @@ struct HandshakeCounts {
     recv_packets: usize,
     pto_count: usize,
     udp: UdpCounts,
+}
+
+/// The server's packet counts when it sent the response headers (from its
+/// x-pq-server-stats header).
+#[derive(Clone, Copy, Default)]
+struct ServerStats {
+    sent: Option<usize>,
+    lost: Option<usize>,
+    retrans: Option<usize>,
+    lost_bytes: Option<usize>,
+}
+
+fn parse_server_stats(value: &[u8]) -> ServerStats {
+    let mut stats = ServerStats::default();
+    for field in String::from_utf8_lossy(value).split_whitespace() {
+        let Some((k, v)) = field.split_once('=') else {
+            continue;
+        };
+        let v = v.parse().ok();
+        match k {
+            "sent" => stats.sent = v,
+            "lost" => stats.lost = v,
+            "retrans" => stats.retrans = v,
+            "lost_bytes" => stats.lost_bytes = v,
+            _ => (),
+        }
+    }
+    stats
 }
 
 /// What the TLS handshake negotiated, recorded when it completes.
@@ -130,9 +177,31 @@ fn main() {
     let mut tls = tls_context(args.required("groups"), args.required("sigalgs"));
     tls.set_ca_file(args.required("ca"))
         .expect("cannot load root certificate");
+    cert_compression(&mut tls, args.get("compress").unwrap_or("none"));
+
+    let key_shares: Vec<u16> = args
+        .get("key-shares")
+        .map(|list| list.split(':').map(group_id).collect())
+        .unwrap_or_default();
 
     let recorded = Arc::clone(&negotiated);
     tls.set_info_callback(move |ssl, mode, _| {
+        // quiche creates the SSL object itself, so the key shares are set
+        // when its handshake starts, before the ClientHello is written.
+        if mode == SslInfoCallbackMode::HANDSHAKE_START && !key_shares.is_empty()
+        {
+            // SAFETY: `ssl` is a live SSL object for the duration of the
+            // callback, and BoringSSL copies the list.
+            let ok = unsafe {
+                boring_sys::SSL_set1_client_key_shares(
+                    ssl.as_ptr(),
+                    key_shares.as_ptr(),
+                    key_shares.len(),
+                )
+            };
+            assert_eq!(ok, 1, "SSL_set1_client_key_shares failed");
+        }
+
         if mode == SslInfoCallbackMode::HANDSHAKE_DONE {
             let mut n = recorded.lock().unwrap();
             n.group = ssl.curve_name().map(str::to_string);
@@ -167,6 +236,18 @@ fn main() {
     config.set_disable_active_migration(true);
     knobs.apply(&mut config);
 
+    let early_data = match args.get("early-data").unwrap_or("off") {
+        "on" => true,
+        "off" => false,
+        v => {
+            eprintln!("--early-data: expected on or off, not {v}");
+            std::process::exit(2);
+        },
+    };
+    if early_data {
+        config.enable_early_data();
+    }
+
     let h3_config = quiche::h3::Config::new().unwrap();
 
     let local_addr = socket.local_addr().unwrap();
@@ -176,6 +257,7 @@ fn main() {
     let mut times = Times::default();
     let mut handshake = HandshakeCounts::default();
     let mut body_bytes = 0;
+    let mut server_stats = ServerStats::default();
 
     // Timing starts before the connection is created: that is when the
     // client generates its key share and its first flight.
@@ -189,8 +271,20 @@ fn main() {
         quiche::connect(url.domain(), &scid, local_addr, peer_addr, &mut config)
             .unwrap();
 
+    if let Some(path) = args.get("session-in") {
+        let session = std::fs::read(path).expect("cannot read session");
+        conn.set_session(&session).expect("cannot resume session");
+    }
+
+    let mut http3_conn: Option<quiche::h3::Connection> = None;
+    let mut req_sent = false;
+    let mut zero_rtt = false;
+
     // A packet waiting for its pacing time.
     let mut paced: Option<Paced> = None;
+
+    // The datagrams of the first flight, which `--pad-with copies` repeats.
+    let mut first_flight = Vec::new();
 
     // Send the whole first flight before waiting for the server (as far as
     // pacing allows).
@@ -201,11 +295,67 @@ fn main() {
         &mut udp,
         knobs.pacing,
         &mut paced,
+        Some(&mut first_flight),
     );
-    pad(&conn, &socket, peer_addr, &mut udp, &paced, knobs.pad);
 
-    let mut http3_conn: Option<quiche::h3::Connection> = None;
-    let mut req_sent = false;
+    // With a resumed session and early data, the request follows the
+    // ClientHello at once, as 0-RTT (quiche writes the ClientHello on the
+    // first send, and only then is in early data).
+    if conn.is_in_early_data() {
+        let mut h3 =
+            quiche::h3::Connection::with_transport(&mut conn, &h3_config)
+                .unwrap();
+        h3.send_request(&mut conn, &request(&url), true).unwrap();
+        http3_conn = Some(h3);
+        req_sent = true;
+        zero_rtt = true;
+
+        flush(
+            &mut conn,
+            &socket,
+            &mut out,
+            &mut udp,
+            knobs.pacing,
+            &mut paced,
+            Some(&mut first_flight),
+        );
+    }
+
+    pad(
+        &conn,
+        &socket,
+        peer_addr,
+        &mut udp,
+        &paced,
+        &knobs,
+        &first_flight,
+    );
+
+    if let Some(ms) = args.get("mute") {
+        let ms: u64 = ms.parse().expect("--mute: invalid number");
+        mute(
+            &mut poll,
+            &mut events,
+            &socket,
+            &mut buf,
+            &mut udp,
+            start,
+            ms,
+        );
+        print_timing(
+            &conn,
+            start,
+            &times,
+            &negotiated.lock().unwrap(),
+            handshake,
+            udp,
+            body_bytes,
+            false,
+            zero_rtt,
+            server_stats,
+        );
+        return;
+    }
 
     loop {
         let mut timeout = match (conn.timeout(), paced.as_ref().map(Paced::wait))
@@ -282,32 +432,20 @@ fn main() {
 
         if let Some(h3) = http3_conn.as_mut() {
             if !req_sent {
-                let mut path = String::from(url.path());
-
-                if let Some(query) = url.query() {
-                    path.push('?');
-                    path.push_str(query);
-                }
-
-                let req = vec![
-                    quiche::h3::Header::new(b":method", b"GET"),
-                    quiche::h3::Header::new(b":scheme", url.scheme().as_bytes()),
-                    quiche::h3::Header::new(
-                        b":authority",
-                        url.host_str().unwrap().as_bytes(),
-                    ),
-                    quiche::h3::Header::new(b":path", path.as_bytes()),
-                    quiche::h3::Header::new(b"user-agent", b"quiche"),
-                ];
-
-                h3.send_request(&mut conn, &req, true).unwrap();
+                h3.send_request(&mut conn, &request(&url), true).unwrap();
                 req_sent = true;
             }
 
             loop {
                 match h3.poll(&mut conn) {
-                    Ok((_, quiche::h3::Event::Headers { .. })) => {
+                    Ok((_, quiche::h3::Event::Headers { list, .. })) => {
                         times.first_headers.get_or_insert_with(Instant::now);
+
+                        for h in &list {
+                            if h.name() == b"x-pq-server-stats" {
+                                server_stats = parse_server_stats(h.value());
+                            }
+                        }
                     },
 
                     Ok((stream_id, quiche::h3::Event::Data)) => {
@@ -344,14 +482,30 @@ fn main() {
             &mut udp,
             knobs.pacing,
             &mut paced,
+            None,
         );
-        pad(&conn, &socket, peer_addr, &mut udp, &paced, knobs.pad);
+        pad(
+            &conn,
+            &socket,
+            peer_addr,
+            &mut udp,
+            &paced,
+            &knobs,
+            &first_flight,
+        );
 
         // Once the response is complete and the CONNECTION_CLOSE is sent,
         // stop instead of waiting out the draining period, which only slows
         // the benchmark down.
         if times.finished.is_some() {
             break;
+        }
+    }
+
+    if let Some(path) = args.get("session-out") {
+        if times.finished.is_some() {
+            let session = conn.session().expect("no session ticket received");
+            std::fs::write(path, session).expect("cannot write session");
         }
     }
 
@@ -365,6 +519,8 @@ fn main() {
         udp,
         body_bytes,
         deadline_exceeded,
+        zero_rtt,
+        server_stats,
     );
 
     if times.finished.is_none() {
@@ -372,11 +528,50 @@ fn main() {
     }
 }
 
+/// The TLS group ID of a BoringSSL group name.
+fn group_id(name: &str) -> u16 {
+    let id = match name {
+        "X25519" => boring_sys::SSL_GROUP_X25519,
+        "P-256" => boring_sys::SSL_GROUP_SECP256R1,
+        "P-384" => boring_sys::SSL_GROUP_SECP384R1,
+        "P-521" => boring_sys::SSL_GROUP_SECP521R1,
+        "X25519MLKEM768" => boring_sys::SSL_GROUP_X25519_MLKEM768,
+        "MLKEM1024" => boring_sys::SSL_GROUP_MLKEM1024,
+        _ => {
+            eprintln!("--key-shares: unknown group {name}");
+            std::process::exit(2);
+        },
+    };
+    id as u16
+}
+
+/// The GET request for `url`.
+fn request(url: &url::Url) -> Vec<quiche::h3::Header> {
+    let mut path = String::from(url.path());
+
+    if let Some(query) = url.query() {
+        path.push('?');
+        path.push_str(query);
+    }
+
+    vec![
+        quiche::h3::Header::new(b":method", b"GET"),
+        quiche::h3::Header::new(b":scheme", url.scheme().as_bytes()),
+        quiche::h3::Header::new(
+            b":authority",
+            url.host_str().unwrap().as_bytes(),
+        ),
+        quiche::h3::Header::new(b":path", path.as_bytes()),
+        quiche::h3::Header::new(b"user-agent", b"quiche"),
+    ]
+}
+
 /// Sends everything quiche has to send, up to the first packet that must
-/// wait for its pacing time.
+/// wait for its pacing time. With `record`, keeps a copy of each datagram.
 fn flush(
     conn: &mut quiche::Connection, socket: &mio::net::UdpSocket, out: &mut [u8],
     udp: &mut UdpCounts, pacing: bool, paced: &mut Option<Paced>,
+    mut record: Option<&mut Vec<Vec<u8>>>,
 ) {
     if let Some(p) = paced.as_ref() {
         if !p.is_due() {
@@ -398,6 +593,10 @@ fn flush(
                 break;
             },
         };
+
+        if let Some(record) = record.as_mut() {
+            record.push(out[..write].to_vec());
+        }
 
         if Paced::must_wait(pacing, send_info.at) {
             *paced = Some(Paced {
@@ -421,17 +620,68 @@ fn flush(
 /// connection's IDs and random contents: the server counts it, fails to
 /// decrypt it and discards it. Unlike copies of the ClientHello, it gives no
 /// redundancy against loss.
+///
+/// With `--pad-with copies`, the padding datagrams are instead copies of the
+/// first flight's datagrams, in turn. The server counts each copy the same
+/// way (quiche credits every datagram before processing it), discards the
+/// later copies of a packet as duplicates, and processes a copy whose
+/// original was lost. `--min-copies N` pads to at least N times the first
+/// flight, with copies.
 fn pad(
     conn: &quiche::Connection, socket: &mio::net::UdpSocket, to: net::SocketAddr,
-    udp: &mut UdpCounts, paced: &Option<Paced>, target: usize,
+    udp: &mut UdpCounts, paced: &Option<Paced>, knobs: &Knobs,
+    first_flight: &[Vec<u8>],
 ) {
+    let n = first_flight.len();
+    let target = knobs.pad.max(knobs.min_copies * n);
+    let copies = knobs.pad_with == PadWith::Copies || knobs.min_copies > 1;
+
     while udp.sent_datagrams < target &&
         udp.recv_datagrams == 0 &&
         paced.is_none()
     {
-        let dgram =
-            junk_handshake_packet(&conn.destination_id(), &conn.source_id());
+        let dgram = if copies && n > 0 {
+            first_flight[(udp.sent_datagrams - n) % n].clone()
+        } else {
+            junk_handshake_packet(&conn.destination_id(), &conn.source_id())
+        };
         send(socket, &dgram, to, udp);
+    }
+}
+
+/// Sends nothing more, and counts what arrives until `ms` after `start`.
+fn mute(
+    poll: &mut mio::Poll, events: &mut mio::Events, socket: &mio::net::UdpSocket,
+    buf: &mut [u8], udp: &mut UdpCounts, start: Instant, ms: u64,
+) {
+    let end = start + std::time::Duration::from_millis(ms);
+
+    loop {
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break;
+        }
+
+        poll.poll(events, Some(left)).unwrap();
+
+        loop {
+            match socket.recv_from(buf) {
+                Ok((len, _)) => {
+                    udp.recv_datagrams += 1;
+                    udp.recv_bytes += len;
+                    // The reflection's timeline.
+                    eprintln!(
+                        "MUTE {:.1} ms {len} bytes type {:#04x}",
+                        start.elapsed().as_secs_f64() * 1000.0,
+                        buf[0]
+                    );
+                },
+
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+
+                Err(e) => panic!("recv() failed: {e:?}"),
+            }
+        }
     }
 }
 
@@ -475,7 +725,8 @@ fn send(
 fn print_timing(
     conn: &quiche::Connection, start: Instant, times: &Times,
     negotiated: &Negotiated, hs: HandshakeCounts, udp: UdpCounts,
-    body_bytes: usize, deadline_exceeded: bool,
+    body_bytes: usize, deadline_exceeded: bool, zero_rtt: bool,
+    server: ServerStats,
 ) {
     let error_code = |e: Option<&quiche::ConnectionError>| match e {
         Some(e) => format!(
@@ -495,6 +746,8 @@ fn print_timing(
         Some(v) => format!("\"{v}\""),
         None => "null".to_string(),
     };
+
+    let opt = |v: Option<usize>| v.map_or("null".to_string(), |v| v.to_string());
 
     let stats = conn.stats();
 
@@ -546,6 +799,12 @@ fn print_timing(
         ("hs_recv_udp_bytes", hs.udp.recv_bytes.to_string()),
         ("hs_pto_count", hs.pto_count.to_string()),
         ("deadline_exceeded", deadline_exceeded.to_string()),
+        ("resumed", conn.is_resumed().to_string()),
+        ("zero_rtt", zero_rtt.to_string()),
+        ("server_sent_packets", opt(server.sent)),
+        ("server_lost_packets", opt(server.lost)),
+        ("server_retrans_packets", opt(server.retrans)),
+        ("server_lost_bytes", opt(server.lost_bytes)),
         ("closed", conn.is_closed().to_string()),
         ("local_error", error_code(conn.local_error())),
         ("peer_error", error_code(conn.peer_error())),

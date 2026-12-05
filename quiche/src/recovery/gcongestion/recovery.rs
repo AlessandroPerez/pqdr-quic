@@ -458,6 +458,8 @@ impl LossThreshold {
 pub struct GRecovery {
     epochs: [RecoveryEpoch; packet::Epoch::count()],
 
+    loss_time_erratum_fix: bool,
+
     loss_timer: LossDetectionTimer,
 
     pto_count: u32,
@@ -558,6 +560,8 @@ impl GRecovery {
             ),
 
             newly_acked: Vec::new(),
+
+            loss_time_erratum_fix: recovery_config.loss_time_erratum_fix,
             lost_reuse: Vec::new(),
         })
     }
@@ -598,6 +602,13 @@ impl GRecovery {
         // Iterate over all packet number spaces starting from Handshake.
         for e in [packet::Epoch::Handshake, packet::Epoch::Application] {
             let new_time = self.epochs[e].loss_time;
+
+            // RFC 9002 erratum 9169: a space without a loss time must not
+            // replace an earlier space's (None compares less than Some).
+            if self.loss_time_erratum_fix && new_time.is_none() {
+                continue;
+            }
+
             if time.is_none() || new_time < time {
                 time = new_time;
                 epoch = e;
@@ -717,7 +728,6 @@ impl RecoveryOps for GRecovery {
         self.epochs[epoch].loss_probes
     }
 
-    #[cfg(test)]
     fn inc_loss_probes(&mut self, epoch: packet::Epoch) {
         self.epochs[epoch].loss_probes += 1;
     }

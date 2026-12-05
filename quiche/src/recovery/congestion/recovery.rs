@@ -356,6 +356,8 @@ impl RecoveryEpoch {
 pub struct LegacyRecovery {
     epochs: [RecoveryEpoch; Epoch::count()],
 
+    loss_time_erratum_fix: bool,
+
     loss_timer: LossDetectionTimer,
 
     pto_count: u32,
@@ -426,6 +428,8 @@ impl LegacyRecovery {
             congestion: Congestion::from_config(recovery_config),
 
             newly_acked: Vec::new(),
+
+            loss_time_erratum_fix: recovery_config.loss_time_erratum_fix,
         }
     }
 
@@ -441,6 +445,13 @@ impl LegacyRecovery {
         // Iterate over all packet number spaces starting from Handshake.
         for e in [Epoch::Handshake, Epoch::Application] {
             let new_time = self.epochs[e].loss_time;
+
+            // RFC 9002 erratum 9169: a space without a loss time must not
+            // replace an earlier space's (None compares less than Some).
+            if self.loss_time_erratum_fix && new_time.is_none() {
+                continue;
+            }
+
             if time.is_none() || new_time < time {
                 time = new_time;
                 epoch = e;
@@ -597,7 +608,6 @@ impl RecoveryOps for LegacyRecovery {
         self.epochs[epoch].loss_probes
     }
 
-    #[cfg(test)]
     fn inc_loss_probes(&mut self, epoch: Epoch) {
         self.epochs[epoch].loss_probes += 1;
     }

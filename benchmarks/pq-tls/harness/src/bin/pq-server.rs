@@ -29,7 +29,8 @@
 //! from the command line (through `Config::with_boring_ssl_ctx_builder`),
 //! the transport settings of the benchmark, packets sent at the times
 //! quiche's pacer gives them (`--pacing`), stateless Retry only with
-//! `--retry on`, files served from `--root`.
+//! `--retry on`, files served from `--root`, RFC 8879 certificate
+//! compression with `--compress`, and 0-RTT only with `--early-data on`.
 
 use std::collections::HashMap;
 use std::net;
@@ -47,7 +48,10 @@ const USAGE: &str = "Usage: pq-server [options]
   --groups LIST        Key exchange groups to accept
                        [default: X25519MLKEM768:MLKEM1024:X25519:P-256:P-384:P-521]
   --sigalgs LIST       Signature algorithms to sign with, e.g. mldsa65
-  --idle-timeout MS    Idle timeout [default: 30000]";
+  --idle-timeout MS    Idle timeout [default: 30000]
+  --compress ALG       Compress the certificate chain for clients that offer
+                       it: none, brotli, zlib [default: none]
+  --early-data on|off  Accept 0-RTT from resuming clients [default: off]";
 
 struct PartialResponse {
     headers: Option<Vec<quiche::h3::Header>>,
@@ -99,6 +103,7 @@ fn main() {
         .expect("cannot load certificate chain");
     tls.set_private_key_file(args.required("key"), SslFiletype::PEM)
         .expect("cannot load private key");
+    cert_compression(&mut tls, args.get("compress").unwrap_or("none"));
 
     let mut config = quiche::Config::with_boring_ssl_ctx_builder(
         quiche::PROTOCOL_VERSION,
@@ -119,6 +124,15 @@ fn main() {
     config.set_initial_max_streams_uni(100);
     config.set_disable_active_migration(true);
     knobs.apply(&mut config);
+
+    match args.get("early-data").unwrap_or("off") {
+        "on" => config.enable_early_data(),
+        "off" => (),
+        v => {
+            eprintln!("--early-data: expected on or off, not {v}");
+            std::process::exit(2);
+        },
+    }
 
     let h3_config = quiche::h3::Config::new().unwrap();
 
@@ -373,7 +387,23 @@ fn handle_request(
     conn.stream_shutdown(stream_id, quiche::Shutdown::Read, 0)
         .ok();
 
-    let (headers, body) = build_response(root, headers);
+    let (mut headers, body) = build_response(root, headers);
+
+    // The server's own packet counts so far, for the client to record: what
+    // its handshake flight lost, which the client cannot see.
+    let stats = conn.stats();
+    headers.push(quiche::h3::Header::new(
+        b"x-pq-server-stats",
+        format!(
+            "sent={} lost={} retrans={} sent_bytes={} lost_bytes={}",
+            stats.sent,
+            stats.lost,
+            stats.retrans,
+            stats.sent_bytes,
+            stats.lost_bytes
+        )
+        .as_bytes(),
+    ));
 
     match http3_conn.send_response(conn, stream_id, &headers, false) {
         Ok(v) => v,

@@ -14678,3 +14678,200 @@ fn server_qlog() {
         panic!("expected Qlog event");
     }
 }
+
+/// Returns whether a datagram starts with an Initial packet (QUIC v1).
+fn starts_with_initial(dgram: &[u8]) -> bool {
+    dgram[0] & 0xb0 == 0x80
+}
+
+/// Returns a configuration whose certificate chain is larger than the
+/// initial congestion window (the certificates of `cert-big.crt` sent four
+/// times), from a temporary file that the caller removes.
+fn big_chain_config(name: &str) -> (Config, std::path::PathBuf) {
+    let chain = std::fs::read_to_string("examples/cert-big.crt").unwrap();
+    let path = std::env::temp_dir()
+        .join(format!("quiche-{name}-{}.crt", std::process::id()));
+    std::fs::write(&path, chain.repeat(4)).unwrap();
+
+    let mut config = test_utils::Pipe::default_config("cubic").unwrap();
+    config
+        .load_cert_chain_from_pem_file(path.to_str().unwrap())
+        .unwrap();
+
+    (config, path)
+}
+
+#[rstest]
+/// Tests the handshake that stalls when the server declares the first
+/// Initial packet of its ServerHello lost while its congestion window is
+/// full of Handshake packets the client cannot decrypt: the retransmission
+/// waits for the window, and every PTO probes the Handshake space only,
+/// unless `set_probe_lost_lower_spaces()` is enabled.
+fn pto_probes_lost_initial_data(#[values(false, true)] probe_lower: bool) {
+    let (mut config, chain_path) =
+        big_chain_config(&format!("pto-probes-lost-initial-{probe_lower}"));
+    config.set_max_amplification_factor(100);
+    config.set_initial_rtt(Duration::from_millis(1));
+    config.set_probe_lost_lower_spaces(probe_lower);
+
+    // A post-quantum key share puts the ServerHello in two Initials.
+    let mut pipe = test_utils::Pipe::with_config(&mut config).unwrap();
+    std::fs::remove_file(&chain_path).unwrap();
+
+    let flight = test_utils::emit_flight(&mut pipe.client).unwrap();
+    test_utils::process_flight(&mut pipe.server, flight).unwrap();
+
+    // The server's first flight fills its congestion window; the first
+    // datagram, with the start of the ServerHello, is lost.
+    let mut flight = test_utils::emit_flight(&mut pipe.server).unwrap();
+    assert!(flight.len() >= 10);
+    assert!(starts_with_initial(&flight[0].0));
+    assert!(starts_with_initial(&flight[1].0));
+    flight.remove(0);
+    test_utils::process_flight(&mut pipe.client, flight).unwrap();
+    assert!(!pipe.client.handshake_status().has_handshake_keys);
+
+    // The client acknowledges the second packet, then probes with Initial
+    // packets, which the server acknowledges, until the server declares the
+    // first packet lost. Only the client's timers fire.
+    for _ in 0..8 {
+        if let Ok(flight) = test_utils::emit_flight(&mut pipe.client) {
+            test_utils::process_flight(&mut pipe.server, flight).unwrap();
+        }
+
+        if let Ok(flight) = test_utils::emit_flight(&mut pipe.server) {
+            test_utils::process_flight(&mut pipe.client, flight).unwrap();
+        }
+
+        if pipe.server.stats().lost > 0 {
+            break;
+        }
+
+        std::thread::sleep(pipe.client.timeout().unwrap());
+        pipe.client.on_timeout();
+    }
+
+    assert!(pipe.server.stats().lost > 0);
+    assert!(!pipe.client.handshake_status().has_handshake_keys);
+
+    // Now only the server's timers fire: its PTO probes.
+    let mut initial_dgrams = 0;
+    for _ in 0..6 {
+        let timeout = pipe.server.timeout().unwrap();
+        std::thread::sleep(timeout + Duration::from_millis(1));
+        pipe.server.on_timeout();
+
+        if let Ok(flight) = test_utils::emit_flight(&mut pipe.server) {
+            initial_dgrams += flight
+                .iter()
+                .filter(|(d, _)| starts_with_initial(d))
+                .count();
+            test_utils::process_flight(&mut pipe.client, flight).unwrap();
+        }
+
+        if pipe.client.handshake_status().has_handshake_keys {
+            break;
+        }
+
+        if let Ok(flight) = test_utils::emit_flight(&mut pipe.client) {
+            test_utils::process_flight(&mut pipe.server, flight).unwrap();
+        }
+    }
+
+    if probe_lower {
+        assert!(initial_dgrams > 0);
+        assert!(pipe.client.handshake_status().has_handshake_keys);
+        assert_eq!(pipe.advance(), Ok(()));
+        assert!(pipe.client.is_established());
+        assert!(pipe.server.is_established());
+    } else {
+        assert_eq!(initial_dgrams, 0);
+        assert!(!pipe.client.handshake_status().has_handshake_keys);
+    }
+}
+
+#[rstest]
+/// Tests that the Initial space's time-threshold loss timer is armed while
+/// the Handshake space has no loss time (RFC 9002 erratum 9169) with
+/// `set_loss_time_erratum_fix()`; without it, a PTO fires instead.
+fn loss_time_erratum_fix(#[values(false, true)] erratum_fix: bool) {
+    let mut config = test_utils::Pipe::default_config("cubic").unwrap();
+    config
+        .load_cert_chain_from_pem_file("examples/cert-big.crt")
+        .unwrap();
+    config.set_loss_time_erratum_fix(erratum_fix);
+
+    let mut pipe = test_utils::Pipe::with_config(&mut config).unwrap();
+
+    let flight = test_utils::emit_flight(&mut pipe.client).unwrap();
+    test_utils::process_flight(&mut pipe.server, flight).unwrap();
+
+    // The server's first Initial packet is lost.
+    let mut flight = test_utils::emit_flight(&mut pipe.server).unwrap();
+    assert!(starts_with_initial(&flight[0].0));
+    assert!(starts_with_initial(&flight[1].0));
+    flight.remove(0);
+    test_utils::process_flight(&mut pipe.client, flight).unwrap();
+
+    // The client acknowledges the second one at once: the first is not
+    // lost yet by the time threshold, which sets the Initial space's loss
+    // time. The Handshake space has none.
+    let flight = test_utils::emit_flight(&mut pipe.client).unwrap();
+    test_utils::process_flight(&mut pipe.server, flight).unwrap();
+    assert_eq!(pipe.server.stats().lost, 0);
+
+    let timeout = pipe.server.timeout().unwrap();
+    std::thread::sleep(timeout + Duration::from_millis(1));
+    pipe.server.on_timeout();
+
+    let recovery = &pipe.server.paths.get_active().unwrap().recovery;
+    if erratum_fix {
+        // The loss timer fired: the packet is lost.
+        assert_eq!(pipe.server.stats().lost, 1);
+        assert_eq!(recovery.loss_probes(packet::Epoch::Initial), 0);
+    } else {
+        // A PTO fired instead.
+        assert_eq!(pipe.server.stats().lost, 0);
+        assert_eq!(recovery.loss_probes(packet::Epoch::Initial), 1);
+    }
+}
+
+#[rstest]
+/// Tests that handshake datagrams follow the client's datagram size with
+/// `set_handshake_datagram_size_from_peer()`.
+fn handshake_datagram_size_from_peer(
+    #[values(false, true)] client_enabled: bool,
+    #[values(false, true)] server_enabled: bool,
+) {
+    let mut client_config = test_utils::Pipe::default_config("cubic").unwrap();
+    client_config.set_max_send_udp_payload_size(1400);
+    client_config.set_handshake_datagram_size_from_peer(client_enabled);
+
+    let mut server_config = test_utils::Pipe::default_config("cubic").unwrap();
+    server_config
+        .load_cert_chain_from_pem_file("examples/cert-big.crt")
+        .unwrap();
+    server_config.set_max_send_udp_payload_size(1400);
+    server_config.set_handshake_datagram_size_from_peer(server_enabled);
+
+    let mut pipe = test_utils::Pipe::with_client_and_server_config(
+        &mut client_config,
+        &mut server_config,
+    )
+    .unwrap();
+
+    // The client pads every Initial datagram to its configured size.
+    let client_size = if client_enabled { 1400 } else { 1200 };
+    let flight = test_utils::emit_flight(&mut pipe.client).unwrap();
+    assert!(flight.iter().all(|(d, _)| d.len() == client_size));
+    test_utils::process_flight(&mut pipe.server, flight).unwrap();
+
+    // The server sends datagrams as large as the client's.
+    let server_size = if server_enabled { client_size } else { 1200 };
+    let flight = test_utils::emit_flight(&mut pipe.server).unwrap();
+    assert!(flight.iter().all(|(d, _)| d.len() <= server_size));
+    assert_eq!(flight.iter().map(|(d, _)| d.len()).max(), Some(server_size));
+    test_utils::process_flight(&mut pipe.client, flight).unwrap();
+
+    assert_eq!(pipe.handshake(), Ok(()));
+}

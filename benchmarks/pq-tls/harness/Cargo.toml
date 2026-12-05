@@ -19,6 +19,11 @@ boring = "5"
 # same library `boring` links).
 boring-sys = "5"
 mio = { version = "1", features = ["net", "os-poll"] }
+# RFC 8879 certificate compression (brotli and zlib, as browsers offer).
+brotli = "8"
+flate2 = "1"
+# For the raw SSL pointer behind boring's SslRef (SSL_set1_client_key_shares).
+foreign-types = "0.5"
 url = "2"
 
 [profile.release]

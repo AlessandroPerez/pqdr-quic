@@ -25,6 +25,23 @@
 #           validity stays at 10 years (the dates' encoding has the same size),
 #           so that the benchmark keeps working.
 #
+# Two more chain shapes, by name in ALGS (with CHAIN=webpki):
+#
+#   mldsa44-mixed  an ML-DSA-44 leaf (and SCTs) under an ML-DSA-65 intermediate
+#                  and an ML-DSA-87 root: CAs at higher levels than the
+#                  subscriber, as long-lived keys might be.
+#   <alg>-mtc      the size of a landmark-relative Merkle Tree Certificate
+#                  (draft-ietf-plants-merkle-tree-certs-09, section 6.5: an
+#                  inclusion proof of 23 SHA-256 hashes, 736 bytes, "with no
+#                  signatures"), with the subscriber's <alg> key: the leaf
+#                  alone, no SCTs, no intermediate. Emulated, not
+#                  implemented: an Ed25519 key stands in for the landmark,
+#                  which the client trusts directly, and the leaf carries
+#                  random bytes in a private extension, so that its 64-byte
+#                  signature and that extension take about the 758 bytes of
+#                  an MTCProof (start, end, the proof, empty extensions and
+#                  signatures, and their length prefixes).
+#
 # Needs OpenSSL 3.5 or later (for ML-DSA), and Python 3 for CHAIN=webpki.
 #
 # Usage: [CHAIN=bare|webpki] gen_certs.sh [OUTPUT_DIR]
@@ -113,6 +130,59 @@ sct_extension() {
     rm -f log1.* log2.* sct-msg.bin
 }
 
+# Chains whose certificates use different algorithms: name -> leaf,
+# intermediate and root algorithms.
+declare -A MIXED=(
+    [mldsa44-mixed]="mldsa44 mldsa65 mldsa87"
+)
+
+# <alg>-mtc: bytes of the private extension (758 bytes of MTCProof, less the
+# 64-byte Ed25519 signature and the extension's 19 bytes of DER framing).
+MTC_FILLER=675
+
+# Generates an <alg>-mtc chain in the current directory.
+mtc_chain() {
+    local alg=$1 base=${1%-mtc}
+    openssl genpkey -algorithm ED25519 -out root.key
+    # shellcheck disable=SC2086
+    openssl genpkey ${KEYGEN[$base]} -out leaf.key
+    cat > ext.cnf <<CNF
+[req]
+distinguished_name = dn
+
+[dn]
+
+[ca]
+basicConstraints = critical, CA:TRUE
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+
+[leaf]
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost, IP:127.0.0.1
+authorityKeyIdentifier = keyid:always
+certificatePolicies = 2.23.140.1.2.1
+# Stands in for the inclusion proof (an unregistered private OID).
+1.3.6.1.4.1.55555.1 = ASN1:FORMAT:HEX,OCTETSTRING:$(openssl rand -hex $MTC_FILLER)
+CNF
+    openssl req -x509 -new -key root.key -days $DAYS \
+        -subj "/C=US/O=PQ TLS Benchmark Trust/CN=PQ TLS Benchmark MTC landmark ($base)" \
+        -config ext.cnf -extensions ca -out root.pem
+    openssl req -new -key leaf.key -config ext.cnf -subj "/CN=localhost" \
+        -out leaf.csr
+    openssl x509 -req -in leaf.csr -CA root.pem -CAkey root.key -days $DAYS \
+        -set_serial "$(serial)" -extfile ext.cnf -extensions leaf -out leaf.pem
+    openssl verify -CAfile root.pem leaf.pem >/dev/null
+
+    # What the server sends: the leaf alone.
+    cp leaf.pem chain.pem
+    rm -f ./*.csr ext.cnf root.key
+
+    echo "$alg: leaf (chain sent) $(openssl x509 -in leaf.pem -outform DER | wc -c) bytes"
+}
+
 openssl version
 
 for alg in $ALGS; do
@@ -120,13 +190,25 @@ for alg in $ALGS; do
     mkdir -p "$dir"
     cd "$dir"
 
+    if [[ $alg == *-mtc ]]; then
+        mtc_chain "$alg"
+        cd - >/dev/null
+        continue
+    fi
+
+    leaf_alg=$alg int_alg=$alg root_alg=$alg
+    if [[ -n ${MIXED[$alg]:-} ]]; then
+        read -r leaf_alg int_alg root_alg <<< "${MIXED[$alg]}"
+    fi
+
+    # Mixed chains are all ML-DSA, which takes no digest.
     digest=${DIGEST[$alg]:-}
 
     # shellcheck disable=SC2086
     {
-        openssl genpkey ${KEYGEN[$alg]} -out root.key
-        openssl genpkey ${KEYGEN[$alg]} -out intermediate.key
-        openssl genpkey ${KEYGEN[$alg]} -out leaf.key
+        openssl genpkey ${KEYGEN[$root_alg]} -out root.key
+        openssl genpkey ${KEYGEN[$int_alg]} -out intermediate.key
+        openssl genpkey ${KEYGEN[$leaf_alg]} -out leaf.key
     }
 
     if [[ $CHAIN == bare ]]; then
@@ -198,7 +280,7 @@ authorityKeyIdentifier = keyid:always
 authorityInfoAccess = caIssuers;URI:http://ca1.pki.pq-tls-benchmark.example/$alg.der
 crlDistributionPoints = URI:http://ca1.pki.pq-tls-benchmark.example/$alg/17.crl
 certificatePolicies = 2.23.140.1.2.1
-$(sct_extension "$alg")
+$(sct_extension "$leaf_alg")
 EOF
     fi
 

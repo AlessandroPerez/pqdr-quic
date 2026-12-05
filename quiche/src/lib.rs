@@ -616,6 +616,12 @@ pub struct Config {
 
     max_amplification_factor: usize,
 
+    probe_lost_lower_spaces: bool,
+
+    loss_time_erratum_fix: bool,
+
+    handshake_datagram_size_from_peer: bool,
+
     disable_dcid_reuse: bool,
 
     track_unknown_transport_params: Option<usize>,
@@ -697,6 +703,9 @@ impl Config {
             max_stream_window: stream::MAX_STREAM_WINDOW,
 
             max_amplification_factor: MAX_AMPLIFICATION_FACTOR,
+            probe_lost_lower_spaces: false,
+            loss_time_erratum_fix: false,
+            handshake_datagram_size_from_peer: false,
 
             disable_dcid_reuse: false,
 
@@ -921,6 +930,43 @@ impl Config {
     /// The default value is `3`.
     pub fn set_max_amplification_factor(&mut self, v: usize) {
         self.max_amplification_factor = v;
+    }
+
+    /// Sets whether a PTO that probes a packet number space also probes the
+    /// earlier spaces that have data waiting to be sent (experimental).
+    ///
+    /// Without it, data declared lost in the Initial space can wait behind a
+    /// congestion window full of Handshake packets that the peer cannot
+    /// decrypt, while every PTO probes the Handshake space only.
+    ///
+    /// The default value is `false`.
+    pub fn set_probe_lost_lower_spaces(&mut self, v: bool) {
+        self.probe_lost_lower_spaces = v;
+    }
+
+    /// Sets whether the loss detection timer follows RFC 9002 erratum 9169
+    /// (experimental).
+    ///
+    /// RFC 9002's GetLossTimeAndSpace() (appendix A.8), which quiche follows,
+    /// lets a later packet number space without a loss time replace an
+    /// earlier space's pending one, so that during the handshake the
+    /// time-threshold loss timer of the Initial and Handshake spaces is
+    /// dropped and losses wait for a PTO instead. The erratum skips the
+    /// spaces without a loss time.
+    ///
+    /// The default value is `false`.
+    pub fn set_loss_time_erratum_fix(&mut self, v: bool) {
+        self.loss_time_erratum_fix = v;
+    }
+
+    /// Sets whether datagrams during the handshake may exceed 1200 bytes
+    /// (experimental): a client sends, and pads its Initial datagrams to, its
+    /// maximum send UDP payload size; a server sends datagrams up to the
+    /// largest it has received from the client.
+    ///
+    /// The default value is `false`.
+    pub fn set_handshake_datagram_size_from_peer(&mut self, v: bool) {
+        self.handshake_datagram_size_from_peer = v;
     }
 
     /// Sets the send capacity factor.
@@ -1661,6 +1707,15 @@ where
     /// The anti-amplification limit factor.
     max_amplification_factor: usize,
 
+    /// Whether a PTO also probes earlier spaces with data to send.
+    probe_lost_lower_spaces: bool,
+
+    /// Whether handshake datagrams follow the peer's datagram size.
+    handshake_datagram_size_from_peer: bool,
+
+    /// The largest datagram received.
+    largest_recv_datagram: usize,
+
     /// The number of tracked sent packets after which the connection is
     /// closed.
     max_outstanding_sent_packets: Option<NonZeroUsize>,
@@ -2288,6 +2343,13 @@ impl<F: BufFactory> Connection<F> {
             streams_blocked_uni_state: Default::default(),
 
             max_amplification_factor: config.max_amplification_factor,
+
+            probe_lost_lower_spaces: config.probe_lost_lower_spaces,
+
+            handshake_datagram_size_from_peer: config
+                .handshake_datagram_size_from_peer,
+
+            largest_recv_datagram: 0,
 
             max_outstanding_sent_packets: config.max_outstanding_sent_packets,
         };
@@ -2919,6 +2981,8 @@ impl<F: BufFactory> Connection<F> {
         if len == 0 {
             return Err(Error::BufferTooShort);
         }
+
+        self.largest_recv_datagram = cmp::max(self.largest_recv_datagram, len);
 
         let recv_pid = self.paths.path_id_from_addrs(&(info.to, info.from));
 
@@ -4123,8 +4187,15 @@ impl<F: BufFactory> Connection<F> {
             return Err(Error::Done);
         }
 
-        if has_initial && left > 0 && done < MIN_CLIENT_INITIAL_LEN {
-            let pad_len = cmp::min(left, MIN_CLIENT_INITIAL_LEN - done);
+        let pad_to = if !self.is_server && self.handshake_datagram_size_from_peer
+        {
+            cmp::max(MIN_CLIENT_INITIAL_LEN, self.max_send_udp_payload_size())
+        } else {
+            MIN_CLIENT_INITIAL_LEN
+        };
+
+        if has_initial && left > 0 && done < pad_to {
+            let pad_len = cmp::min(left, pad_to - done);
 
             // Fill padding area with null bytes, to avoid leaking information
             // in case the application reuses the packet buffer.
@@ -6866,6 +6937,20 @@ impl<F: BufFactory> Connection<F> {
             }
         }
 
+        if let Some(max_datagram_size) = max_datagram_size {
+            if self.handshake_datagram_size_from_peer {
+                // A server sends what the client's own datagrams showed the
+                // path carries; a client, what it is configured to.
+                let size = if self.is_server {
+                    cmp::min(max_datagram_size, self.largest_recv_datagram)
+                } else {
+                    max_datagram_size
+                };
+
+                return size.clamp(MIN_CLIENT_INITIAL_LEN, 16383);
+            }
+        }
+
         // Allow for 1200 bytes (minimum QUIC packet size) during the
         // handshake.
         MIN_CLIENT_INITIAL_LEN
@@ -7287,6 +7372,36 @@ impl<F: BufFactory> Connection<F> {
 
                     self.lost_count += lost_packets;
                     self.lost_bytes += lost_bytes as u64;
+
+                    // A PTO probes a later space while an earlier one has
+                    // data waiting (lost, then requeued), which the peer may
+                    // need to read the later space's packets at all (RFC
+                    // 9002, section 6.2.4: "the peer might only have receive
+                    // keys for one of the two"): probe that space too, as
+                    // probes bypass the congestion window.
+                    if self.probe_lost_lower_spaces {
+                        let epochs = packet::Epoch::epochs(
+                            packet::Epoch::Initial..=packet::Epoch::Application,
+                        );
+
+                        for (i, &lower) in epochs.iter().enumerate() {
+                            let ctx = &self.crypto_ctx[lower];
+                            let pending = ctx.crypto_seal.is_some() &&
+                                (ctx.data_available() ||
+                                    p.recovery.has_lost_frames(lower));
+
+                            let later_probes = epochs[i + 1..]
+                                .iter()
+                                .any(|&e| p.recovery.loss_probes(e) > 0);
+
+                            if pending &&
+                                later_probes &&
+                                p.recovery.loss_probes(lower) == 0
+                            {
+                                p.recovery.inc_loss_probes(lower);
+                            }
+                        }
+                    }
 
                     qlog_with_type!(QLOG_METRICS, self.qlog, q, {
                         p.recovery.maybe_qlog(q, now);

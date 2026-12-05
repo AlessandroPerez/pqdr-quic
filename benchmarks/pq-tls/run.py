@@ -55,6 +55,12 @@ SIGALGS = {
     "mldsa44": "mldsa44",
     "mldsa65": "mldsa65",
     "mldsa87": "mldsa87",
+    # ML-DSA-44 leaf under an ML-DSA-65 intermediate and an ML-DSA-87 root.
+    "mldsa44-mixed": "mldsa44",
+    # Merkle Tree Certificate-sized: the leaf alone, with an inclusion proof
+    # in place of the CA's signature and no SCTs (see gen_certs.sh).
+    "mldsa44-mtc": "mldsa44",
+    "mldsa87-mtc": "mldsa87",
 }
 
 # Suite -> (NIST security level, key exchange group, certificate chain).
@@ -79,6 +85,9 @@ SUITES = {
     "L5-classical": (5, "P-521", "ecdsa-p521"),
     "L5-pq-kex": (5, "MLKEM1024", "ecdsa-p521"),
     "L5-pq": (5, "MLKEM1024", "mldsa87"),
+    "L1-pq-mixed": (1, "X25519MLKEM768", "mldsa44-mixed"),
+    "L1-pq-mtc": (1, "X25519MLKEM768", "mldsa44-mtc"),
+    "L5-pq-mtc": (5, "MLKEM1024", "mldsa87-mtc"),
 }
 
 # A run that takes longer than this is recorded as failed (the slowest
@@ -136,13 +145,57 @@ LOSS_MODELS = {
     "bern10": (10, ["loss", "10%"]),
     "ge1": (1, gilbert(1)),
     "ge3": (3, gilbert(3)),
+    # Burst-length sweep at 3% (ge3 has bursts of 3 packets).
+    "ge3-b2": (3, gilbert(3, burst=2)),
+    "ge3-b6": (3, gilbert(3, burst=6)),
+    "ge3-b10": (3, gilbert(3, burst=10)),
+}
+
+# Bottleneck queue -> (kind, size in bandwidth-delay products of each
+# direction). None: netem's own queue of 100,000 packets, deeper than any
+# flight. The other queues sit after the delay, at the rate limit:
+# "tail", a drop-tail queue (a second netem that only rate-limits, under the
+# first); "fq_codel", fq_codel's AQM behind an htb shaper; "cake", CAKE with
+# its own shaper (flow isolation on, as by default).
+BOTTLENECKS = {
+    "deep": None,
+    "bdp1": ("tail", 1.0),
+    "bdp05": ("tail", 0.5),
+    "fq_codel": ("fq_codel", None),
+    "cake": ("cake", None),
 }
 
 # quiche's defaults (those of its examples for the payload size); quiche
 # paces by default. "pad": the datagrams the client pads its first flight to
 # (0: none). "retry": whether the server validates new clients with a Retry.
 DEFAULT_KNOBS = {"amp": 3, "cwnd": 10, "payload": 1350, "irtt": 333,
-                 "pacing": "on", "pad": 0, "retry": "off"}
+                 "pacing": "on", "pad": 0, "retry": "off",
+                 # What the padding is: undecryptable datagrams ("junk") or
+                 # copies of the first flight's; each first-flight datagram
+                 # sent at least min_copies times.
+                 "pad_with": "junk", "min_copies": 1,
+                 # Congestion control (quiche's name).
+                 "cc": "cubic",
+                 # RFC 8879 certificate compression, offered and used.
+                 "compress": "none",
+                 # "on": the server sends the leaf alone; the client has the
+                 # intermediate (as with Firefox's preloaded intermediates).
+                 "suppress": "off",
+                 # "on": resume a session from an earlier connection (not
+                 # recorded); "0rtt": and send the request as 0-RTT data.
+                 "resume": "off",
+                 # "all": the client offers, and sends key shares for, the
+                 # suite's group and also KEY_SHARE_GROUPS' others (the
+                 # suite's first, so the server still picks it).
+                 "key_shares": "suite",
+                 # Patched quiche (branch pq-quic-fixes) only.
+                 "stall_fix": "off", "loss_timer_fix": "off",
+                 "hs_datagram": "1200"}
+
+# The groups of "key_shares": "all": a share for each family a server might
+# prefer, so that none needs a HelloRetryRequest (BoringSSL's
+# SSL_set1_client_key_shares).
+KEY_SHARE_GROUPS = ["X25519MLKEM768", "MLKEM1024", "X25519"]
 
 KNOBS = ["amp", "cwnd", "payload", "irtt", "pacing"]
 
@@ -195,6 +248,49 @@ STRATEGIES = {
     "retry": {"cwnd": 30, "retry": "on"},
 }
 
+# Variants of padded that keep RFC 9000's 3x limit, or make the padding
+# useful: copies of the first flight's datagrams instead of undecryptable
+# ones, which earn the same allowance and replace a lost original. The copy
+# strategies send every first flight at least twice, classical ones
+# included.
+FIRST_FLIGHT = {
+    "padded-3": {"cwnd": 30, "pad": "auto"},
+    "copies": {"amp": 6, "cwnd": 30, "pad": "auto", "pad_with": "copies",
+               "min_copies": 2},
+    "copies-3": {"cwnd": 30, "pad": "auto", "pad_with": "copies",
+                 "min_copies": 2},
+    # The first flight filled with key shares a server might want instead
+    # (avoiding a HelloRetryRequest), then copies up to what the signature
+    # needs, under the 3x limit.
+    "keyshares-3": {"cwnd": 30, "pad": "auto", "pad_with": "copies",
+                    "key_shares": "all"},
+}
+
+# Settings that change what the server sends, or the congestion control,
+# on top of strict (quiche's defaults) unless named otherwise.
+VARIANTS = {
+    "strict-brotli": {"compress": "brotli"},
+    "strict-suppress": {"suppress": "on"},
+    "strict-brotli-suppress": {"compress": "brotli", "suppress": "on"},
+    "strict-resume": {"resume": "on"},
+    "strict-0rtt": {"resume": "0rtt"},
+    "strict-bbr2": {"cc": "bbr2_gcongestion"},
+    "lax-bbr2": {"amp": 20, "cwnd": 30, "cc": "bbr2_gcongestion"},
+    "padded-bbr2": {"amp": 6, "cwnd": 30, "pad": "auto",
+                    "cc": "bbr2_gcongestion"},
+    # Patched quiche (branch pq-quic-fixes): each change alone, the two
+    # recovery fixes together, and everything with 1472-byte datagrams.
+    "strict-stallfix": {"stall_fix": "on"},
+    "strict-losstimer": {"loss_timer_fix": "on"},
+    "strict-recoveryfixes": {"stall_fix": "on", "loss_timer_fix": "on"},
+    "strict-hsdgram": {"hs_datagram": "peer"},
+    "strict-hsdgram-1472": {"hs_datagram": "peer", "payload": 1472},
+    "strict-fixes-1472": {"stall_fix": "on", "loss_timer_fix": "on",
+                          "hs_datagram": "peer", "payload": 1472},
+    "padded-3-hsdgram-1472": {"cwnd": 30, "pad": "auto",
+                              "hs_datagram": "peer", "payload": 1472},
+}
+
 
 def knob_profiles(rtt_ms):
     """Transport settings for the knob experiments.
@@ -229,6 +325,8 @@ def knob_profiles(rtt_ms):
     profiles["relax-amp-cwnd"] = {"amp": relaxed["amp"],
                                   "cwnd": relaxed["cwnd"]}
     profiles.update(STRATEGIES)
+    profiles.update(FIRST_FLIGHT)
+    profiles.update(VARIANTS)
     return profiles
 
 
@@ -344,6 +442,127 @@ EXPERIMENTS = {
         "knobs": ["default", "relax-amp", "relax-cwnd", "relax-amp-cwnd"],
         "deadline_ms": 20_000,
     },
+    # A slice of "webpki" again, after the move from kernel 7.2.15 to 7.3.6
+    # (and with the server's x-pq-server-stats response header): the medians
+    # should match.
+    "kernel-check": {
+        "suites": ["L1-classical", "L1-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g"],
+        "loss": ["none"],
+        "sizes": {"1KB": 200},
+        "knobs": ["strict", "padded"],
+        "chain": "webpki",
+    },
+    # Patched quiche: the stall experiment (bare chains, as "stall") with
+    # and without the fixes.
+    "stall-fix": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["wan-50ms"],
+        "loss": ["bern5", "bern10"],
+        "sizes": {"1KB": 600},
+        "knobs": ["strict", "strict-stallfix", "strict-losstimer",
+                  "strict-recoveryfixes", "strict-fixes-1472"],
+        "deadline_ms": 20_000,
+    },
+    # Patched quiche: handshake datagrams as large as the client's.
+    "hs-datagram": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["wan-50ms", "lte"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "strict-hsdgram", "strict-hsdgram-1472",
+                  "strict-fixes-1472", "padded-3", "padded-3-hsdgram-1472"],
+        "chain": "webpki",
+        "deadline_ms": 20_000,
+    },
+    # What a spoofed source address receives: the client sends its first
+    # flight and then nothing (--mute), and counts what the server sends
+    # within 11 s; the server gives up after 10 s of silence.
+    "amplification": {
+        "suites": ["L1-classical", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lan"],
+        "loss": ["none"],
+        "sizes": {"1KB": 5},
+        "knobs": ["strict", "lax", "padded", "padded-3", "copies",
+                  "copies-3", "keyshares-3", "token", "retry"],
+        "chain": "webpki",
+        "mute_ms": 11_000,
+        "server_idle_ms": 10_000,
+    },
+    # The first-flight strategies that keep RFC 9000's 3x limit or pad with
+    # copies, against strict, lax and padded, without loss.
+    "first-flight": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 150},
+        "knobs": ["strict", "lax", "padded", "padded-3", "copies-3",
+                  "keyshares-3"],
+        "chain": "webpki",
+    },
+    # The same under loss: copies against undecryptable padding.
+    "first-flight-loss": {
+        "suites": ["L1-classical", "L1-pq", "L5-pq"],
+        "networks": ["broadband", "lte"],
+        "loss": ["bern5", "bern10", "ge3"],
+        "sizes": {"35KB": 200},
+        "knobs": ["padded", "copies", "padded-3", "copies-3",
+                  "keyshares-3"],
+        "chain": "webpki",
+    },
+    # Making the server's flight smaller: certificate compression,
+    # intermediate suppression, a mixed-level chain and MTC-sized
+    # certificates, under quiche's defaults.
+    "certs": {
+        "suites": ["L1-classical", "L1-pq", "L3-pq", "L5-pq", "L1-pq-mixed",
+                   "L1-pq-mtc", "L5-pq-mtc"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "strict-brotli", "strict-suppress",
+                  "strict-brotli-suppress"],
+        "chain": "webpki",
+    },
+    # Resumed connections (no certificate), with and without 0-RTT.
+    "resume": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "strict-resume", "strict-0rtt"],
+        "chain": "webpki",
+    },
+    # BBRv2 (quiche's gcongestion) against Cubic.
+    "cc": {
+        "suites": ["L1-classical", "L1-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"35KB": 100, "1MB": 40},
+        "knobs": ["strict", "lax", "padded", "strict-bbr2", "lax-bbr2",
+                  "padded-bbr2"],
+        "chain": "webpki",
+    },
+    # Gilbert-Elliott burst length at 3% mean loss.
+    "burst": {
+        "suites": ["L1-classical", "L1-pq", "L5-pq"],
+        "networks": ["broadband", "lte"],
+        "loss": ["ge3-b2", "ge3-b6", "ge3-b10"],
+        "sizes": {"35KB": 200},
+        "knobs": ["strict", "padded", "copies"],
+        "chain": "webpki",
+    },
+    # Finite drop-tail buffers at the bottleneck, alone and with a competing
+    # TCP Cubic download that keeps the buffer full.
+    "bottleneck": {
+        "suites": ["L1-classical", "L1-pq", "L5-pq"],
+        "networks": ["lte", "slow4g"],
+        "loss": ["none"],
+        "sizes": {"35KB": 80},
+        "knobs": ["strict", "lax", "padded-3", "copies-3"],
+        "chain": "webpki",
+        "bottlenecks": ["bdp1", "bdp05", "fq_codel", "cake"],
+        "competing": [0, 1],
+    },
 }
 
 TIMING_FIELDS = [
@@ -374,6 +593,12 @@ TIMING_FIELDS = [
     "hs_recv_udp_bytes",
     "hs_pto_count",
     "deadline_exceeded",
+    "resumed",
+    "zero_rtt",
+    "server_sent_packets",
+    "server_lost_packets",
+    "server_retrans_packets",
+    "server_lost_bytes",
     "closed",
     "local_error",
     "peer_error",
@@ -387,6 +612,8 @@ CSV_FIELDS = [
     "up_kbit",
     "loss_model",
     "loss_pct",
+    "bottleneck",
+    "competing",
     "suite",
     "level",
     "kex",
@@ -400,6 +627,16 @@ CSV_FIELDS = [
     "pacing",
     "pad",
     "retry",
+    "pad_with",
+    "min_copies",
+    "cc",
+    "compress",
+    "suppress",
+    "resume",
+    "key_shares",
+    "stall_fix",
+    "loss_timer_fix",
+    "hs_datagram",
     "size",
     "size_bytes",
     "rep",
@@ -421,9 +658,13 @@ def sudo(*args, check=True):
 class Netns:
     """Client and server namespaces joined by a veth pair, shaped by netem."""
 
-    SRV, CLI = "pqtls-srv", "pqtls-cli"
-    SRV_IF, CLI_IF = "pqtls-s", "pqtls-c"
-    SRV_IP, CLI_IP = "10.99.0.1", "10.99.0.2"
+    # PQTLS_NS: another prefix (and subnet), to run beside a run in the
+    # default namespaces.
+    _P = os.environ.get("PQTLS_NS", "pqtls")
+    _NET = "10.99.0" if _P == "pqtls" else "10.98.0"
+    SRV, CLI = f"{_P}-srv", f"{_P}-cli"
+    SRV_IF, CLI_IF = f"{_P}-s", f"{_P}-c"
+    SRV_IP, CLI_IP = f"{_NET}.1", f"{_NET}.2"
 
     def __init__(self):
         self.uid, self.gid = os.getuid(), os.getgid()
@@ -460,10 +701,15 @@ class Netns:
             check=True, capture_output=True, text=True).stdout
         return json.loads(out)[0]["address"]
 
-    def shape(self, rtt_ms, down_kbit, up_kbit, loss_args):
+    def shape(self, rtt_ms, down_kbit, up_kbit, loss_args, bottleneck=None):
         # Each direction is delayed, rate-limited and subject to loss once,
         # on its sending end. The queue holds well over a bandwidth-delay
         # product (netem's default is 1000 packets).
+        #
+        # With a bottleneck (see BOTTLENECKS), the rate limit moves to a
+        # queue under the delay: a drop-tail queue of that many
+        # bandwidth-delay products (in 1250-byte packets, at least 2), or an
+        # AQM.
         for ns, dev, rate in ((self.SRV, self.SRV_IF, down_kbit),
                               (self.CLI, self.CLI_IF, up_kbit)):
             # Re-create the qdisc: changing it in place keeps settings the
@@ -471,11 +717,74 @@ class Netns:
             sudo("ip", "netns", "exec", ns, "tc", "qdisc", "del", "dev", dev,
                  "root", check=False)
             cmd = ["ip", "netns", "exec", ns, "tc", "qdisc", "add", "dev",
-                   dev, "root", "netem", "delay", f"{rtt_ms / 2}ms",
-                   "limit", "100000"]
-            if rate:
+                   dev, "root", "handle", "1:", "netem", "delay",
+                   f"{rtt_ms / 2}ms", "limit", "100000"]
+            if rate and bottleneck is None:
                 cmd += ["rate", f"{rate}kbit"]
-            sudo(*cmd, *loss_args)
+            if sudo(*cmd, *loss_args, check=False).returncode:
+                # Once seen after a previous run's teardown: retry.
+                time.sleep(1)
+                sudo("ip", "netns", "exec", ns, "tc", "qdisc", "del", "dev",
+                     dev, "root", check=False)
+                sudo(*cmd, *loss_args)
+            if not rate or bottleneck is None:
+                continue
+
+            tc = ["ip", "netns", "exec", ns, "tc"]
+            kind, bdp = bottleneck
+            if kind == "tail":
+                packets = max(2, round(bdp * rate * rtt_ms / 8 / 1250))
+                sudo(*tc, "qdisc", "add", "dev", dev, "parent", "1:1",
+                     "handle", "10:", "netem", "rate", f"{rate}kbit",
+                     "limit", str(packets))
+            elif kind == "fq_codel":
+                sudo(*tc, "qdisc", "add", "dev", dev, "parent", "1:1",
+                     "handle", "10:", "htb", "default", "1")
+                sudo(*tc, "class", "add", "dev", dev, "parent", "10:",
+                     "classid", "10:1", "htb", "rate", f"{rate}kbit", "ceil",
+                     f"{rate}kbit")
+                sudo(*tc, "qdisc", "add", "dev", dev, "parent", "10:1",
+                     "handle", "20:", "fq_codel")
+            elif kind == "cake":
+                sudo(*tc, "qdisc", "add", "dev", dev, "parent", "1:1",
+                     "handle", "10:", "cake", "bandwidth", f"{rate}kbit",
+                     "besteffort")
+            else:
+                raise ValueError(kind)
+
+    def qdisc_stats(self):
+        """tc's statistics of both ends, as JSON."""
+        stats = {}
+        for ns, dev in ((self.SRV, self.SRV_IF), (self.CLI, self.CLI_IF)):
+            out = subprocess.run(
+                ["sudo", "-n", "ip", "netns", "exec", ns, "tc", "-s", "-j",
+                 "qdisc", "show", "dev", dev],
+                capture_output=True, text=True).stdout
+            stats[dev] = json.loads(out or "[]")
+        return stats
+
+    def competing_flow(self):
+        """A TCP download from the server's namespace to the client's that
+        runs until stopped (the kernel's default congestion control, Cubic):
+        it keeps the bottleneck's buffer full. Returns the processes."""
+        sink = subprocess.Popen(self.client_prefix() + [
+            sys.executable, "-c",
+            "import socket  # pqtls-competing\n"
+            "s = socket.socket()\n"
+            "s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n"
+            "s.bind(('0.0.0.0', 5201)); s.listen(1)\n"
+            "c, _ = s.accept()\n"
+            "while c.recv(1 << 16): pass\n"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(0.5)
+        source = subprocess.Popen(self.server_prefix() + [
+            sys.executable, "-c",
+            "import socket  # pqtls-competing\n"
+            f"s = socket.create_connection(('{self.CLI_IP}', 5201))\n"
+            "b = bytes(1 << 16)\n"
+            "while True: s.sendall(b)\n"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return [sink, source]
 
     def teardown(self):
         for ns in (self.SRV, self.CLI):
@@ -503,8 +812,14 @@ class Loopback:
     def setup(self):
         pass
 
-    def shape(self, *_):
+    def shape(self, *_, **__):
         pass
+
+    def qdisc_stats(self):
+        return {}
+
+    def competing_flow(self):
+        sys.exit("--loopback has no competing flow")
 
     def teardown(self):
         pass
@@ -525,6 +840,13 @@ def knob_args(knobs):
         "--pacing", knobs["pacing"],
         "--pad", str(knobs["pad"]),
         "--retry", knobs["retry"],
+        "--pad-with", knobs["pad_with"],
+        "--min-copies", str(knobs["min_copies"]),
+        "--cc", knobs["cc"],
+        "--compress", knobs["compress"],
+        "--stall-fix", knobs["stall_fix"],
+        "--loss-timer-fix", knobs["loss_timer_fix"],
+        "--hs-datagram", knobs["hs_datagram"],
     ]
 
 
@@ -540,6 +862,8 @@ class Bench:
         self.servers = []
         self.rng = random.Random(args.seed)
         self.deadline_ms = CLIENT_DEADLINE_MS
+        self.mute_ms = None
+        self.server_idle_ms = 30_000
 
     def prepare(self, suites, chains):
         for name in ("pq-server", "pq-client"):
@@ -562,6 +886,18 @@ class Bench:
                     stderr=subprocess.DEVNULL,
                 )
 
+        # For intermediate suppression: the client's trust anchors plus the
+        # intermediate it already has (an MTC-sized chain has none: it is
+        # the leaf alone already).
+        for chain in chains:
+            for alg in needed:
+                d = self.work / CHAINS[chain] / alg
+                intermediate = d / "intermediate.pem"
+                (d / "anchors.pem").write_text(
+                    (d / "root.pem").read_text() +
+                    (intermediate.read_text() if intermediate.exists()
+                     else ""))
+
         self.www.mkdir(parents=True, exist_ok=True)
         for name, size in SIZES.items():
             path = self.www / f"{name}.bin"
@@ -570,15 +906,17 @@ class Bench:
 
     def start_server(self, port, suite, knobs):
         cert = SUITES[suite][2]
+        chain = "leaf.pem" if knobs["suppress"] == "on" else "chain.pem"
         cmd = self.net.server_prefix() + [
             str(self.bin / "pq-server"),
             "--listen", f"{self.net.server_ip}:{port}",
-            "--chain", str(self.certs / cert / "chain.pem"),
+            "--chain", str(self.certs / cert / chain),
             "--key", str(self.certs / cert / "leaf.key"),
             "--root", str(self.www),
             "--groups", SERVER_GROUPS,
             "--sigalgs", SIGALGS[cert],
-            "--idle-timeout", "30000",
+            "--idle-timeout", str(self.server_idle_ms),
+            "--early-data", "on" if knobs["resume"] == "0rtt" else "off",
         ] + knob_args(knobs)
 
         proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
@@ -602,18 +940,46 @@ class Bench:
                            check=False)
         self.servers = []
 
-    def run_client(self, port, suite, knobs, size):
+    def run_client(self, port, suite, knobs, size, session=None):
+        """Runs one client. With knobs["resume"], first runs one that is not
+        recorded, to get a session to resume."""
         _, kex, cert = SUITES[suite]
+        anchors = "anchors.pem" if knobs["suppress"] == "on" else "root.pem"
+        groups = [kex]
+        if knobs["key_shares"] == "all":
+            groups += [g for g in KEY_SHARE_GROUPS if g != kex]
         cmd = self.net.client_prefix() + [
             str(self.bin / "pq-client"),
             "--connect", f"{self.net.server_ip}:{port}",
-            "--ca", str(self.certs / cert / "root.pem"),
-            "--groups", kex,
+            "--ca", str(self.certs / cert / anchors),
+            "--groups", ":".join(groups),
             "--sigalgs", SIGALGS[cert],
             "--idle-timeout", "10000",
             # The client gives up by itself, and reports how far it got.
             "--deadline", str(self.deadline_ms),
-        ] + knob_args(knobs) + [f"https://localhost:{port}/{size}.bin"]
+        ] + knob_args(knobs)
+
+        if self.mute_ms:
+            cmd += ["--mute", str(self.mute_ms)]
+        if knobs["key_shares"] == "all":
+            cmd += ["--key-shares", ":".join(groups)]
+
+        if session is not None:
+            cmd += ["--session-out", str(session)]
+        elif knobs["resume"] != "off":
+            path = self.work / f"session-{port}.bin"
+            path.unlink(missing_ok=True)
+            for _ in range(3):
+                _, error = self.run_client(port, suite, knobs, size, path)
+                if not error and path.exists():
+                    break
+            else:
+                return None, f"no session to resume: {error}"
+            cmd += ["--session-in", str(path),
+                    "--early-data", "on" if knobs["resume"] == "0rtt"
+                    else "off"]
+
+        cmd += [f"https://localhost:{port}/{size}.bin"]
 
         try:
             proc = subprocess.run(cmd, stdout=subprocess.DEVNULL,
@@ -632,6 +998,14 @@ class Bench:
         else:
             tail = " | ".join(proc.stderr.strip().splitlines()[-3:])
             return None, f"no timing (exit {proc.returncode}): {tail}"
+
+        if self.mute_ms:
+            return timing, ""
+        if knobs["resume"] != "off" and session is None:
+            if not timing.get("resumed"):
+                return timing, "session not resumed"
+            if knobs["resume"] == "0rtt" and not timing.get("zero_rtt"):
+                return timing, "request not sent as 0-RTT"
 
         if timing.get("deadline_exceeded"):
             return timing, (
@@ -655,15 +1029,17 @@ class Bench:
         return timing, ""
 
     def run_phase(self, writer, experiment, network, loss_model, suites,
-                  sizes, knob_names):
-        """Runs every configuration on one network path with one loss model.
+                  sizes, knob_names, bottleneck="deep", competing=0,
+                  stats=None):
+        """Runs every configuration on one network path with one loss model
+        (and bottleneck buffer, and number of competing flows).
 
         `sizes` maps each response size to its number of runs. Each round
         runs the configurations due in it in a new random order; a size with
         fewer runs than the most is spread evenly over the rounds."""
         rtt, down, up = NETWORKS[network]
         loss_pct, loss_args = LOSS_MODELS[loss_model]
-        self.net.shape(rtt, down, up, loss_args)
+        self.net.shape(rtt, down, up, loss_args, BOTTLENECKS[bottleneck])
 
         profiles = knob_profiles(rtt)
         configs = []
@@ -679,8 +1055,9 @@ class Bench:
         time.sleep(1.0)
 
         # One unrecorded request per server first, so that no measured run
-        # pays for first-time costs (page cache, lazy initialization).
-        for port, suite, _, knobs in configs:
+        # pays for first-time costs (page cache, lazy initialization). Not
+        # for --mute clients, whose timing does not matter.
+        for port, suite, _, knobs in configs if not self.mute_ms else []:
             for _ in range(3):
                 _, error = self.run_client(port, suite, knobs, "1KB")
                 if not error:
@@ -688,11 +1065,18 @@ class Bench:
             else:
                 sys.exit(f"warm-up request to {suite} failed: {error}")
 
+        flows = [self.net.competing_flow() for _ in range(competing)]
+        if flows:
+            # Let the download fill the buffer.
+            time.sleep(5)
+
         rounds = max(sizes.values())
         total = len(configs) * sum(sizes.values())
         done = failed = 0
         start = time.monotonic()
         label = network + ("" if loss_model == "none" else f"/{loss_model}")
+        if bottleneck != "deep" or competing:
+            label += f"/{bottleneck}/{competing} competing"
 
         for rep in range(rounds):
             due = [s for s, n in sizes.items()
@@ -712,6 +1096,8 @@ class Bench:
                     "up_kbit": up or "",
                     "loss_model": loss_model,
                     "loss_pct": loss_pct,
+                    "bottleneck": bottleneck,
+                    "competing": competing,
                     "suite": suite,
                     "level": level,
                     "kex": kex,
@@ -738,6 +1124,21 @@ class Bench:
                           f"{failed} failed, "
                           f"{(total - done) / rate / 60:.0f} min left",
                           flush=True)
+
+        if stats is not None:
+            stats.write(json.dumps({
+                "network": network, "loss_model": loss_model,
+                "bottleneck": bottleneck, "competing": competing,
+                "qdisc": self.net.qdisc_stats()}) + "\n")
+            stats.flush()
+
+        for flow in flows:
+            for proc in flow:
+                proc.terminate()
+        if flows:
+            subprocess.run(["sudo", "-n", "pkill", "-KILL", "-f",
+                            "pqtls-competing"],
+                           check=False)
 
         self.stop_servers()
 
@@ -771,6 +1172,13 @@ class Bench:
             ))
         return plan
 
+    @staticmethod
+    def links(name):
+        """(bottleneck buffer, competing flows) pairs of an experiment."""
+        exp = EXPERIMENTS[name]
+        return [(b, c) for b in exp.get("bottlenecks", ["deep"])
+                for c in exp.get("competing", [0])]
+
     def run(self):
         plan = self.plan()
         self.prepare({s for p in plan for s in p[3]}, {p[6] for p in plan})
@@ -780,7 +1188,7 @@ class Bench:
 
         for name, networks, losses, suites, sizes, knobs, chain in plan:
             runs = (len(networks) * len(losses) * len(suites) * len(knobs) *
-                    sum(sizes.values()))
+                    sum(sizes.values()) * len(self.links(name)))
             print(f"{name}: {runs} runs ({chain} chains)", flush=True)
 
         self.net.setup()
@@ -792,16 +1200,23 @@ class Bench:
                 write_metadata(out.with_suffix(".json"), self.args, name)
                 self.deadline_ms = EXPERIMENTS[name].get("deadline_ms",
                                                          CLIENT_DEADLINE_MS)
+                self.mute_ms = EXPERIMENTS[name].get("mute_ms")
+                self.server_idle_ms = EXPERIMENTS[name].get("server_idle_ms",
+                                                            30_000)
 
-                with open(out, "w", newline="") as f:
+                with open(out, "w", newline="") as f, \
+                        open(out.with_suffix(".qdisc.jsonl"), "w") as stats:
                     writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
                     writer.writeheader()
 
                     for network in networks:
                         for loss_model in losses:
-                            self.run_phase(writer, name, network, loss_model,
-                                           suites, sizes, knobs)
-                            f.flush()
+                            for bottleneck, competing in self.links(name):
+                                self.run_phase(writer, name, network,
+                                               loss_model, suites, sizes,
+                                               knobs, bottleneck, competing,
+                                               stats)
+                                f.flush()
 
                 print(f"results: {out}", flush=True)
         finally:
@@ -860,6 +1275,10 @@ def write_metadata(path, args, experiment):
         "suites": SUITES,
         "networks": NETWORKS,
         "loss_models": LOSS_MODELS,
+        "bottlenecks": BOTTLENECKS,
+        "first_flight": FIRST_FLIGHT,
+        "key_share_groups": KEY_SHARE_GROUPS,
+        "variants": VARIANTS,
         "default_knobs": DEFAULT_KNOBS,
         "strategies": STRATEGIES,
         "webpki_flight_bytes": WEBPKI_FLIGHT_BYTES,
