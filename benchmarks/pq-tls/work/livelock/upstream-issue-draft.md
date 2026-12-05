@@ -80,3 +80,49 @@ every ~104 ms, each acknowledged.
 - After a partial acknowledgement, a lost CRYPTO range is retransmitted from
   its start, including bytes already acknowledged
   (`SendBuf::retransmit` doesn't skip acknowledged sub-ranges of a buffer).
+
+## Deterministic reproduction and a candidate fix (added 2026-12-04)
+
+Rechecked against master 499e8a2882 (2026-11-27): unchanged
+(`bypass_cwnd` lib.rs:4196, `in_flight_count == 0` recovery.rs:473).
+
+A unit test (branch `pq-quic-fixes`, `pto_probes_lost_initial_data`) drives
+the stall with `test_utils::Pipe`, CUBIC, a post-quantum key share (so the
+ServerHello spans two Initial packets) and `cert-big.crt` four times over
+(a flight larger than the 10-packet window), amplification factor 100 so
+that only the window limits the server:
+
+1. The server's first flight fills its window; its first datagram (Initial,
+   start of the ServerHello) is dropped.
+2. Only the client's timers fire: it acknowledges the second Initial and
+   probes with Initial packets, which the server acknowledges, until the
+   server declares the first Initial lost (packet threshold).
+3. Only the server's timers fire: 6 PTOs.
+
+Today: 0 Initial datagrams in those 6 PTOs; the client never gets Handshake
+keys.
+
+Note for a fix: the lost CRYPTO frames don't stay "lost frames". At the
+next send attempt, `send_single_for_type()` moves them back into the
+Initial crypto stream (lib.rs:4229), where they wait as data, blocked by the
+window. So checking `has_lost_frames(Initial)` when choosing the PTO space
+isn't enough. The candidate fix (behind a Config switch on our branch):
+in `Connection::on_timeout()`, after `on_loss_detection_timeout()`, if a
+later space got PTO probes and an earlier space has a send key and data
+waiting (`crypto_ctx[e].data_available()` or lost frames), give that space
+one probe too (`inc_loss_probes`), so its data bypasses the window. With it,
+the first PTO sends the ServerHello's start and the handshake completes;
+the quiche lib tests pass.
+
+The loss timer issue (RFC 9002 erratum 9169, separate draft) is related: in
+the same situation, the time-threshold loss timer of the Initial space is
+never armed, so the loss is found only by a later acknowledgement.
+
+Measured with the candidate fix (benchmark experiment `stall-fix`: 50 ms
+RTT, 5% and 10% random loss, X25519MLKEM768 or ML-KEM-1024 with ML-DSA-44,
+-65 and -87 chains, 10-packet initial window, 20 s deadline, 1,800
+handshakes per cell): stalled handshakes (20 or more client probes) went
+from 0.39% to 0 at 5% loss and from 1.83% to 0.06% at 10%, and the p99
+handshake at 10% loss from 15.5 s to 3.2 s. None of the 10,800 handshakes
+with the fix failed the stall's way. Fixing the loss timer without this
+fix raised the stall rate to 4.17% and 9.39%.

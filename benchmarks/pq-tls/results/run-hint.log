@@ -1,0 +1,76 @@
+2026-12-05T00:36:10+01:00 starting
+hint: 5880 runs (webpki chains)
+  hint: L1-classical port 4502: flight 2083 bytes -> 1 datagrams
+  hint: L1-classical port 4504: flight 1565 bytes -> 1 datagrams
+  hint: L1-classical port 4506: flight 1401 bytes -> 1 datagrams
+  hint: L1-pq port 4509: flight 19744 bytes -> 6 datagrams
+  hint: L1-pq port 4511: flight 19059 bytes -> 6 datagrams
+  hint: L1-pq port 4513: flight 15118 bytes -> 5 datagrams
+  hint: L1-pq-mixed port 4516: flight 23741 bytes -> 7 datagrams
+  hint: L1-pq-mixed port 4518: flight 23081 bytes -> 7 datagrams
+  hint: L1-pq-mixed port 4520: flight 16095 bytes -> 5 datagrams
+  hint: L1-pq-mtc port 4523: flight 7906 bytes -> 3 datagrams
+  hint: L1-pq-mtc port 4525: flight 7884 bytes -> 3 datagrams
+  hint: L1-pq-mtc port 4527: flight 7906 bytes -> 3 datagrams
+  hint: L3-pq port 4530: flight 25834 bytes -> 8 datagrams
+  hint: L3-pq port 4532: flight 25105 bytes -> 7 datagrams
+  hint: L3-pq port 4534: flight 19598 bytes -> 6 datagrams
+  hint: L5-pq port 4537: flight 34661 bytes -> 10 datagrams
+  hint: L5-pq port 4539: flight 34030 bytes -> 10 datagrams
+  hint: L5-pq port 4541: flight 26321 bytes -> 8 datagrams
+  hint: L5-pq-mtc port 4544: flight 12125 bytes -> 4 datagrams
+  hint: L5-pq-mtc port 4546: flight 12106 bytes -> 4 datagrams
+  hint: L5-pq-mtc port 4548: flight 12125 bytes -> 4 datagrams
+  hint lte: 200/2940 runs, 0 failed, 8 min left
+  hint lte: 400/2940 runs, 0 failed, 8 min left
+  hint lte: 600/2940 runs, 0 failed, 7 min left
+  hint lte: 800/2940 runs, 0 failed, 7 min left
+  hint lte: 1000/2940 runs, 0 failed, 6 min left
+  hint lte: 1200/2940 runs, 0 failed, 5 min left
+  hint lte: 1400/2940 runs, 0 failed, 5 min left
+  hint lte: 1600/2940 runs, 0 failed, 4 min left
+  hint lte: 1800/2940 runs, 0 failed, 4 min left
+  hint lte: 2000/2940 runs, 0 failed, 3 min left
+  hint lte: 2200/2940 runs, 0 failed, 2 min left
+  hint lte: 2400/2940 runs, 0 failed, 2 min left
+  hint lte: 2600/2940 runs, 0 failed, 1 min left
+  hint lte: 2800/2940 runs, 0 failed, 0 min left
+  hint lte: 2940/2940 runs, 0 failed, 0 min left
+  hint: L1-classical port 4502: flight 2083 bytes -> 1 datagrams
+  hint: L1-classical port 4504: flight 1565 bytes -> 1 datagrams
+  hint: L1-classical port 4506: flight 1401 bytes -> 1 datagrams
+  hint: L1-pq port 4509: flight 18544 bytes -> 6 datagrams
+  hint: L1-pq port 4511: flight 17859 bytes -> 5 datagrams
+  hint: L1-pq port 4513: flight 13918 bytes -> 4 datagrams
+  hint: L1-pq-mixed port 4516: flight 22541 bytes -> 7 datagrams
+  hint: L1-pq-mixed port 4518: flight 21881 bytes -> 7 datagrams
+  hint: L1-pq-mixed port 4520: flight 14896 bytes -> 5 datagrams
+  hint: L1-pq-mtc port 4523: flight 6706 bytes -> 2 datagrams
+  hint: L1-pq-mtc port 4525: flight 6684 bytes -> 2 datagrams
+  hint: L1-pq-mtc port 4527: flight 6706 bytes -> 2 datagrams
+  hint: L3-pq port 4530: flight 24634 bytes -> 7 datagrams
+  hint: L3-pq port 4532: flight 23905 bytes -> 7 datagrams
+  hint: L3-pq port 4534: flight 18398 bytes -> 6 datagrams
+  hint: L5-pq port 4537: flight 33461 bytes -> 10 datagrams
+  hint: L5-pq port 4539: flight 32830 bytes -> 10 datagrams
+  hint: L5-pq port 4541: flight 25121 bytes -> 7 datagrams
+  hint: L5-pq-mtc port 4544: flight 10925 bytes -> 4 datagrams
+  hint: L5-pq-mtc port 4546: flight 10906 bytes -> 4 datagrams
+  hint: L5-pq-mtc port 4548: flight 10925 bytes -> 4 datagrams
+  hint longhaul: 200/2940 runs, 0 failed, 21 min left
+  hint longhaul: 400/2940 runs, 0 failed, 20 min left
+  hint longhaul: 600/2940 runs, 0 failed, 18 min left
+  hint longhaul: 800/2940 runs, 0 failed, 16 min left
+  hint longhaul: 1000/2940 runs, 0 failed, 15 min left
+  hint longhaul: 1200/2940 runs, 0 failed, 13 min left
+  hint longhaul: 1400/2940 runs, 0 failed, 12 min left
+  hint longhaul: 1600/2940 runs, 0 failed, 10 min left
+  hint longhaul: 1800/2940 runs, 0 failed, 9 min left
+  hint longhaul: 2000/2940 runs, 0 failed, 7 min left
+  hint longhaul: 2200/2940 runs, 0 failed, 6 min left
+  hint longhaul: 2400/2940 runs, 0 failed, 4 min left
+  hint longhaul: 2600/2940 runs, 0 failed, 3 min left
+  hint longhaul: 2800/2940 runs, 0 failed, 1 min left
+  hint longhaul: 2940/2940 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/hint.csv
+2026-12-05T01:08:39+01:00 done

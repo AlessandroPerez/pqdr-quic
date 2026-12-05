@@ -1,0 +1,467 @@
+2026-12-04T11:08:44+01:00 starting
+amplification: 180 runs (webpki chains)
+kernel-check: 3600 runs (webpki chains)
+first-flight: 18000 runs (webpki chains)
+first-flight-loss: 18000 runs (webpki chains)
+certs: 5600 runs (webpki chains)
+bottleneck: 15360 runs (webpki chains)
+resume: 6000 runs (webpki chains)
+burst: 10800 runs (webpki chains)
+cc: 10080 runs (webpki chains)
+  amplification lan: 180/180 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/amplification.csv
+  kernel-check broadband: 200/1200 runs, 0 failed, 2 min left
+  kernel-check broadband: 400/1200 runs, 0 failed, 1 min left
+  kernel-check broadband: 600/1200 runs, 0 failed, 1 min left
+  kernel-check broadband: 800/1200 runs, 0 failed, 1 min left
+  kernel-check broadband: 1000/1200 runs, 0 failed, 0 min left
+  kernel-check broadband: 1200/1200 runs, 0 failed, 0 min left
+  kernel-check lte: 200/1200 runs, 0 failed, 3 min left
+  kernel-check lte: 400/1200 runs, 0 failed, 3 min left
+  kernel-check lte: 600/1200 runs, 0 failed, 2 min left
+  kernel-check lte: 800/1200 runs, 0 failed, 1 min left
+  kernel-check lte: 1000/1200 runs, 0 failed, 1 min left
+  kernel-check lte: 1200/1200 runs, 0 failed, 0 min left
+  kernel-check slow4g: 200/1200 runs, 0 failed, 8 min left
+  kernel-check slow4g: 400/1200 runs, 0 failed, 7 min left
+  kernel-check slow4g: 600/1200 runs, 0 failed, 5 min left
+  kernel-check slow4g: 800/1200 runs, 0 failed, 3 min left
+  kernel-check slow4g: 1000/1200 runs, 0 failed, 2 min left
+  kernel-check slow4g: 1200/1200 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/kernel-check.csv
+  first-flight broadband: 200/4500 runs, 0 failed, 6 min left
+  first-flight broadband: 400/4500 runs, 0 failed, 6 min left
+  first-flight broadband: 600/4500 runs, 0 failed, 6 min left
+  first-flight broadband: 800/4500 runs, 0 failed, 5 min left
+  first-flight broadband: 1000/4500 runs, 0 failed, 5 min left
+  first-flight broadband: 1200/4500 runs, 0 failed, 5 min left
+  first-flight broadband: 1400/4500 runs, 0 failed, 5 min left
+  first-flight broadband: 1600/4500 runs, 0 failed, 4 min left
+  first-flight broadband: 1800/4500 runs, 0 failed, 4 min left
+  first-flight broadband: 2000/4500 runs, 0 failed, 4 min left
+  first-flight broadband: 2200/4500 runs, 0 failed, 3 min left
+  first-flight broadband: 2400/4500 runs, 0 failed, 3 min left
+  first-flight broadband: 2600/4500 runs, 0 failed, 3 min left
+  first-flight broadband: 2800/4500 runs, 0 failed, 2 min left
+  first-flight broadband: 3000/4500 runs, 0 failed, 2 min left
+  first-flight broadband: 3200/4500 runs, 0 failed, 2 min left
+  first-flight broadband: 3400/4500 runs, 0 failed, 2 min left
+  first-flight broadband: 3600/4500 runs, 0 failed, 1 min left
+  first-flight broadband: 3800/4500 runs, 0 failed, 1 min left
+  first-flight broadband: 4000/4500 runs, 0 failed, 1 min left
+  first-flight broadband: 4200/4500 runs, 0 failed, 0 min left
+  first-flight broadband: 4400/4500 runs, 0 failed, 0 min left
+  first-flight broadband: 4500/4500 runs, 0 failed, 0 min left
+  first-flight lte: 200/4500 runs, 0 failed, 13 min left
+  first-flight lte: 400/4500 runs, 0 failed, 13 min left
+  first-flight lte: 600/4500 runs, 0 failed, 12 min left
+  first-flight lte: 800/4500 runs, 0 failed, 11 min left
+  first-flight lte: 1000/4500 runs, 0 failed, 11 min left
+  first-flight lte: 1200/4500 runs, 0 failed, 10 min left
+  first-flight lte: 1400/4500 runs, 0 failed, 10 min left
+  first-flight lte: 1600/4500 runs, 0 failed, 9 min left
+  first-flight lte: 1800/4500 runs, 0 failed, 8 min left
+  first-flight lte: 2000/4500 runs, 0 failed, 8 min left
+  first-flight lte: 2200/4500 runs, 0 failed, 7 min left
+  first-flight lte: 2400/4500 runs, 0 failed, 6 min left
+  first-flight lte: 2600/4500 runs, 0 failed, 6 min left
+  first-flight lte: 2800/4500 runs, 0 failed, 5 min left
+  first-flight lte: 3000/4500 runs, 0 failed, 5 min left
+  first-flight lte: 3200/4500 runs, 0 failed, 4 min left
+  first-flight lte: 3400/4500 runs, 0 failed, 3 min left
+  first-flight lte: 3600/4500 runs, 0 failed, 3 min left
+  first-flight lte: 3800/4500 runs, 0 failed, 2 min left
+  first-flight lte: 4000/4500 runs, 0 failed, 2 min left
+  first-flight lte: 4200/4500 runs, 0 failed, 1 min left
+  first-flight lte: 4400/4500 runs, 0 failed, 0 min left
+  first-flight lte: 4500/4500 runs, 0 failed, 0 min left
+  first-flight slow4g: 200/4500 runs, 0 failed, 33 min left
+  first-flight slow4g: 400/4500 runs, 0 failed, 32 min left
+  first-flight slow4g: 600/4500 runs, 0 failed, 30 min left
+  first-flight slow4g: 800/4500 runs, 0 failed, 29 min left
+  first-flight slow4g: 1000/4500 runs, 0 failed, 27 min left
+  first-flight slow4g: 1200/4500 runs, 0 failed, 26 min left
+  first-flight slow4g: 1400/4500 runs, 0 failed, 24 min left
+  first-flight slow4g: 1600/4500 runs, 0 failed, 23 min left
+  first-flight slow4g: 1800/4500 runs, 0 failed, 21 min left
+  first-flight slow4g: 2000/4500 runs, 0 failed, 19 min left
+  first-flight slow4g: 2200/4500 runs, 0 failed, 18 min left
+  first-flight slow4g: 2400/4500 runs, 0 failed, 16 min left
+  first-flight slow4g: 2600/4500 runs, 0 failed, 15 min left
+  first-flight slow4g: 2800/4500 runs, 0 failed, 13 min left
+  first-flight slow4g: 3000/4500 runs, 0 failed, 12 min left
+  first-flight slow4g: 3200/4500 runs, 0 failed, 10 min left
+  first-flight slow4g: 3400/4500 runs, 0 failed, 9 min left
+  first-flight slow4g: 3600/4500 runs, 0 failed, 7 min left
+  first-flight slow4g: 3800/4500 runs, 0 failed, 5 min left
+  first-flight slow4g: 4000/4500 runs, 0 failed, 4 min left
+  first-flight slow4g: 4200/4500 runs, 0 failed, 2 min left
+  first-flight slow4g: 4400/4500 runs, 0 failed, 1 min left
+  first-flight slow4g: 4500/4500 runs, 0 failed, 0 min left
+  first-flight longhaul: 200/4500 runs, 0 failed, 32 min left
+  first-flight longhaul: 400/4500 runs, 0 failed, 31 min left
+  first-flight longhaul: 600/4500 runs, 0 failed, 30 min left
+  first-flight longhaul: 800/4500 runs, 0 failed, 28 min left
+  first-flight longhaul: 1000/4500 runs, 0 failed, 27 min left
+  first-flight longhaul: 1200/4500 runs, 0 failed, 25 min left
+  first-flight longhaul: 1400/4500 runs, 0 failed, 23 min left
+  first-flight longhaul: 1600/4500 runs, 0 failed, 22 min left
+  first-flight longhaul: 1800/4500 runs, 0 failed, 20 min left
+  first-flight longhaul: 2000/4500 runs, 0 failed, 19 min left
+  first-flight longhaul: 2200/4500 runs, 0 failed, 17 min left
+  first-flight longhaul: 2400/4500 runs, 0 failed, 16 min left
+  first-flight longhaul: 2600/4500 runs, 0 failed, 14 min left
+  first-flight longhaul: 2800/4500 runs, 0 failed, 13 min left
+  first-flight longhaul: 3000/4500 runs, 0 failed, 11 min left
+  first-flight longhaul: 3200/4500 runs, 0 failed, 10 min left
+  first-flight longhaul: 3400/4500 runs, 0 failed, 8 min left
+  first-flight longhaul: 3600/4500 runs, 0 failed, 7 min left
+  first-flight longhaul: 3800/4500 runs, 0 failed, 5 min left
+  first-flight longhaul: 4000/4500 runs, 0 failed, 4 min left
+  first-flight longhaul: 4200/4500 runs, 0 failed, 2 min left
+  first-flight longhaul: 4400/4500 runs, 0 failed, 1 min left
+  first-flight longhaul: 4500/4500 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/first-flight.csv
+  first-flight-loss broadband/bern5: 200/3000 runs, 0 failed, 10 min left
+  first-flight-loss broadband/bern5: 400/3000 runs, 0 failed, 11 min left
+  first-flight-loss broadband/bern5: 600/3000 runs, 0 failed, 11 min left
+  first-flight-loss broadband/bern5: 800/3000 runs, 0 failed, 10 min left
+  first-flight-loss broadband/bern5: 1000/3000 runs, 0 failed, 8 min left
+  first-flight-loss broadband/bern5: 1200/3000 runs, 0 failed, 7 min left
+  first-flight-loss broadband/bern5: 1400/3000 runs, 0 failed, 6 min left
+  first-flight-loss broadband/bern5: 1600/3000 runs, 0 failed, 6 min left
+  first-flight-loss broadband/bern5: 1800/3000 runs, 0 failed, 5 min left
+  first-flight-loss broadband/bern5: 2000/3000 runs, 0 failed, 4 min left
+  first-flight-loss broadband/bern5: 2200/3000 runs, 0 failed, 3 min left
+  first-flight-loss broadband/bern5: 2400/3000 runs, 1 failed, 3 min left
+  first-flight-loss broadband/bern5: 2600/3000 runs, 1 failed, 2 min left
+  first-flight-loss broadband/bern5: 2800/3000 runs, 1 failed, 1 min left
+  first-flight-loss broadband/bern5: 3000/3000 runs, 1 failed, 0 min left
+  first-flight-loss broadband/bern10: 200/3000 runs, 0 failed, 22 min left
+  first-flight-loss broadband/bern10: 400/3000 runs, 0 failed, 17 min left
+  first-flight-loss broadband/bern10: 600/3000 runs, 0 failed, 18 min left
+  first-flight-loss broadband/bern10: 800/3000 runs, 0 failed, 16 min left
+  first-flight-loss broadband/bern10: 1000/3000 runs, 0 failed, 14 min left
+  first-flight-loss broadband/bern10: 1200/3000 runs, 1 failed, 12 min left
+  first-flight-loss broadband/bern10: 1400/3000 runs, 1 failed, 12 min left
+  first-flight-loss broadband/bern10: 1600/3000 runs, 2 failed, 11 min left
+  first-flight-loss broadband/bern10: 1800/3000 runs, 2 failed, 9 min left
+  first-flight-loss broadband/bern10: 2000/3000 runs, 2 failed, 7 min left
+  first-flight-loss broadband/bern10: 2200/3000 runs, 2 failed, 6 min left
+  first-flight-loss broadband/bern10: 2400/3000 runs, 2 failed, 5 min left
+  first-flight-loss broadband/bern10: 2600/3000 runs, 2 failed, 3 min left
+  first-flight-loss broadband/bern10: 2800/3000 runs, 2 failed, 2 min left
+  first-flight-loss broadband/bern10: 3000/3000 runs, 2 failed, 0 min left
+  first-flight-loss broadband/ge3: 200/3000 runs, 1 failed, 29 min left
+  first-flight-loss broadband/ge3: 400/3000 runs, 1 failed, 20 min left
+  first-flight-loss broadband/ge3: 600/3000 runs, 1 failed, 15 min left
+  first-flight-loss broadband/ge3: 800/3000 runs, 1 failed, 13 min left
+  first-flight-loss broadband/ge3: 1000/3000 runs, 1 failed, 10 min left
+  first-flight-loss broadband/ge3: 1200/3000 runs, 1 failed, 9 min left
+  first-flight-loss broadband/ge3: 1400/3000 runs, 2 failed, 9 min left
+  first-flight-loss broadband/ge3: 1600/3000 runs, 2 failed, 7 min left
+  first-flight-loss broadband/ge3: 1800/3000 runs, 3 failed, 6 min left
+  first-flight-loss broadband/ge3: 2000/3000 runs, 3 failed, 5 min left
+  first-flight-loss broadband/ge3: 2200/3000 runs, 3 failed, 4 min left
+  first-flight-loss broadband/ge3: 2400/3000 runs, 3 failed, 3 min left
+  first-flight-loss broadband/ge3: 2600/3000 runs, 3 failed, 2 min left
+  first-flight-loss broadband/ge3: 2800/3000 runs, 3 failed, 1 min left
+  first-flight-loss broadband/ge3: 3000/3000 runs, 3 failed, 0 min left
+  first-flight-loss lte/bern5: 200/3000 runs, 0 failed, 20 min left
+  first-flight-loss lte/bern5: 400/3000 runs, 0 failed, 19 min left
+  first-flight-loss lte/bern5: 600/3000 runs, 0 failed, 18 min left
+  first-flight-loss lte/bern5: 800/3000 runs, 0 failed, 17 min left
+  first-flight-loss lte/bern5: 1000/3000 runs, 0 failed, 15 min left
+  first-flight-loss lte/bern5: 1200/3000 runs, 0 failed, 14 min left
+  first-flight-loss lte/bern5: 1400/3000 runs, 0 failed, 12 min left
+  first-flight-loss lte/bern5: 1600/3000 runs, 0 failed, 11 min left
+  first-flight-loss lte/bern5: 1800/3000 runs, 0 failed, 9 min left
+  first-flight-loss lte/bern5: 2000/3000 runs, 0 failed, 7 min left
+  first-flight-loss lte/bern5: 2200/3000 runs, 1 failed, 6 min left
+  first-flight-loss lte/bern5: 2400/3000 runs, 1 failed, 5 min left
+  first-flight-loss lte/bern5: 2600/3000 runs, 1 failed, 3 min left
+  first-flight-loss lte/bern5: 2800/3000 runs, 1 failed, 2 min left
+  first-flight-loss lte/bern5: 3000/3000 runs, 1 failed, 0 min left
+  first-flight-loss lte/bern10: 200/3000 runs, 0 failed, 40 min left
+  first-flight-loss lte/bern10: 400/3000 runs, 1 failed, 42 min left
+  first-flight-loss lte/bern10: 600/3000 runs, 2 failed, 38 min left
+  first-flight-loss lte/bern10: 800/3000 runs, 2 failed, 33 min left
+  first-flight-loss lte/bern10: 1000/3000 runs, 2 failed, 29 min left
+  first-flight-loss lte/bern10: 1200/3000 runs, 2 failed, 25 min left
+  first-flight-loss lte/bern10: 1400/3000 runs, 2 failed, 22 min left
+  first-flight-loss lte/bern10: 1600/3000 runs, 2 failed, 19 min left
+  first-flight-loss lte/bern10: 1800/3000 runs, 2 failed, 16 min left
+  first-flight-loss lte/bern10: 2000/3000 runs, 2 failed, 14 min left
+  first-flight-loss lte/bern10: 2200/3000 runs, 2 failed, 11 min left
+  first-flight-loss lte/bern10: 2400/3000 runs, 2 failed, 8 min left
+  first-flight-loss lte/bern10: 2600/3000 runs, 2 failed, 5 min left
+  first-flight-loss lte/bern10: 2800/3000 runs, 2 failed, 3 min left
+  first-flight-loss lte/bern10: 3000/3000 runs, 3 failed, 0 min left
+  first-flight-loss lte/ge3: 200/3000 runs, 0 failed, 15 min left
+  first-flight-loss lte/ge3: 400/3000 runs, 0 failed, 14 min left
+  first-flight-loss lte/ge3: 600/3000 runs, 0 failed, 14 min left
+  first-flight-loss lte/ge3: 800/3000 runs, 0 failed, 12 min left
+  first-flight-loss lte/ge3: 1000/3000 runs, 0 failed, 11 min left
+  first-flight-loss lte/ge3: 1200/3000 runs, 1 failed, 10 min left
+  first-flight-loss lte/ge3: 1400/3000 runs, 1 failed, 9 min left
+  first-flight-loss lte/ge3: 1600/3000 runs, 1 failed, 8 min left
+  first-flight-loss lte/ge3: 1800/3000 runs, 1 failed, 7 min left
+  first-flight-loss lte/ge3: 2000/3000 runs, 1 failed, 6 min left
+  first-flight-loss lte/ge3: 2200/3000 runs, 1 failed, 4 min left
+  first-flight-loss lte/ge3: 2400/3000 runs, 1 failed, 3 min left
+  first-flight-loss lte/ge3: 2600/3000 runs, 1 failed, 2 min left
+  first-flight-loss lte/ge3: 2800/3000 runs, 1 failed, 1 min left
+  first-flight-loss lte/ge3: 3000/3000 runs, 1 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/first-flight-loss.csv
+  certs lte: 200/2800 runs, 0 failed, 10 min left
+  certs lte: 400/2800 runs, 0 failed, 9 min left
+  certs lte: 600/2800 runs, 0 failed, 8 min left
+  certs lte: 800/2800 runs, 0 failed, 8 min left
+  certs lte: 1000/2800 runs, 0 failed, 7 min left
+  certs lte: 1200/2800 runs, 0 failed, 6 min left
+  certs lte: 1400/2800 runs, 0 failed, 5 min left
+  certs lte: 1600/2800 runs, 0 failed, 5 min left
+  certs lte: 1800/2800 runs, 0 failed, 4 min left
+  certs lte: 2000/2800 runs, 0 failed, 3 min left
+  certs lte: 2200/2800 runs, 0 failed, 2 min left
+  certs lte: 2400/2800 runs, 0 failed, 2 min left
+  certs lte: 2600/2800 runs, 0 failed, 1 min left
+  certs lte: 2800/2800 runs, 0 failed, 0 min left
+  certs longhaul: 200/2800 runs, 0 failed, 27 min left
+  certs longhaul: 400/2800 runs, 0 failed, 25 min left
+  certs longhaul: 600/2800 runs, 0 failed, 23 min left
+  certs longhaul: 800/2800 runs, 0 failed, 21 min left
+  certs longhaul: 1000/2800 runs, 0 failed, 19 min left
+  certs longhaul: 1200/2800 runs, 0 failed, 16 min left
+  certs longhaul: 1400/2800 runs, 0 failed, 14 min left
+  certs longhaul: 1600/2800 runs, 0 failed, 12 min left
+  certs longhaul: 1800/2800 runs, 0 failed, 10 min left
+  certs longhaul: 2000/2800 runs, 0 failed, 8 min left
+  certs longhaul: 2200/2800 runs, 0 failed, 6 min left
+  certs longhaul: 2400/2800 runs, 0 failed, 4 min left
+  certs longhaul: 2600/2800 runs, 0 failed, 2 min left
+  certs longhaul: 2800/2800 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/certs.csv
+  bottleneck lte/bdp1/0 competing: 200/960 runs, 0 failed, 3 min left
+  bottleneck lte/bdp1/0 competing: 400/960 runs, 0 failed, 2 min left
+  bottleneck lte/bdp1/0 competing: 600/960 runs, 0 failed, 1 min left
+  bottleneck lte/bdp1/0 competing: 800/960 runs, 0 failed, 1 min left
+  bottleneck lte/bdp1/0 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck lte/bdp1/1 competing: 200/960 runs, 0 failed, 5 min left
+  bottleneck lte/bdp1/1 competing: 400/960 runs, 0 failed, 4 min left
+  bottleneck lte/bdp1/1 competing: 600/960 runs, 0 failed, 3 min left
+  bottleneck lte/bdp1/1 competing: 800/960 runs, 0 failed, 1 min left
+  bottleneck lte/bdp1/1 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck lte/bdp05/0 competing: 200/960 runs, 0 failed, 3 min left
+  bottleneck lte/bdp05/0 competing: 400/960 runs, 0 failed, 2 min left
+  bottleneck lte/bdp05/0 competing: 600/960 runs, 0 failed, 1 min left
+  bottleneck lte/bdp05/0 competing: 800/960 runs, 0 failed, 1 min left
+  bottleneck lte/bdp05/0 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck lte/bdp05/1 competing: 200/960 runs, 0 failed, 3 min left
+  bottleneck lte/bdp05/1 competing: 400/960 runs, 0 failed, 2 min left
+  bottleneck lte/bdp05/1 competing: 600/960 runs, 0 failed, 2 min left
+  bottleneck lte/bdp05/1 competing: 800/960 runs, 0 failed, 1 min left
+  bottleneck lte/bdp05/1 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck lte/fq_codel/0 competing: 200/960 runs, 0 failed, 3 min left
+  bottleneck lte/fq_codel/0 competing: 400/960 runs, 0 failed, 2 min left
+  bottleneck lte/fq_codel/0 competing: 600/960 runs, 0 failed, 1 min left
+  bottleneck lte/fq_codel/0 competing: 800/960 runs, 0 failed, 1 min left
+  bottleneck lte/fq_codel/0 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck lte/fq_codel/1 competing: 200/960 runs, 0 failed, 3 min left
+  bottleneck lte/fq_codel/1 competing: 400/960 runs, 0 failed, 2 min left
+  bottleneck lte/fq_codel/1 competing: 600/960 runs, 0 failed, 2 min left
+  bottleneck lte/fq_codel/1 competing: 800/960 runs, 0 failed, 1 min left
+  bottleneck lte/fq_codel/1 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck lte/cake/0 competing: 200/960 runs, 0 failed, 4 min left
+  bottleneck lte/cake/0 competing: 400/960 runs, 0 failed, 3 min left
+  bottleneck lte/cake/0 competing: 600/960 runs, 0 failed, 2 min left
+  bottleneck lte/cake/0 competing: 800/960 runs, 0 failed, 1 min left
+  bottleneck lte/cake/0 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck lte/cake/1 competing: 200/960 runs, 0 failed, 4 min left
+  bottleneck lte/cake/1 competing: 400/960 runs, 0 failed, 3 min left
+  bottleneck lte/cake/1 competing: 600/960 runs, 0 failed, 2 min left
+  bottleneck lte/cake/1 competing: 800/960 runs, 0 failed, 1 min left
+  bottleneck lte/cake/1 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck slow4g/bdp1/0 competing: 200/960 runs, 0 failed, 13 min left
+  bottleneck slow4g/bdp1/0 competing: 400/960 runs, 0 failed, 10 min left
+  bottleneck slow4g/bdp1/0 competing: 600/960 runs, 0 failed, 6 min left
+  bottleneck slow4g/bdp1/0 competing: 800/960 runs, 0 failed, 3 min left
+  bottleneck slow4g/bdp1/0 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck slow4g/bdp1/1 competing: 200/960 runs, 0 failed, 15 min left
+  bottleneck slow4g/bdp1/1 competing: 400/960 runs, 0 failed, 11 min left
+  bottleneck slow4g/bdp1/1 competing: 600/960 runs, 0 failed, 7 min left
+  bottleneck slow4g/bdp1/1 competing: 800/960 runs, 0 failed, 3 min left
+  bottleneck slow4g/bdp1/1 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck slow4g/bdp05/0 competing: 200/960 runs, 0 failed, 17 min left
+  bottleneck slow4g/bdp05/0 competing: 400/960 runs, 0 failed, 12 min left
+  bottleneck slow4g/bdp05/0 competing: 600/960 runs, 0 failed, 8 min left
+  bottleneck slow4g/bdp05/0 competing: 800/960 runs, 0 failed, 4 min left
+  bottleneck slow4g/bdp05/0 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck slow4g/bdp05/1 competing: 200/960 runs, 0 failed, 19 min left
+  bottleneck slow4g/bdp05/1 competing: 400/960 runs, 0 failed, 14 min left
+  bottleneck slow4g/bdp05/1 competing: 600/960 runs, 0 failed, 9 min left
+  bottleneck slow4g/bdp05/1 competing: 800/960 runs, 0 failed, 4 min left
+  bottleneck slow4g/bdp05/1 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck slow4g/fq_codel/0 competing: 200/960 runs, 0 failed, 9 min left
+  bottleneck slow4g/fq_codel/0 competing: 400/960 runs, 0 failed, 7 min left
+  bottleneck slow4g/fq_codel/0 competing: 600/960 runs, 0 failed, 4 min left
+  bottleneck slow4g/fq_codel/0 competing: 800/960 runs, 0 failed, 2 min left
+  bottleneck slow4g/fq_codel/0 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck slow4g/fq_codel/1 competing: 200/960 runs, 0 failed, 12 min left
+  bottleneck slow4g/fq_codel/1 competing: 400/960 runs, 0 failed, 9 min left
+  bottleneck slow4g/fq_codel/1 competing: 600/960 runs, 0 failed, 6 min left
+  bottleneck slow4g/fq_codel/1 competing: 800/960 runs, 0 failed, 3 min left
+  bottleneck slow4g/fq_codel/1 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck slow4g/cake/0 competing: 200/960 runs, 0 failed, 9 min left
+  bottleneck slow4g/cake/0 competing: 400/960 runs, 0 failed, 7 min left
+  bottleneck slow4g/cake/0 competing: 600/960 runs, 0 failed, 4 min left
+  bottleneck slow4g/cake/0 competing: 800/960 runs, 0 failed, 2 min left
+  bottleneck slow4g/cake/0 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck slow4g/cake/1 competing: 200/960 runs, 0 failed, 13 min left
+  bottleneck slow4g/cake/1 competing: 400/960 runs, 0 failed, 10 min left
+  bottleneck slow4g/cake/1 competing: 600/960 runs, 0 failed, 6 min left
+  bottleneck slow4g/cake/1 competing: 800/960 runs, 0 failed, 3 min left
+  bottleneck slow4g/cake/1 competing: 960/960 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/bottleneck.csv
+  resume broadband: 200/1500 runs, 0 failed, 3 min left
+  resume broadband: 400/1500 runs, 0 failed, 3 min left
+  resume broadband: 600/1500 runs, 0 failed, 2 min left
+  resume broadband: 800/1500 runs, 0 failed, 2 min left
+  resume broadband: 1000/1500 runs, 0 failed, 1 min left
+  resume broadband: 1200/1500 runs, 0 failed, 1 min left
+  resume broadband: 1400/1500 runs, 0 failed, 0 min left
+  resume broadband: 1500/1500 runs, 0 failed, 0 min left
+  resume lte: 200/1500 runs, 0 failed, 7 min left
+  resume lte: 400/1500 runs, 0 failed, 6 min left
+  resume lte: 600/1500 runs, 0 failed, 5 min left
+  resume lte: 800/1500 runs, 0 failed, 4 min left
+  resume lte: 1000/1500 runs, 0 failed, 3 min left
+  resume lte: 1200/1500 runs, 0 failed, 2 min left
+  resume lte: 1400/1500 runs, 0 failed, 1 min left
+  resume lte: 1500/1500 runs, 0 failed, 0 min left
+  resume slow4g: 200/1500 runs, 0 failed, 16 min left
+  resume slow4g: 400/1500 runs, 0 failed, 14 min left
+  resume slow4g: 600/1500 runs, 0 failed, 11 min left
+  resume slow4g: 800/1500 runs, 0 failed, 9 min left
+  resume slow4g: 1000/1500 runs, 0 failed, 6 min left
+  resume slow4g: 1200/1500 runs, 0 failed, 4 min left
+  resume slow4g: 1400/1500 runs, 0 failed, 1 min left
+  resume slow4g: 1500/1500 runs, 0 failed, 0 min left
+  resume longhaul: 200/1500 runs, 0 failed, 18 min left
+  resume longhaul: 400/1500 runs, 0 failed, 15 min left
+  resume longhaul: 600/1500 runs, 0 failed, 13 min left
+  resume longhaul: 800/1500 runs, 0 failed, 10 min left
+  resume longhaul: 1000/1500 runs, 0 failed, 7 min left
+  resume longhaul: 1200/1500 runs, 0 failed, 4 min left
+  resume longhaul: 1400/1500 runs, 0 failed, 1 min left
+  resume longhaul: 1500/1500 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/resume.csv
+  burst broadband/ge3-b2: 200/1800 runs, 0 failed, 5 min left
+  burst broadband/ge3-b2: 400/1800 runs, 0 failed, 7 min left
+  burst broadband/ge3-b2: 600/1800 runs, 1 failed, 9 min left
+  burst broadband/ge3-b2: 800/1800 runs, 1 failed, 7 min left
+  burst broadband/ge3-b2: 1000/1800 runs, 3 failed, 7 min left
+  burst broadband/ge3-b2: 1200/1800 runs, 4 failed, 5 min left
+  burst broadband/ge3-b2: 1400/1800 runs, 4 failed, 3 min left
+  burst broadband/ge3-b2: 1600/1800 runs, 5 failed, 2 min left
+  burst broadband/ge3-b2: 1800/1800 runs, 6 failed, 0 min left
+  burst broadband/ge3-b6: 200/1800 runs, 2 failed, 11 min left
+  burst broadband/ge3-b6: 400/1800 runs, 4 failed, 10 min left
+  burst broadband/ge3-b6: 600/1800 runs, 5 failed, 8 min left
+  burst broadband/ge3-b6: 800/1800 runs, 9 failed, 7 min left
+  burst broadband/ge3-b6: 1000/1800 runs, 10 failed, 5 min left
+  burst broadband/ge3-b6: 1200/1800 runs, 11 failed, 4 min left
+  burst broadband/ge3-b6: 1400/1800 runs, 13 failed, 3 min left
+  burst broadband/ge3-b6: 1600/1800 runs, 14 failed, 1 min left
+  burst broadband/ge3-b6: 1800/1800 runs, 15 failed, 0 min left
+  burst broadband/ge3-b10: 200/1800 runs, 2 failed, 17 min left
+  burst broadband/ge3-b10: 400/1800 runs, 9 failed, 14 min left
+  burst broadband/ge3-b10: 600/1800 runs, 22 failed, 14 min left
+  burst broadband/ge3-b10: 800/1800 runs, 25 failed, 11 min left
+  burst broadband/ge3-b10: 1000/1800 runs, 31 failed, 9 min left
+  burst broadband/ge3-b10: 1200/1800 runs, 33 failed, 6 min left
+  burst broadband/ge3-b10: 1400/1800 runs, 40 failed, 4 min left
+  burst broadband/ge3-b10: 1600/1800 runs, 46 failed, 2 min left
+  burst broadband/ge3-b10: 1800/1800 runs, 55 failed, 0 min left
+  burst lte/ge3-b2: 200/1800 runs, 2 failed, 12 min left
+  burst lte/ge3-b2: 400/1800 runs, 4 failed, 17 min left
+  burst lte/ge3-b2: 600/1800 runs, 4 failed, 14 min left
+  burst lte/ge3-b2: 800/1800 runs, 4 failed, 10 min left
+  burst lte/ge3-b2: 1000/1800 runs, 6 failed, 9 min left
+  burst lte/ge3-b2: 1200/1800 runs, 7 failed, 7 min left
+  burst lte/ge3-b2: 1400/1800 runs, 7 failed, 4 min left
+  burst lte/ge3-b2: 1600/1800 runs, 7 failed, 2 min left
+  burst lte/ge3-b2: 1800/1800 runs, 8 failed, 0 min left
+  burst lte/ge3-b6: 200/1800 runs, 4 failed, 17 min left
+  burst lte/ge3-b6: 400/1800 runs, 4 failed, 12 min left
+  burst lte/ge3-b6: 600/1800 runs, 7 failed, 12 min left
+  burst lte/ge3-b6: 800/1800 runs, 11 failed, 10 min left
+  burst lte/ge3-b6: 1000/1800 runs, 14 failed, 8 min left
+  burst lte/ge3-b6: 1200/1800 runs, 16 failed, 6 min left
+  burst lte/ge3-b6: 1400/1800 runs, 17 failed, 4 min left
+  burst lte/ge3-b6: 1600/1800 runs, 17 failed, 2 min left
+  burst lte/ge3-b6: 1800/1800 runs, 17 failed, 0 min left
+  burst lte/ge3-b10: 200/1800 runs, 1 failed, 15 min left
+  burst lte/ge3-b10: 400/1800 runs, 7 failed, 17 min left
+  burst lte/ge3-b10: 600/1800 runs, 12 failed, 14 min left
+  burst lte/ge3-b10: 800/1800 runs, 17 failed, 12 min left
+  burst lte/ge3-b10: 1000/1800 runs, 21 failed, 11 min left
+  burst lte/ge3-b10: 1200/1800 runs, 31 failed, 8 min left
+  burst lte/ge3-b10: 1400/1800 runs, 35 failed, 5 min left
+  burst lte/ge3-b10: 1600/1800 runs, 44 failed, 3 min left
+  burst lte/ge3-b10: 1800/1800 runs, 56 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/burst.csv
+  cc broadband: 200/2520 runs, 0 failed, 7 min left
+  cc broadband: 400/2520 runs, 0 failed, 6 min left
+  cc broadband: 600/2520 runs, 0 failed, 6 min left
+  cc broadband: 800/2520 runs, 0 failed, 5 min left
+  cc broadband: 1000/2520 runs, 0 failed, 5 min left
+  cc broadband: 1200/2520 runs, 0 failed, 4 min left
+  cc broadband: 1400/2520 runs, 0 failed, 3 min left
+  cc broadband: 1600/2520 runs, 0 failed, 3 min left
+  cc broadband: 1800/2520 runs, 0 failed, 2 min left
+  cc broadband: 2000/2520 runs, 0 failed, 2 min left
+  cc broadband: 2200/2520 runs, 0 failed, 1 min left
+  cc broadband: 2400/2520 runs, 0 failed, 0 min left
+  cc broadband: 2520/2520 runs, 0 failed, 0 min left
+  cc lte: 200/2520 runs, 0 failed, 18 min left
+  cc lte: 400/2520 runs, 0 failed, 17 min left
+  cc lte: 600/2520 runs, 0 failed, 15 min left
+  cc lte: 800/2520 runs, 0 failed, 14 min left
+  cc lte: 1000/2520 runs, 0 failed, 12 min left
+  cc lte: 1200/2520 runs, 0 failed, 11 min left
+  cc lte: 1400/2520 runs, 0 failed, 9 min left
+  cc lte: 1600/2520 runs, 0 failed, 7 min left
+  cc lte: 1800/2520 runs, 0 failed, 6 min left
+  cc lte: 2000/2520 runs, 0 failed, 4 min left
+  cc lte: 2200/2520 runs, 0 failed, 3 min left
+  cc lte: 2400/2520 runs, 0 failed, 1 min left
+  cc lte: 2520/2520 runs, 0 failed, 0 min left
+  cc slow4g: 200/2520 runs, 0 failed, 83 min left
+  cc slow4g: 400/2520 runs, 0 failed, 76 min left
+  cc slow4g: 600/2520 runs, 0 failed, 70 min left
+  cc slow4g: 800/2520 runs, 0 failed, 62 min left
+  cc slow4g: 1000/2520 runs, 0 failed, 56 min left
+  cc slow4g: 1200/2520 runs, 0 failed, 49 min left
+  cc slow4g: 1400/2520 runs, 0 failed, 41 min left
+  cc slow4g: 1600/2520 runs, 0 failed, 34 min left
+  cc slow4g: 1800/2520 runs, 0 failed, 26 min left
+  cc slow4g: 2000/2520 runs, 0 failed, 19 min left
+  cc slow4g: 2200/2520 runs, 0 failed, 12 min left
+  cc slow4g: 2400/2520 runs, 0 failed, 4 min left
+  cc slow4g: 2520/2520 runs, 0 failed, 0 min left
+  cc longhaul: 200/2520 runs, 0 failed, 35 min left
+  cc longhaul: 400/2520 runs, 0 failed, 32 min left
+  cc longhaul: 600/2520 runs, 0 failed, 29 min left
+  cc longhaul: 800/2520 runs, 0 failed, 26 min left
+  cc longhaul: 1000/2520 runs, 0 failed, 23 min left
+  cc longhaul: 1200/2520 runs, 0 failed, 20 min left
+  cc longhaul: 1400/2520 runs, 0 failed, 17 min left
+  cc longhaul: 1600/2520 runs, 0 failed, 14 min left
+  cc longhaul: 1800/2520 runs, 0 failed, 11 min left
+  cc longhaul: 2000/2520 runs, 0 failed, 8 min left
+  cc longhaul: 2200/2520 runs, 0 failed, 5 min left
+  cc longhaul: 2400/2520 runs, 0 failed, 2 min left
+  cc longhaul: 2520/2520 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/cc.csv
+2026-12-05T00:36:01+01:00 done

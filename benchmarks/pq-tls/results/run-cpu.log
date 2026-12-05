@@ -1,0 +1,39 @@
+2026-12-05T04:58:11+01:00 starting
+cpu: 7000 runs (webpki chains)
+  cpu lan: 200/7000 runs, 0 failed, 2 min left
+  cpu lan: 400/7000 runs, 0 failed, 2 min left
+  cpu lan: 600/7000 runs, 0 failed, 2 min left
+  cpu lan: 800/7000 runs, 0 failed, 2 min left
+  cpu lan: 1000/7000 runs, 0 failed, 2 min left
+  cpu lan: 1200/7000 runs, 0 failed, 2 min left
+  cpu lan: 1400/7000 runs, 0 failed, 2 min left
+  cpu lan: 1600/7000 runs, 0 failed, 2 min left
+  cpu lan: 1800/7000 runs, 0 failed, 2 min left
+  cpu lan: 2000/7000 runs, 0 failed, 2 min left
+  cpu lan: 2200/7000 runs, 0 failed, 2 min left
+  cpu lan: 2400/7000 runs, 0 failed, 2 min left
+  cpu lan: 2600/7000 runs, 0 failed, 2 min left
+  cpu lan: 2800/7000 runs, 0 failed, 2 min left
+  cpu lan: 3000/7000 runs, 0 failed, 1 min left
+  cpu lan: 3200/7000 runs, 0 failed, 1 min left
+  cpu lan: 3400/7000 runs, 0 failed, 1 min left
+  cpu lan: 3600/7000 runs, 0 failed, 1 min left
+  cpu lan: 3800/7000 runs, 0 failed, 1 min left
+  cpu lan: 4000/7000 runs, 0 failed, 1 min left
+  cpu lan: 4200/7000 runs, 0 failed, 1 min left
+  cpu lan: 4400/7000 runs, 0 failed, 1 min left
+  cpu lan: 4600/7000 runs, 0 failed, 1 min left
+  cpu lan: 4800/7000 runs, 0 failed, 1 min left
+  cpu lan: 5000/7000 runs, 0 failed, 1 min left
+  cpu lan: 5200/7000 runs, 0 failed, 1 min left
+  cpu lan: 5400/7000 runs, 0 failed, 1 min left
+  cpu lan: 5600/7000 runs, 0 failed, 1 min left
+  cpu lan: 5800/7000 runs, 0 failed, 0 min left
+  cpu lan: 6000/7000 runs, 0 failed, 0 min left
+  cpu lan: 6200/7000 runs, 0 failed, 0 min left
+  cpu lan: 6400/7000 runs, 0 failed, 0 min left
+  cpu lan: 6600/7000 runs, 0 failed, 0 min left
+  cpu lan: 6800/7000 runs, 0 failed, 0 min left
+  cpu lan: 7000/7000 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/cpu.csv
+2026-12-05T05:06:46+01:00 done

@@ -29,7 +29,10 @@
 //! from the command line (through `Config::with_boring_ssl_ctx_builder`),
 //! the transport settings of the benchmark, packets sent at the times
 //! quiche's pacer gives them (`--pacing`), stateless Retry only with
-//! `--retry on`, files served from `--root`.
+//! `--retry on`, files served from `--root`, RFC 8879 certificate
+//! compression with `--compress`, 0-RTT only with `--early-data on`, and
+//! with `--pad-with parity`, a decoder in front of quiche that rebuilds lost
+//! ClientHello datagrams from the client's parity datagrams (parity.rs).
 
 use std::collections::HashMap;
 use std::net;
@@ -47,7 +50,10 @@ const USAGE: &str = "Usage: pq-server [options]
   --groups LIST        Key exchange groups to accept
                        [default: X25519MLKEM768:MLKEM1024:X25519:P-256:P-384:P-521]
   --sigalgs LIST       Signature algorithms to sign with, e.g. mldsa65
-  --idle-timeout MS    Idle timeout [default: 30000]";
+  --idle-timeout MS    Idle timeout [default: 30000]
+  --compress ALG       Compress the certificate chain for clients that offer
+                       it: none, brotli, zlib [default: none]
+  --early-data on|off  Accept 0-RTT from resuming clients [default: off]";
 
 struct PartialResponse {
     headers: Option<Vec<quiche::h3::Header>>,
@@ -70,6 +76,11 @@ struct Client {
 
     /// A packet waiting for its pacing time.
     paced: Option<Paced>,
+
+    /// CPU time (ns) when the connection was created, and the CPU time
+    /// (us) its handshake took, once complete.
+    cpu_start: u64,
+    hs_cpu_us: Option<u64>,
 }
 
 fn main() {
@@ -99,6 +110,7 @@ fn main() {
         .expect("cannot load certificate chain");
     tls.set_private_key_file(args.required("key"), SslFiletype::PEM)
         .expect("cannot load private key");
+    cert_compression(&mut tls, args.get("compress").unwrap_or("none"));
 
     let mut config = quiche::Config::with_boring_ssl_ctx_builder(
         quiche::PROTOCOL_VERSION,
@@ -120,6 +132,15 @@ fn main() {
     config.set_disable_active_migration(true);
     knobs.apply(&mut config);
 
+    match args.get("early-data").unwrap_or("off") {
+        "on" => config.enable_early_data(),
+        "off" => (),
+        v => {
+            eprintln!("--early-data: expected on or off, not {v}");
+            std::process::exit(2);
+        },
+    }
+
     let h3_config = quiche::h3::Config::new().unwrap();
 
     // Connections by the server's connection ID, and the server's connection
@@ -132,6 +153,11 @@ fn main() {
     > = HashMap::new();
 
     let local_addr = socket.local_addr().unwrap();
+
+    // With --pad-with parity, the server decodes: a lost ClientHello datagram
+    // is rebuilt from the parity datagrams of the client's first flight.
+    let mut decoder =
+        (knobs.pad_with == PadWith::Parity).then(parity::Decoder::new);
 
     loop {
         let timeout = clients
@@ -166,146 +192,171 @@ fn main() {
                 },
             };
 
-            let pkt_buf = &mut buf[..len];
+            // The decoder hands back what quiche should receive: this
+            // datagram, nothing yet, or held datagrams with lost ones rebuilt.
+            let mut decoded =
+                decoder.as_mut().map(|d| d.on_datagram(&buf[..len]));
+            let count = decoded.as_ref().map_or(1, Vec::len);
 
-            let hdr = match quiche::Header::from_slice(
-                pkt_buf,
-                quiche::MAX_CONN_ID_LEN,
-            ) {
-                Ok(v) => v,
+            'dgram: for i in 0..count {
+                let pkt_buf: &mut [u8] = match decoded.as_mut() {
+                    Some(d) => &mut d[i],
+                    None => &mut buf[..len],
+                };
 
-                Err(_) => continue 'read,
-            };
+                let hdr = match quiche::Header::from_slice(
+                    pkt_buf,
+                    quiche::MAX_CONN_ID_LEN,
+                ) {
+                    Ok(v) => v,
 
-            let dcid = hdr.dcid.clone().into_owned();
-            let scid = if clients.contains_key(&dcid) {
-                dcid
-            } else if let Some(scid) = by_original_dcid.get(&dcid) {
-                scid.clone()
-            } else {
-                if hdr.ty != quiche::Type::Initial {
-                    continue 'read;
-                }
+                    Err(_) => continue 'read,
+                };
 
-                if !quiche::version_is_supported(hdr.version) {
-                    let len =
-                        quiche::negotiate_version(&hdr.scid, &hdr.dcid, &mut out)
-                            .unwrap();
+                let dcid = hdr.dcid.clone().into_owned();
+                let scid = if clients.contains_key(&dcid) {
+                    dcid
+                } else if let Some(scid) = by_original_dcid.get(&dcid) {
+                    scid.clone()
+                } else {
+                    if hdr.ty != quiche::Type::Initial {
+                        continue 'dgram;
+                    }
 
-                    send(&socket, &out[..len], from);
-                    continue 'read;
-                }
-
-                // Without --retry, the server answers the first Initial
-                // directly, under the anti-amplification limit, as servers
-                // usually do when not under attack. With it, it first
-                // validates the client's address with a stateless Retry, as
-                // quiche's example server does.
-                let (scid, odcid) = if knobs.retry {
-                    // Token is always present in Initial packets.
-                    let token = hdr.token.as_ref().unwrap();
-
-                    if token.is_empty() {
-                        // The same Retry for every datagram of a ClientHello
-                        // that spans several.
-                        let new_scid = retry_cid(&hdr.dcid);
-                        let token = mint_token(&hdr, &from);
-                        let len = quiche::retry(
-                            &hdr.scid,
-                            &hdr.dcid,
-                            &new_scid,
-                            &token,
-                            hdr.version,
-                            &mut out,
+                    if !quiche::version_is_supported(hdr.version) {
+                        let len = quiche::negotiate_version(
+                            &hdr.scid, &hdr.dcid, &mut out,
                         )
                         .unwrap();
 
                         send(&socket, &out[..len], from);
-                        continue 'read;
+                        continue 'dgram;
                     }
 
-                    let Some(odcid) = validate_token(&from, token) else {
-                        continue 'read;
+                    // Without --retry, the server answers the first Initial
+                    // directly, under the anti-amplification limit, as servers
+                    // usually do when not under attack. With it, it first
+                    // validates the client's address with a stateless Retry, as
+                    // quiche's example server does.
+                    let (scid, odcid) = if knobs.retry {
+                        // Token is always present in Initial packets.
+                        let token = hdr.token.as_ref().unwrap();
+
+                        if token.is_empty() {
+                            // The same Retry for every datagram of a
+                            // ClientHello that spans several.
+                            let new_scid = retry_cid(&hdr.dcid);
+                            let token = mint_token(&hdr, &from);
+                            let len = quiche::retry(
+                                &hdr.scid,
+                                &hdr.dcid,
+                                &new_scid,
+                                &token,
+                                hdr.version,
+                                &mut out,
+                            )
+                            .unwrap();
+
+                            send(&socket, &out[..len], from);
+                            continue 'dgram;
+                        }
+
+                        let Some(odcid) = validate_token(&from, token) else {
+                            continue 'dgram;
+                        };
+
+                        // Keep the connection ID sent in the Retry.
+                        (dcid.clone(), Some(odcid))
+                    } else {
+                        (random_cid(), None)
                     };
 
-                    // Keep the connection ID sent in the Retry.
-                    (dcid.clone(), Some(odcid))
-                } else {
-                    (random_cid(), None)
+                    let cpu_start = cpu_ns();
+                    let conn = quiche::accept(
+                        &scid,
+                        odcid.as_ref(),
+                        local_addr,
+                        from,
+                        &mut config,
+                    )
+                    .unwrap();
+
+                    by_original_dcid.insert(dcid.clone(), scid.clone());
+                    clients.insert(scid.clone(), Client {
+                        conn,
+                        http3_conn: None,
+                        partial_responses: HashMap::new(),
+                        original_dcid: dcid,
+                        paced: None,
+                        cpu_start,
+                        hs_cpu_us: None,
+                    });
+
+                    scid
                 };
 
-                let conn = quiche::accept(
-                    &scid,
-                    odcid.as_ref(),
-                    local_addr,
+                let client = clients.get_mut(&scid).unwrap();
+
+                let recv_info = quiche::RecvInfo {
+                    to: local_addr,
                     from,
-                    &mut config,
-                )
-                .unwrap();
+                };
 
-                by_original_dcid.insert(dcid.clone(), scid.clone());
-                clients.insert(scid.clone(), Client {
-                    conn,
-                    http3_conn: None,
-                    partial_responses: HashMap::new(),
-                    original_dcid: dcid,
-                    paced: None,
-                });
-
-                scid
-            };
-
-            let client = clients.get_mut(&scid).unwrap();
-
-            let recv_info = quiche::RecvInfo {
-                to: local_addr,
-                from,
-            };
-
-            if client.conn.recv(pkt_buf, recv_info).is_err() {
-                continue 'read;
-            }
-
-            if (client.conn.is_in_early_data() || client.conn.is_established()) &&
-                client.http3_conn.is_none()
-            {
-                client.http3_conn = Some(
-                    quiche::h3::Connection::with_transport(
-                        &mut client.conn,
-                        &h3_config,
-                    )
-                    .unwrap(),
-                );
-            }
-
-            if client.http3_conn.is_some() {
-                for stream_id in client.conn.writable() {
-                    handle_writable(client, stream_id);
+                if client.conn.recv(pkt_buf, recv_info).is_err() {
+                    continue 'dgram;
                 }
 
-                loop {
-                    let http3_conn = client.http3_conn.as_mut().unwrap();
+                if client.hs_cpu_us.is_none() && client.conn.is_established() {
+                    client.hs_cpu_us =
+                        Some((cpu_ns().saturating_sub(client.cpu_start)) / 1000);
+                }
 
-                    match http3_conn.poll(&mut client.conn) {
-                        Ok((
-                            stream_id,
-                            quiche::h3::Event::Headers { list, .. },
-                        )) => {
-                            handle_request(
-                                &mut client.conn,
-                                http3_conn,
+                if (client.conn.is_in_early_data() ||
+                    client.conn.is_established()) &&
+                    client.http3_conn.is_none()
+                {
+                    client.http3_conn = Some(
+                        quiche::h3::Connection::with_transport(
+                            &mut client.conn,
+                            &h3_config,
+                        )
+                        .unwrap(),
+                    );
+                }
+
+                if client.http3_conn.is_some() {
+                    for stream_id in client.conn.writable() {
+                        handle_writable(client, stream_id);
+                    }
+
+                    loop {
+                        let http3_conn = client.http3_conn.as_mut().unwrap();
+
+                        match http3_conn.poll(&mut client.conn) {
+                            Ok((
                                 stream_id,
-                                &list,
-                                &mut client.partial_responses,
-                                &root,
-                            );
-                        },
+                                quiche::h3::Event::Headers { list, .. },
+                            )) => {
+                                handle_request(
+                                    &mut client.conn,
+                                    http3_conn,
+                                    stream_id,
+                                    &list,
+                                    &mut client.partial_responses,
+                                    &root,
+                                    (client.cpu_start, client.hs_cpu_us),
+                                    decoder.as_ref().map(|d| {
+                                        d.rebuilt_for(&client.original_dcid)
+                                    }),
+                                );
+                            },
 
-                        Ok(_) => (),
+                            Ok(_) => (),
 
-                        Err(quiche::h3::Error::Done) => break,
+                            Err(quiche::h3::Error::Done) => break,
 
-                        Err(_) => break,
+                            Err(_) => break,
+                        }
                     }
                 }
             }
@@ -369,11 +420,35 @@ fn handle_request(
     conn: &mut quiche::Connection, http3_conn: &mut quiche::h3::Connection,
     stream_id: u64, headers: &[quiche::h3::Header],
     partial_responses: &mut HashMap<u64, PartialResponse>, root: &str,
+    cpu: (u64, Option<u64>), rebuilt: Option<usize>,
 ) {
     conn.stream_shutdown(stream_id, quiche::Shutdown::Read, 0)
         .ok();
 
-    let (headers, body) = build_response(root, headers);
+    let (mut headers, body) = build_response(root, headers);
+
+    // The server's own packet counts so far, for the client to record: what
+    // its handshake flight lost, which the client cannot see; with the
+    // parity decoder, the ClientHello datagrams it rebuilt.
+    let stats = conn.stats();
+    let mut value = format!(
+        "sent={} lost={} retrans={} sent_bytes={} lost_bytes={} hs_cpu_us={} \
+         cpu_us={}",
+        stats.sent,
+        stats.lost,
+        stats.retrans,
+        stats.sent_bytes,
+        stats.lost_bytes,
+        cpu.1.map_or("na".to_string(), |v| v.to_string()),
+        cpu_ns().saturating_sub(cpu.0) / 1000,
+    );
+    if let Some(n) = rebuilt {
+        value += &format!(" rebuilt={n}");
+    }
+    headers.push(quiche::h3::Header::new(
+        b"x-pq-server-stats",
+        value.as_bytes(),
+    ));
 
     match http3_conn.send_response(conn, stream_id, &headers, false) {
         Ok(v) => v,

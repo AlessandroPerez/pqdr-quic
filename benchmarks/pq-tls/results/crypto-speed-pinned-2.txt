@@ -1,0 +1,28 @@
+X25519 keygen                     29.4 us
+X25519 ECDH                       49.5 us
+Ed25519 sign                      30.6 us
+Ed25519 verify                    57.1 us
+P-256 keygen                      12.4 us
+P-256 ECDH                        61.6 us
+P-256 ECDSA sign                  25.4 us
+P-256 ECDSA verify                72.6 us
+P-384 keygen                     503.6 us
+P-384 ECDH                       541.7 us
+P-384 ECDSA sign                 583.0 us
+P-384 ECDSA verify               556.7 us
+P-521 keygen                    1272.4 us
+P-521 ECDH                      1377.4 us
+P-521 ECDSA sign                1487.7 us
+P-521 ECDSA verify              1467.4 us
+ML-KEM-768 keygen                 55.0 us
+ML-KEM-768 encap                  26.6 us
+ML-KEM-768 decap                  44.0 us
+ML-KEM-1024 keygen                79.4 us
+ML-KEM-1024 encap                 32.9 us
+ML-KEM-1024 decap                 55.7 us
+ML-DSA-44 sign                   341.6 us
+ML-DSA-44 verify                  97.5 us
+ML-DSA-65 sign                   546.5 us
+ML-DSA-65 verify                 158.1 us
+ML-DSA-87 sign                   676.4 us
+ML-DSA-87 verify                 272.7 us

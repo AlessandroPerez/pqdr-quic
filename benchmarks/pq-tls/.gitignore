@@ -4,6 +4,8 @@
 work/*
 !work/fit/
 !work/livelock/
+# Drafts of README sections, a specification text and upstream issues.
+!work/drafts/
 work/livelock/harness/target/
 # The stall's qlog traces (the repository ignores qlog files).
 !work/livelock/trace-*/**/*.sqlog

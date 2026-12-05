@@ -72,6 +72,9 @@ for the sources.
 | L5-classical | 5 | P-521 | ECDSA P-521 | 1,176 B | 1,963 B |
 | L5-pq-kex | 5 | ML-KEM-1024 | ECDSA P-521 | 1,176 B | 1,963 B |
 | L5-pq | 5 | ML-KEM-1024 | ML-DSA-87 | 15,063 B | 24,950 B |
+| L1-pq-mixed | 1 | X25519MLKEM768 | ML-DSA-44 leaf, ML-DSA-65 intermediate, ML-DSA-87 root | – | 17,340 B |
+| L1-pq-mtc | 1 | X25519MLKEM768 | ML-DSA-44 key in an MTC-sized leaf (emulated) | – | 2,439 B |
+| L5-pq-mtc | 5 | ML-KEM-1024 | ML-DSA-87 key in an MTC-sized leaf (emulated) | – | 3,719 B |
 
 - **Levels:** NIST security categories.
   - X25519, Ed25519, ECDSA P-256 and RSA-3072 are about 128-bit (level 1);
@@ -97,6 +100,8 @@ for the sources.
   - BoringSSL has no Ed448, so EdDSA is only at level 1; levels 3 and 5 use
     ECDSA, which BoringSSL computes much more slowly than Ed25519 (visible on
     `lan`).
+- **Mixed and MTC suites** (December 2026, WebPKI only): see
+  [Experiments for the open questions](#experiments-for-the-open-questions-december-2026).
 - **Single-primitive suites:** `L1-pq-kex` and `L1-pq-sig` change one
   primitive each, to separate the cost of post-quantum key exchange from that
   of post-quantum signatures. `L1-pq-sig` (ML-DSA without ML-KEM) is not a
@@ -156,7 +161,8 @@ Each direction loses packets independently. The loss models are:
 |---|---|---|
 | bern1, bern3, bern5 | 1%, 3%, 5% | random (Bernoulli) |
 | bern10 | 10% | random, stress case |
-| ge1, ge3 | 1%, 3% | bursty: a Gilbert model that loses everything in its bad state; bursts of 3 packets on average (our choice) |
+| ge1, ge3 | 1%, 3% | bursty: a Gilbert model that loses everything in its bad state; bursts of 3 packets on average (our choice), counted in packets, not time |
+| bern10-up | 10% on the uplink only | random; the server's packets all arrive, so the first flight's losses show alone (`first-flight-parity`) |
 
 - **Why 0–5% plus a 10% stress case:** most connections see under 1% loss,
   Google measured 2.5% retransmissions on average, and Paquin et al. found a
@@ -164,6 +170,13 @@ Each direction loses packets independently. The loss models are:
   Internet (Sikeridis et al.).
 - **Bursty loss uses `gemodel`:** netem's older correlated-loss option is
   known to be flawed.
+- **netem's Gilbert model is clocked by packets, not by time.** A burst
+  lasts the same number of packets however sparse the traffic, so across
+  probe timeouts (1 to 4 s apart) a 6- or 10-packet burst becomes an
+  outage of seconds, which ends some handshakes at the idle timeout,
+  classical ones as often as PQ ones: 1-4% of the runs at bursts of 6 and
+  10 packets, 0.3% at 3 (ge3), 0.1% or less at 2. See [Loss burst
+  length](#loss-burst-length). Random loss is not affected.
 
 ### Response sizes
 
@@ -375,7 +388,190 @@ The reproduction tools are in `work/livelock`. `repro.py` reruns L3-pq as in
 `loss-irtt` (50 ms, 5% loss) with qlog until a handshake fails, and `qtl.py`
 prints a trace's timeline. A qlog-enabled copy of
 the harness is in `work/livelock/harness`, and two traces are kept. The issue
-draft for quiche, `upstream-issue-draft.md`, has not been filed.
+draft for quiche, `upstream-issue-draft.md`, has not been filed. A fix that
+lets a probe timeout also probe the Initial space removed every stall in
+10,800 runs, on the branch `pq-quic-fixes`; quiche's loss-timer bug (RFC 9002
+erratum 9169) should not be fixed without it (see [The stall and loss-timer
+fixes](#the-stall-and-loss-timer-fixes-patched-quiche)).
+
+### Experiments for the open questions (December 2026)
+
+A second set of experiments, run on kernel 7.3.6 (the first set ran on
+7.2.15). All use the WebPKI chains and quiche unmodified. `kernel-check`
+repeated a slice of `webpki` (L1-classical, L1-pq, L5-pq; strict and
+padded; broadband, lte, slow4g; 200 runs each) on the new kernel: every
+median handshake and TTFB was within 0.3 ms (0.1%) of the first set's, so
+the two sets compare directly.
+
+| Experiment | Question | Suites | Paths | Loss / queue | Configurations | Runs each | Runs |
+|---|---|---|---|---|---|---|---|
+| `amplification` | What does a spoofed source address receive? | L1-classical, L1-pq, L3-pq, L5-pq | lan | none | the strategies, `padded-3`, `copies`, `copies-3`, `keyshares-3` | 5 | 180 |
+| `kernel-check` | Same machine after the kernel update? | L1-classical, L1-pq, L5-pq | broadband, lte, slow4g | none | strict, padded | 200 | 3,600 |
+| `first-flight` | What can fill a compliant first flight? | the five of `knobs` | broadband, lte, slow4g, longhaul | none | strict, lax, padded, padded-3, copies-3, keyshares-3 | 150 | 18,000 |
+| `first-flight-loss` | Do copies help under loss? | L1-classical, L1-pq, L5-pq | broadband, lte | bern5, bern10, ge3 | padded, copies, padded-3, copies-3, keyshares-3 | 200 (35 KB) | 18,000 |
+| `certs` | Compression, suppressed intermediates, mixed levels, MTC | L1-classical, L1-pq, L3-pq, L5-pq, L1-pq-mixed, L1-pq-mtc, L5-pq-mtc | lte, longhaul | none | strict ± brotli ± suppression | 100 | 5,600 |
+| `hint` | Padding sized by the client's table or by the server | as `certs` | lte, longhaul | none | strict, padded-3, hinted-3, each with brotli or suppression | 60 | 5,880 |
+| `bottleneck` | Is a 30-packet initial window safe? | L1-classical, L1-pq, L5-pq | lte, slow4g | drop-tail 1 and 0.5 BDP, fq_codel, CAKE; 0 or 1 competing TCP flow | strict, lax, padded-3, copies-3 | 80 (35 KB) | 15,360 |
+| `resume` | How much of the cost survives resumption and 0-RTT? | the five of `knobs` | broadband, lte, slow4g, longhaul | none | strict, strict-resume, strict-0rtt | 100 | 6,000 |
+| `burst` | Does the loss burst length matter? | L1-classical, L1-pq, L5-pq | broadband, lte | 3% in bursts of 2, 6, 10 | strict, padded, copies | 200 (35 KB) | 10,800 |
+| `cc` | CUBIC against BBRv2 | L1-classical, L1-pq, L5-pq | broadband, lte, slow4g, longhaul | none | strict, lax, padded, each with BBRv2 | 100 (35 KB), 40 (1 MB) | 10,080 |
+| `cpu` | The handshake's CPU time, client and server | 14, classical and PQ, MTC | lan | none | lax, client and server pinned to a core each | 500 | 7,000 |
+| `first-flight-parity` | Parity datagrams of an erasure code instead of copies | L1-pq, L5-pq | broadband | bern10-up, bern5, ge3 | copies, parity, copies-3, parity-3, keyshares-3, keyshares-parity-3 | 500 | 18,000 |
+
+**First-flight strategies.** All keep RFC 9000's factor of 3 and use a
+30-packet window; they differ in what makes the first flight large enough:
+
+- `padded-3`: undecryptable padding datagrams, as many as the offered
+  signature algorithm needs at factor 3 (`auto_pad`: 6, 7 and 10 datagrams
+  for ML-DSA-44, -65 and -87);
+- `copies` (factor 6) and `copies-3` (factor 3): copies of the ClientHello's
+  own datagrams instead (each at least twice), which the server counts the
+  same way and which survive the loss of one;
+- `keyshares-3`: key shares for X25519MLKEM768, MLKEM1024 and X25519
+  (BoringSSL's `SSL_set1_client_key_shares`), so that a server preferring
+  any of them needs no HelloRetryRequest, then copies;
+- `hinted-3`: padding to the server's own flight, ceil(S / 3,600)
+  datagrams, as a server could announce it (see
+  `work/drafts/first-flight-design.md`); `run.py` measures S once per
+  server before the runs, with a client padded well beyond it;
+- `parity` (factor 6), `parity-3` and `keyshares-parity-3`: as `copies`,
+  `copies-3` and `keyshares-3`, the same number of datagrams, but parity
+  datagrams of a systematic erasure code over the ClientHello's datagrams
+  instead of copies (`harness/src/parity.rs`). The ClientHello's own
+  datagrams go first and unchanged, so the server starts at once; from
+  any H of the first flight's datagrams (H: the ClientHello's), the server
+  rebuilds the ClientHello. Copies need a copy of each lost datagram.
+
+**The parity code (an emulated extension).** A Reed-Solomon-type
+(maximum-distance-separable) code over GF(2^8): the parity coefficients
+form a Cauchy matrix, whose square submatrices are all invertible, scaled
+so that the first parity datagram is the XOR of the ClientHello's. A parity
+datagram is 1,200 bytes, as a ClientHello datagram, in the form of a
+long-header Handshake packet with the connection's IDs: a client has no
+Handshake keys in its first flight, so no genuine Handshake packet can be
+there, and a server that does not decode counts it toward the
+amplification limit and drops it as undecryptable, as it does the
+padding. The decoder sits in `pq-server` in front of the unmodified quiche
+(enabled by `--pad-with parity`, as a server that had announced it would
+decode). It identifies the ClientHello datagrams by their packet numbers,
+read with the Initial keys every server derives from the client's DCID,
+holds parity datagrams back only while the ClientHello is incomplete, and
+hands quiche the rebuilt datagrams in their place, so quiche counts
+exactly the bytes that arrived. A rebuilt datagram is passed on only if its
+packet authenticates with the Initial keys (the code leaves out its first
+byte's protected bits and its length, which that check finds). The server
+reports the datagrams it rebuilt (`server_rebuilt`). `cargo test` checks
+every loss pattern of a real quiche ClientHello and that an unmodified
+quiche server answers a rebuilt one.
+
+**Certificate variants.**
+
+- `brotli`: RFC 8879 certificate compression, offered by the client and
+  used by the server (cached per chain, as servers do).
+- `suppress`: the server sends the leaf alone; the client has the
+  intermediate among its anchors (as with Firefox's preloaded
+  intermediates, or what Trust Anchor IDs would let a server know).
+- `L1-pq-mixed`: an ML-DSA-44 leaf under an ML-DSA-65 intermediate and an
+  ML-DSA-87 root.
+- `L1-pq-mtc`, `L5-pq-mtc`: the size of a landmark-relative Merkle Tree
+  Certificate (draft-ietf-plants-merkle-tree-certs-09, section 6.5: 23
+  hashes, 736 bytes, "with no signatures"): the leaf alone, no SCTs, an
+  Ed25519 anchor the client trusts directly, and a private extension of
+  random bytes the size of the inclusion proof. Emulated by size, not
+  implemented.
+
+**Bottlenecks.** By default netem's own queue holds 100,000 packets, deeper
+than any flight. A `bottleneck` queue sits after the delay at the rate
+limit: a drop-tail queue of 1 or 0.5 bandwidth-delay products (a second
+netem that only rate-limits, with a packet limit), fq_codel behind an HTB
+shaper, or CAKE with its own shaper. With a competing flow, a bulk TCP
+download (CUBIC) runs through the same queue for 5 s before and during the
+runs. The server reports its own packet counts in a response header
+(`x-pq-server-stats`: sent, lost, retransmitted), since the client cannot
+see what its flight lost; written before the response body, they cover
+the handshake, not the response. `results/<experiment>.qdisc.jsonl` keeps
+the queues' drop and backlog counters per phase (both directions, all
+flows).
+
+**Loss bursts.** `ge3` keeps 3% mean loss with bursts of 3 packets on
+average; `burst` varies the mean burst (2, 6, 10) at the same rate. The
+measured burst lengths span that range (LITERATURE.md): wired paths 1-2
+(Jiang & Schulzrinne; Loguinov & Radha), residential broadband with a 99th
+percentile of 4 (Ellis et al.), 3G runs of 5-6 (Baltrūnas et al.), campus
+Wi-Fi a heavy-tailed mean of 5.4 (da Silva & Pedroso), Starlink mostly
+multi-packet (Michel et al.).
+
+**Resumption.** `strict-resume` first runs an unrecorded connection that
+saves its session ticket, then the measured one resumes it (no certificate,
+no signature); `strict-0rtt` also sends the request as 0-RTT data. The
+client checks that the session was resumed and the 0-RTT data accepted.
+
+**Amplification.** The client sends its first flight and then only counts
+what arrives for 11 s (`pq-client --mute`), as the victim of a spoofed
+address would. The server's idle timeout (10 s) ends its probes.
+
+**CPU.** Client and server read their thread's CPU time from the scheduler
+(`/proc/thread-self/schedstat`, nanoseconds) when the connection starts,
+when the handshake completes and at the end; the server reports its own in
+the response header. Both are single-threaded.
+
+**Patched quiche.** Three experimental changes to quiche, each behind a
+`Config` switch that is off by default, live on the branch `pq-quic-fixes`
+(not this one, which keeps quiche unmodified), with their own experiments
+(`stall-fix`, `hs-datagram`):
+
+- PTOs also probe an earlier packet number space with data waiting (the
+  stall above);
+- RFC 9002 erratum 9169 in the loss timer (quiche drops the Initial and
+  Handshake spaces' time-threshold loss timer while a later space has none);
+- handshake datagrams as large as the client's, instead of 1200 bytes.
+
+### What this benchmark does not cover
+
+- **Loss episodes that last a span of time.** All bursty loss here (`ge1`,
+  `ge3`, `burst`) is netem's Gilbert model, which changes state per
+  packet: a burst is a number of packets, however far apart they are
+  sent. Real loss episodes (a radio fade, a handover, a full queue) last
+  a span of time and take whatever is sent during it. The two differ
+  most when packets are sparse. Across probe timeouts 1-4 s apart, a
+  packet-clocked burst of 6-10 packets becomes an outage of seconds, and
+  the 0.1-4% of bursty-loss runs that ended at the client's idle timeout
+  (classical ones as often as PQ) come from that (see [Loss burst
+  length](#loss-burst-length)). The reverse also holds: within a flight,
+  a time-based outage of tens of milliseconds would take a whole flight,
+  which a burst of 3 packets on average rarely does. So the failure
+  counts and the tails under bursty loss describe this model, not the
+  Internet; the comparisons between strategies under the same model
+  (padding against copies, copies against parity) are what they
+  support. A time-based loss model was not run. The results without loss
+  and under random loss do not depend on this.
+
+- **Internet paths.** Every path is emulated: two network namespaces on one
+  machine, joined by netem. No remote hosts were available. Real paths add
+  what netem leaves out: middleboxes that rate-limit or drop UDP, path MTU
+  below 1500 bytes, ACK compression, reordering, and competing traffic
+  under other congestion controllers. The `bottleneck` experiment covers
+  shallow queues, AQM and one competing TCP flow, not these, and does not
+  record what the QUIC bursts cost the competing flow.
+- **Bare metal, other CPUs.** One KVM virtual machine with 4 vCPUs and a
+  reduced instruction set (see [On lan](#on-lan-the-cryptography)). Client
+  and server share it. `cpu` pins each to its own vCPU (`taskset`), which
+  the hypervisor may still move between physical cores. No ARM client
+  (phones) was measured.
+- **Other QUIC stacks.** quiche only, with BoringSSL. The round-trip model
+  depends only on the amplification factor, the initial window and the
+  datagram size, so it should carry over to other stacks. The stall and the
+  loss-timer bug are quiche's own, and the probe-timeout behaviour of other
+  stacks under loss was not measured.
+- **NEW_TOKEN.** quiche does not implement it; `token` emulates a validated
+  address (see [Transport strategies](#transport-strategies)).
+- **Composite signatures** (ML-DSA plus a classical signature): BoringSSL
+  offers ML-DSA-44, -65 and -87 as TLS signature schemes but no composite
+  ones. By size, ML-DSA-44 + Ed25519 adds 32 bytes per public key and 64
+  per signature, about 400 bytes to a WebPKI handshake (2 keys, 5
+  signatures): less than a datagram.
+- **Merkle Tree Certificates** are emulated by size (`L1-pq-mtc`,
+  `L5-pq-mtc`), not implemented: no inclusion proof is checked.
 
 ## Running
 
@@ -393,6 +589,13 @@ cd benchmarks/pq-tls
 ./run.py knobs loss-irtt baselines suites loss   # about a day (bare chains)
 ./run.py webpki webpki-baselines webpki-loss     # about 5 days
 ./run.py stall                                   # about 8 hours
+./run.py amplification kernel-check first-flight first-flight-loss certs \
+    bottleneck resume burst cc hint              # about a day
+./run.py cpu                                     # on an idle machine
+./run.py first-flight-parity                     # about an hour
+./model.py cells && ./model.py validate          # the round-trip model
+./analyze_issues.py --out results/issues-report.md  # December tables
+./plot_issues.py                                 # December figures
 ./run.py knobs --reps-scale 0.05                 # a quick check
 ./analyze.py results/*.csv --out results/report.md
 ./plot.py                                        # bar charts, see below
@@ -414,7 +617,12 @@ first run. Options:
   experiment's lists, for example `./run.py suites --networks lte --sizes 1KB`;
 - `--chain bare|webpki`: override an experiment's certificate chains;
 - `--loopback`: no namespaces or shaping, everything on 127.0.0.1 (no root
-  needed, but no RTT either).
+  needed, but no RTT either);
+- `--bin-dir`, `--work-dir`, `--out-dir`, `--base-port`: where the binaries,
+  certificates and results are, and the servers' first port. With the
+  environment variable `PQTLS_NS=<prefix>`, the namespaces get that prefix
+  and the subnet 10.98.0.0/24, so that a second run can go beside one in the
+  default namespaces.
 
 Each experiment writes `results/<experiment>.csv`, one row per run, and a
 JSON file with the design, the command, the git commit, the git tree hash of `quiche/` (identical to
@@ -517,6 +725,17 @@ operations in the same BoringSSL (see [On lan](#on-lan-the-cryptography)).
     reports how far it got: handshake, bytes received, probe timeouts, lost
     packets, and the connection's state and error codes. Such runs count as
     failed.
+  - Added for the open questions: `--pad-with junk|copies` and
+    `--min-copies N` (what pads the first flight), `--key-shares LIST`
+    (key shares beyond the first group, set from BoringSSL's
+    handshake-start callback), `--compress none|brotli|zlib` (both ends),
+    `--cc NAME` (quiche's congestion control), `--session-in/--session-out
+    FILE` and `--early-data on|off` (resumption and 0-RTT), and `--mute MS`
+    (send the first flight, then only count what arrives).
+  - The server adds an `x-pq-server-stats` header to each response: its
+    packets sent, lost and retransmitted so far, and its CPU time for the
+    handshake and the connection. The client records them with its own
+    CPU times.
 
 - **crypto-speed** (`harness/src/bin/crypto-speed.rs`) calls BoringSSL
   through `boring-sys`. It times key generation, key agreement or
@@ -628,6 +847,98 @@ Handshake medians in round trips, `webpki` (WebPKI chains), longhaul (200 ms,
   token brings it back to 1. RSA-2048, ECDSA P-256 and Ed25519 fit in 1
   under strict.
 
+### A model of the round trips
+
+`model.py` predicts the handshake's round trips from four numbers: the
+server's flight S (UDP bytes), the client's first flight C, the
+amplification factor a and the initial window W (packets × payload size,
+as quiche counts it):
+
+- **Round 1:** the server sends min(a × C, W). If that covers S, the
+  handshake takes one round trip.
+- **Then:** the client's first Handshake packet validates its address, so
+  only the window limits the server, and the window grows by the bytes
+  acknowledged (slow start). After a round limited by the amplification
+  budget rather than the window, it does not grow (RFC 9002, section 7.8:
+  an underused window must not).
+- **A Retry** adds a round trip and removes the amplification limit.
+
+So the handshake takes one round trip if and only if **S ≤ min(a × C, W)**,
+and the time is about rounds × RTT + H × 8 / uplink + max(S × 8 /
+downlink, (C − H) × 8 / uplink), where H is the ClientHello's datagrams:
+the server answers once it has the ClientHello, and the rest of the first
+flight (padding, copies) crosses the uplink while the server's flight
+crosses the downlink (see [Filling the first
+flight](#filling-the-first-flight)).
+
+On every no-loss cell with a completed handshake (1,706 cells: `knobs`,
+`suites`, `baselines`, `webpki`, `webpki-baselines`, and from December
+`kernel-check`, `first-flight`, `certs`, `resume`'s full handshakes, `cc`
+and `hint`), the model gives the measured round trips in 1,642. Of the
+other 64, 26 sit between it and its variant in which the window grows
+after round 1 too (1,668 within these bounds):
+
+- quiche keeps a single app-limited flag, set at each send to whether the
+  window still had room, and checks it when acknowledgements arrive.
+  Whether round 1's acknowledgements grow the window then depends on when
+  they arrive. On delay-only paths they arrive together, before the
+  server's next send: no growth. On rate-limited paths they arrive spread
+  out, some after the server has filled its window again: partial growth.
+  So L5-pq's bare flight (24.3 KB) took 3 round trips on `wan-50ms` and
+  `longhaul` but 2 on `broadband`, `lte` and `slow4g` (`suites`, 15
+  cells), L3-pq's WebPKI flight (26.1 KB with probes) 2 instead of 3
+  on `slow4g` (`webpki`, `first-flight` and `resume` strict, 7 cells), and
+  on `lte`
+  the mixed ML-DSA-44 chain and L3-pq's compressed one (22.7 and 24.0 KB)
+  2 instead of 3 (`certs` and `hint`, 4 cells; 3 on longhaul).
+- 10 outside the bounds are L5-pq's WebPKI flight under strict on `slow4g`
+  (`webpki`, `kernel-check`, `first-flight`, `resume`, `cc`): at 1.6 Mbit/s its 35 KB take
+  longer to cross the link than a round trip, so sending overlaps the
+  round trips and subtracting the serialisation, as `validate` does to
+  count them, undercounts.
+- 12 are BBRv2's paced flights (`cc`, lax and padded: L1-pq and L5-pq on
+  broadband, L5-pq on lte): the pacing spreads the flight over more than a
+  round trip, which the model leaves out (see [BBRv2 against
+  Cubic](#bbrv2-against-cubic)).
+- The other 16 take one round trip where the model predicts two, because
+  the client counted one 1,200-byte datagram that the server did not
+  charge against its budget: L3-pq with a 7-datagram first flight
+  (`first-flight` padded-3, copies-3, keyshares-3; 25.8 KB against 3 ×
+  8,400 = 25,200, 24.6 KB on longhaul; also `hint` padded-3) and the
+  MTC-sized L1-pq leaf on lte (`certs` and `hint` strict, 5 cells; 7.9 KB
+  against 7,200, 6.7 KB on longhaul). The
+  datagram is the server's acknowledgement of the first ClientHello
+  datagram, sent before the second arrives: quiche pads it to 1,200 bytes
+  and charges its 72-byte packet (the accounting bug in
+  [Amplification](#amplification-what-a-spoofed-address-receives)). In
+  `certs`, all 24 PQ cells on lte received exactly one such datagram more
+  than on longhaul (100 Mbit/s, where the ClientHello's datagrams arrive
+  together), and the 4 classical cells (a one-datagram ClientHello) none;
+  keyshares-3's three-datagram ClientHello gets it on longhaul too. Fed
+  the two datagrams one at a time in process, a quiche server sends 1,200
+  + 7,128 bytes; together, 7,200.
+
+Per experiment and path, the median error of the predicted handshake time
+is between −5.5% and +4.2% (the model leaves out CPU time and pacing), and
+90% of the cells are within 0.5–19.5%; where the model is a round trip off
+in more than a tenth of the cells, more: `suites` on the three
+rate-limited paths (L5-pq) 38–45%, `cc` on broadband (BBRv2) 45%, `certs`
+on lte 90%.
+
+What one round trip needs at a = 3 (`./model.py requirements`):
+
+| Suite (WebPKI) | Server flight S | ClientHello | First flight C ≥ S / 3 | Window W ≥ S |
+|---|---|---|---|---|
+| L1-classical | 2.1 KB | 1 datagram | 1 datagram | 2 packets |
+| L1-pq-kex | 3.2 KB | 2 | 2 | 3 |
+| L1-pq | 18.5 KB | 2 | 6 | 14 |
+| L3-pq | 24.6 KB | 2 | 7 | 19 |
+| L5-pq | 33.5 KB | 2 | 10 | 25 |
+
+`first-flight` confirms the first-flight column on all four of its paths:
+with a 30-packet window, 6, 7 and 10 datagrams at factor 3 (3, 4 and 5 at
+factor 6) gave one round trip.
+
 ### TTFB and TTLB
 
 TTFB of a 1 KB response, full PQ against classical at the same level
@@ -672,16 +983,17 @@ TTFB of a 1 KB response, full PQ against classical at the same level
 On lan, full PQ is faster than classical at levels 3 and 5 (L5: 3.5 against
 12.6 ms TTFB), but slower at level 1 (2.4 against 1.3 ms). `crypto-speed`
 shows why. It times each operation in microseconds, in the benchmark's
-BoringSSL, on the machine that ran the benchmark (a QEMU virtual CPU):
+BoringSSL build, on the machine that ran the benchmark (a QEMU virtual CPU;
+medians of 10 runs, 5 pinned to a core and 5 not, which agree within 1%):
 
 | | keygen | ECDH / decap | encap | sign | verify |
 |---|---|---|---|---|---|
-| X25519, Ed25519 | 27 | 43 | | 28 | 56 |
+| X25519, Ed25519 | 29 | 50 | | 31 | 56 |
 | P-256 | 12 | 62 | | 25 | 73 |
-| P-384 | 501 | 541 | | 585 | 578 |
-| P-521 | 1,266 | 1,369 | | 1,484 | 1,468 |
-| ML-KEM-768 / -1024 | 36 / 53 | 33 / 43 | 22 / 28 | | |
-| ML-DSA-44 / -65 / -87 | | | | 262 / 398 / 478 | 69 / 110 / 182 |
+| P-384 | 504 | 542 | | 583 | 561 |
+| P-521 | 1,272 | 1,378 | | 1,487 | 1,462 |
+| ML-KEM-768 / -1024 | 55 / 79 | 44 / 56 | 27 / 33 | | |
+| ML-DSA-44 / -65 / -87 | | | | 341 / 553 / 665 | 98 / 158 / 273 |
 
 A handshake needs these operations:
 
@@ -696,22 +1008,41 @@ Summed per suite, these account for the lan TTFB:
 
 | Suite | Cryptography | lan TTFB | Rest |
 |---|---|---|---|
-| L1-classical | 0.34 ms | 1.3 ms | 1.0 ms |
-| L1-pq | 0.70 ms | 2.4 ms | 1.7 ms |
-| L3-classical | 4.40 ms | 5.5 ms | 1.1 ms |
-| L3-pq | 0.96 ms | 2.9 ms | 1.9 ms |
-| L5-classical | 11.16 ms | 12.6 ms | 1.4 ms |
-| L5-pq | 1.15 ms | 3.5 ms | 2.4 ms |
+| L1-classical | 0.36 ms | 1.3 ms | 0.9 ms |
+| L1-pq | 0.92 ms | 2.4 ms | 1.5 ms |
+| L3-classical | 4.36 ms | 5.5 ms | 1.1 ms |
+| L3-pq | 1.31 ms | 2.9 ms | 1.6 ms |
+| L5-classical | 11.17 ms | 12.6 ms | 1.4 ms |
+| L5-pq | 1.65 ms | 3.5 ms | 1.9 ms |
 
 - **The NIST curves above P-256 are slow in this BoringSSL.** Every P-521
   operation costs about 1.4 ms, 20–100× more than P-256's, so most of
   classical L3 and L5's time is ECDH and ECDSA.
-- **For full PQ, the cryptography is about 1 ms.** The rest grows with the
+- **For full PQ, the cryptography is 0.9–1.7 ms.** The rest grows with the
   flight: encrypting, sending and receiving its 17–30 datagrams.
+- **The benchmark's BoringSSL is built at -O2.** The harness's release
+  profile keeps debug symbols, as quiche's does, so `boring-sys` builds
+  BoringSSL as CMake's RelWithDebInfo (`-O2 -g`) rather than Release
+  (`-O3`). A Release build of the same BoringSSL source timed ML-KEM and
+  ML-DSA 18–53% faster (ML-DSA-44 sign 262 µs, verify 69; ML-KEM-768
+  keygen 36), X25519 and Ed25519 signing 8–15% faster, and the NIST
+  curves within 3%. An earlier version of this table came from that
+  build; the one above is the build the benchmark ran with.
 - **The comparison at levels 3 and 5 is a property of BoringSSL, not of PQ.**
   OpenSSL 4.1 computes P-521 2.5–4.6× faster on the same machine (sign 0.32
   ms, verify 0.62 ms, ECDH 0.37 ms). Deployments rarely use P-384 or P-521.
 - **On the emulated paths these are a few milliseconds** against 60–800 ms.
+- **The virtual CPU lacks the instructions BoringSSL's fast paths use.**
+  The VM's CPU model ("QEMU Virtual CPU version 2.5+") offers SSE4.2,
+  SSSE3 and AES-NI, but not AVX, AVX2, BMI2, ADX, MOVBE, PCLMULQDQ or the
+  SHA extensions. So BoringSSL falls back, on both sides of the comparison:
+  ML-KEM and ML-DSA hash with one Keccak at a time instead of four in
+  parallel (AVX2); X25519 and P-256 skip their MULX/ADX assembly; AES-GCM
+  computes GHASH without carry-less multiplication, which slows the packet
+  protection of every datagram. On current x86 server CPUs all of these
+  operations are faster, and the ratios between them may differ. The
+  absolute CPU times here (this section, `cpu`) are therefore an upper
+  bound for such machines, not a measurement of them.
 
 ### Handshakes that stall
 
@@ -767,8 +1098,692 @@ models, 9,000 runs per cell). Each cell gives failed + late runs:
 - **109 `webpki-loss` runs (0.06%) failed without stalling**, across all
   suites, 100 of them under bursty loss. Their handshakes reached the
   client's 10 s idle timeout after 3 probe timeouts. retry had 51 of them.
-- **Unexplained so far:**
-  - On lan, retry costs the classical and `pq-kex` suites 3–13% (up to 1.5
-    ms).
-  - With the bare chains, L5-pq takes 3 round trips on longhaul and at 50
-    ms, against 2 on the other paths, with the same packet counts.
+  They are the packet-clocked bursts of [Loss burst
+  length](#loss-burst-length): one burst that outlasts the probes.
+- **With the bare chains, L5-pq takes 3 round trips on longhaul and at 50
+  ms, against 2 on the other paths, with the same packet counts.** The
+  difference is in when the acknowledgements arrive, not in what is sent:
+  see [A model of the round trips](#a-model-of-the-round-trips).
+- **Unexplained so far:** on lan, retry costs the classical and `pq-kex`
+  suites 3–13% (up to 1.5 ms).
+
+### Amplification: what a spoofed address receives
+
+An attacker who spoofs a victim's source address sends ClientHellos to a
+QUIC server, and everything the server sends goes to the victim. The factor
+that matters is the reflection factor: bytes the victim receives over bytes
+the attacker sends. RFC 9000 (section 8) caps it at 3 before the address is
+validated. Every strategy here changes either the factor the server allows
+or what the client sends, so each is checked against it.
+
+`amplification` (lan, WebPKI chains): the client sends its first flight and
+then stays silent for 11 s, counting what arrives, as a victim would. The
+server keeps probing until its budget or its 10 s idle timeout runs out.
+The 5 runs of each cell were identical to the byte.
+
+![Reflection factor per strategy and suite](results/plots/issues-amplification.png)
+
+| Strategy | L1-classical | L1-pq | L3-pq | L5-pq |
+|---|---|---|---|---|
+| strict (factor 3, window 10) | 3.86x | 3.00x | 3.00x | 3.00x |
+| padded-3 (padding, factor 3) | 3.86x | 3.16x | 3.00x | 3.09x |
+| copies-3 (ClientHello copies, factor 3) | 3.96x | 3.16x | 3.00x | 3.09x |
+| keyshares-3 (key shares, then copies, factor 3) | 2.64x | 3.16x | 3.00x | 3.09x |
+| padded (factor 6) | 7.93x | 6.31x | 6.23x | 6.18x |
+| copies (factor 6) | 3.96x | 5.81x | 6.23x | 6.18x |
+| token (no limit: a validated address) | 7.93x | 9.02x | 9.02x | 8.65x |
+| lax (factor 20, window 30) | 7.93x | 11.62x | 14.16x | 17.46x |
+| retry (stateless Retry) | 0.07x | 0.07x | 0.07x | 0.07x |
+
+In bytes, for L5-pq: strict 2,400 sent, 7,200 received; padded-3 12,000
+and 37,059; lax 2,400 and 41,909; retry 2,400 and 180.
+
+- **Padding at factor 3 keeps the limit.** The server's budget grows with
+  the padding, and the attacker has to send the padding too. RFC 9000
+  (section 8.1) counts all bytes of datagrams uniquely attributed to the
+  connection, including those whose packets are all discarded, so both
+  undecryptable padding and duplicate ClientHellos count. A padded first
+  flight reflects more bytes per attempt (37 KB for L5-pq), not more per
+  byte the attacker sends.
+- **Raising the factor raises the reflection one for one.** Factor 6
+  reflects about 6x; factor 20 up to 17x (the 30-packet window and the
+  flight's size keep it below 20).
+- **Classical flights reflect what their probes add up to.** A classical
+  flight is 2 KB; behind a factor of 6 or more, the server's probes over
+  the 10 s, not the budget, make up the 9.5 KB the victim receives
+  (7.93x).
+- **Address validation removes reflection.** A Retry is all a spoofer
+  gets (90 bytes per ClientHello datagram). A NEW_TOKEN token is bound to
+  the address it was issued to, so a spoofer cannot present one for the
+  victim's address; the `token` row is what a server sends to an address
+  it has validated (the window and the probes cap it at 8.7–9x).
+- **quiche exceeds its own limit by up to 0.86x.** The 3.86x and 3.09–3.16x
+  cells come from an accounting bug: the server pads datagrams that carry
+  Initial packets to 1,200 bytes after charging only the packets against
+  its budget, so padded probes spend budget a second time. The PQ flights
+  under strict spend the whole budget in their first burst and stay at
+  exactly 3.00x here, where both ClientHello datagrams arrive together.
+  When the uplink spaces them, the server acknowledges the first in a
+  padded datagram charged 72 bytes: 8,328 bytes for 2,400 (3.47x),
+  reproduced in process (`work/drafts/repro-uncharged-ack.rs`) and seen
+  in every PQ handshake on the rate-limited paths (see [A model of the
+  round trips](#a-model-of-the-round-trips)). (Issue draft, not filed:
+  `work/drafts/upstream-issue-initial-padding.md`.)
+
+### Filling the first flight
+
+`first-flight` (WebPKI chains, no loss, 150 runs per cell; none of the
+18,000 runs failed) asks what a client can send at factor 3 so that the
+server's whole flight leaves in the first round trip. Median TTFB of a 1 KB
+response, in ms, with the first flight's datagrams in parentheses (every
+cell: `results/issues-report.md`):
+
+| Suite | Path | strict | lax (×20) | padded (×6) | padded-3 | copies-3 | keyshares-3 |
+|---|---|---|---|---|---|---|---|
+| L1-classical | slow4g | 347 (1) | 347 (1) | 347 (1) | 347 (1) | 347 (1) | 373 (3) |
+| L1-pq | slow4g | 571 (2) | 437 (2) | 437 (3) | 438 (6) | 438 (6) | 451 (6) |
+| L5-pq | slow4g | 718 (2) | 516 (2) | 516 (5) | 516 (10) | 516 (10) | 529 (10) |
+| L1-pq | longhaul | 604 (2) | 404 (2) | 404 (3) | 404 (6) | 404 (6) | 404 (6) |
+| L3-pq | longhaul | 804 (2) | 405 (2) | 405 (4) | 405 (7) | 405 (7) | 405 (7) |
+| L5-pq | longhaul | 805 (2) | 406 (2) | 406 (5) | 406 (10) | 406 (10) | 406 (10) |
+
+- **Factor 3 is enough.** With a 30-packet window and a first flight of
+  S / 3 (6, 7 and 10 datagrams for the ML-DSA-44, -65 and -87 chains),
+  every PQ suite took one round trip on all four paths; padded-3 and
+  copies-3 came within 1 ms of lax's TTFB at factor 20. strict (two datagrams, window 10) costs L1-pq
+  one round trip and L3-pq and L5-pq two: 200 and 400 ms on longhaul.
+- **Padding and copies cost no time.** They follow the ClientHello, and
+  the server starts its flight as soon as it has the ClientHello. Each
+  further datagram releases 3,600 bytes, which take longer to cross the
+  downlink (18 ms on slow4g's 1.6 Mbit/s) than the datagram takes to cross
+  the uplink (12.8 ms at 750 kbit/s), so the downlink stays the
+  bottleneck: L5-pq's eight extra datagrams on slow4g, 102 ms of uplink,
+  moved its TTFB by less than 1 ms. Where the uplink is slower than a
+  third of the downlink, the model predicts that the padding would pace
+  the flight instead (not measured).
+- **A larger ClientHello does cost time.** Three key shares make the
+  ClientHello three datagrams, and the server needs all of them before it
+  answers: one more than the PQ suites' two (+13–14 ms on slow4g, at
+  most 2 ms elsewhere) and two more than L1-classical's one (+26 ms on slow4g).
+  What the server has to read before answering pays its uplink time;
+  what follows the ClientHello does not.
+- **Without loss, copies and padding are identical** to the millisecond;
+  under loss, copies win (next section).
+
+### Copies against padding under loss
+
+`first-flight-loss` (WebPKI chains, broadband and lte, 35 KB responses, 200
+runs per cell). Of its 18,000 runs, 11 failed: 7 PQ handshakes in the probe
+livelock (see [Other observations](#other-observations)) and 4 classical ones
+at the client's 10 s idle timeout after repeated probe timeouts.
+
+padded-3 → copies-3, the same number of datagrams at factor 3 (for
+L1-classical, its one ClientHello datagram against two copies of it),
+pooled over both paths:
+
+| Loss | Suites | Handshakes with a probe timeout | TTFB over 1 s or failed | Mean TTFB |
+|---|---|---|---|---|
+| 5% random | L1-pq, L5-pq | 21.2% → 9.1% | 2.5% → 1.2% | 299 → 256 ms |
+| 10% random | L1-pq, L5-pq | 33.5% → 21.4% | 7.4% → 5.2% | 569 → 419 ms |
+| 3% in bursts of 3 | L1-pq, L5-pq | 7.1% → 4.4% | 3.9% → 1.6% | 279 → 215 ms |
+| 5% random | L1-classical | 10.8% → 6.2% | 10.5% → 5.8% | 284 → 220 ms |
+| 10% random | L1-classical | 23.0% → 11.5% | 23.0% → 10.2% | 539 → 310 ms |
+| 3% in bursts of 3 | L1-classical | 4.5% → 2.5% | 3.0% → 3.2% | 179 → 173 ms |
+
+Per path and suite, with percentiles: `results/issues-report.md`. The
+percentiles' tails rest on a few runs each at 200 runs per cell; the
+shares above are steadier.
+
+- **Copies remove the probe timeouts that a lost ClientHello datagram
+  causes.** Under random loss, 12 points fewer PQ handshakes needed one (±
+  3.5 at 5%, ± 4.3 at 10%; 95% intervals), close to the share of first
+  flights that lose a ClientHello datagram (10% of two-datagram
+  ClientHellos at 5% loss, 19% at 10%). With padding, the lost datagram is
+  sent again a round trip or more later; a copy is there already. The mean
+  TTFB falls by 14% and 26%.
+- **Under bursty loss the gain is small** (2.7 ± 2.3 points): a burst
+  takes the copies with the originals, as the computed shares in
+  `work/drafts/first-flight-design.md` say it would.
+- **A one-datagram ClientHello gains the most in the tail.** If it is
+  lost, the client hears nothing and waits a whole probe timeout (about
+  1 s at quiche's initial RTT of 333 ms); sent twice, it is lost whole
+  half as often or less: at 10% loss, 23% → 10% of TTFBs over 1 s. When
+  one of a PQ ClientHello's two datagrams is lost, the server acknowledges
+  the other, and the client repairs it within a round trip or two.
+- **Key shares (`keyshares-3`) against copies-3: no consistent
+  difference** for the PQ suites. They make the ClientHello three
+  datagrams, each sent fewer times.
+- **What copies cannot reach** are the losses of the server's flight (16
+  to 29 datagrams for the PQ suites) and of later packets, which account
+  for nearly all of the probe timeouts that remain: at these rates, copies
+  leave the ClientHello unrecoverable in under 0.2% of first flights
+  (computed). Parity datagrams instead of copies close most of the rest
+  of that gap: see [Parity datagrams against
+  copies](#parity-datagrams-against-copies-emulated-extension).
+
+### Smaller server flights
+
+`certs` (WebPKI chains, no loss, quiche's defaults: factor 3, window 10,
+100 runs per cell; none failed). The server's flight and the handshake in
+round trips on longhaul (200 ms; lte gives the same round trips but for
+3 cells, see [A model of the round trips](#a-model-of-the-round-trips)),
+and the first flight one round trip would need at factor 3
+(`./model.py requirements`):
+
+| Suite | As sent | brotli | Intermediate suppressed | Both | First flight for 1 RTT |
+|---|---|---|---|---|---|
+| L1-classical | 2.1 KB, 1 | 1.6 KB, 1 | 1.4 KB, 1 | 1.2 KB, 1 | 1 datagram |
+| L1-pq | 18.6 KB, 2 | 17.9 KB, 2 | 13.9 KB, 2 | 13.8 KB, 2 | 6 → 4 |
+| L3-pq | 24.8 KB, 3 | 24.0 KB, 3 | 18.5 KB, 2 | 18.2 KB, 2 | 7 → 6 |
+| L5-pq | 33.8 KB, 3 | 33.1 KB, 3 | 25.3 KB, 3 | 25.1 KB, 3 | 10 → 7 |
+| L1-pq-mixed | 22.7 KB, 3 | 21.9 KB, 3 | 14.9 KB, 2 | 14.7 KB, 2 | 7 → 5 |
+| L1-pq-mtc | 6.7 KB, 1 | 6.7 KB, 1 | – | – | 2 (no padding) |
+| L5-pq-mtc | 10.9 KB, 2 | 10.9 KB, 2 | – | – | 4 |
+
+(The MTC suites have no intermediate to suppress or text to compress; their
+columns repeat. "6 → 4": as sent → both.)
+
+- **Compression does little for ML-DSA chains:** 0.7–0.8 KB of every PQ
+  flight (3–4%), against a quarter of the classical one. ML-DSA keys and
+  signatures are incompressible; brotli takes only the names, extensions
+  and SCT headers. It changed no round count on longhaul.
+- **Suppressing the intermediate saves its key and its signature:** 4.7 KB
+  for L1-pq, 6.3 KB for L3-pq, 8.5 KB for L5-pq, 7.8 KB for the mixed chain.
+  Under strict it saves a round trip only where the rest fits in round 2
+  (7.2 + 13.5 KB): L3-pq and the mixed chain, 3 → 2. L1-pq stays above the
+  first round's 7.2 KB, L5-pq above the second's 20.7 KB.
+- **A chain is as heavy as its intermediate.** An ML-DSA-44 leaf under an
+  ML-DSA-65 intermediate and an ML-DSA-87 root sends 4.1 KB and a round
+  trip more than an all-ML-DSA-44 chain; suppressed, 1 KB more (the leaf's
+  ML-DSA-65 signature).
+- **An MTC-sized leaf is the only change here that gives one round trip
+  without padding** (L1: 6.7 KB, under the 7.2 KB budget of an unpadded
+  two-datagram ClientHello): 202 ms on longhaul against 201 ms for
+  L1-classical, 77 against 73 ms on lte. Its margin is 0.5 KB. At level 5
+  (10.9 KB) it takes two round trips, or a four-datagram first flight.
+- **For X.509 chains, the server's flight shrinks the padding but does not
+  remove it:** suppression and compression together take L5-pq from 10 to
+  7 datagrams and L1-pq from 6 to 4. The `hint` experiment measures
+  padding sized to each variant.
+
+### Is a 30-packet initial window safe?
+
+`bottleneck` (WebPKI chains, 35 KB responses, no loss but the queue's, 80
+runs per cell; none of the 15,360 runs failed). strict keeps quiche's
+window of 10 packets; padded-3, copies-3 and lax raise it to 30 (lax also
+the factor, to 20). Medians, strict → padded-3, no competing flow (the
+queue's limit in packets, downlink / uplink):
+
+| Path, queue | L1-classical TTLB | L1-pq TTFB | L1-pq TTLB | L5-pq TTFB | L5-pq TTLB |
+|---|---|---|---|---|---|
+| lte, drop-tail 1 BDP (84 / 84) | 231 → 169 ms | 225 → 158 | 309 → 182 | 295 → 169 | 375 → 193 |
+| lte, drop-tail 0.5 BDP (42 / 42) | 231 → 169 | 225 → 158 | 309 → 182 | 295 → 169 | 375 → 193 |
+| lte, fq_codel | 226 → 165 | 219 → 153 | 302 → 177 | 289 → 164 | 366 → 188 |
+| lte, CAKE | 285 → 220 | 221 → 222 | 306 → 297 | 295 → 223 | 437 → 298 |
+| slow4g, drop-tail 1 BDP (24 / 11) | **618 → 1,013** | 572 → 439 | **830 → 1,098** | 720 → 517 | **941 → 1,171** |
+| slow4g, drop-tail 0.5 BDP (12 / 6) | **659 → 1,350** | 572 → 439 | **886 → 1,424** | 842 → 575 | **1,207 → 1,564** |
+| slow4g, fq_codel | 558 → 579 | 502 → 387 | 752 → 665 | 642 → 582 | 850 → 860 |
+| slow4g, CAKE | 634 → 594 | 528 → 413 | 789 → 723 | 667 → 488 | 888 → 798 |
+
+copies-3 matches padded-3 within 10 ms in every cell. With a competing
+flow, and lax: `results/issues-report.md`.
+
+- **Where the buffer holds the burst, the larger window only saves time.**
+  On lte, whose drop-tail buffers hold 84 and 42 packets, the queues
+  dropped nothing, and the window of 30 saved 62–182 ms of TTLB for every
+  suite. fq_codel and CAKE absorbed the bursts too, dropping at most about
+  one handshake packet per connection (CAKE on lte also under strict):
+  TTLB −178 to +21 ms against strict on both paths. With a competing TCP
+  download filling the buffer, the window saved more on lte (L5-pq at 1
+  BDP: 782 → 342 ms) and cost at most 6% on slow4g behind fq_codel or CAKE
+  (L1-pq 985 → 1,042 ms).
+- **Where it does not, the response's burst loses its tail, for classical
+  suites as much as PQ.** On slow4g (1.6 Mbit/s), a 1-BDP drop-tail buffer
+  holds 24 packets and half of one 12. With a window of 30, the 35 KB
+  response leaves in one burst of about 27 packets; the queue drops the
+  last ones, and with nothing sent behind them they are recovered only
+  after a timeout. The response took 270 → 665 ms after the first byte at
+  1 BDP and 311 → 1,003 ms at 0.5 BDP (L1-classical), the same in all 80
+  runs. Under strict, slow start sends 10 and then 20 packets. For PQ, the
+  handshake's round trips saved (TTFB −133 to −267 ms) do not make up for
+  it.
+- **The handshake flight itself did not overflow at factor 3.** The server
+  can send its flight only as the client's datagrams arrive, 3,600 bytes
+  for each, one every 12.8 ms on slow4g's uplink: the padding paces the
+  flight. L5-pq's 28 datagrams crossed the 12-packet buffer without loss
+  (TTFB 842 → 575 ms). lax, at factor 20, sent them in one burst and lost
+  4 at 1 BDP and 20 at 0.5 BDP: TTFB 961 and 1,278 ms, slower than
+  strict.
+- **A shallow uplink drops the padding.** slow4g's 0.5-BDP uplink buffer
+  holds 6 datagrams; L5-pq's first flight of 10 lost its last 4 (padding
+  or copies, after the ClientHello; 648 drops in the client's queue, 4 per
+  run), and with them 14.4 KB of budget: TTFB 575 ms against 517 at 1 BDP.
+- So the 30-packet window is safe for the handshake flight when the
+  amplification limit, fed by the padding, paces it, but not as a window
+  for the connection's first data on slow paths with small drop-tail
+  buffers, as larger initial windows are not for TCP. Limiting the larger
+  window to the handshake flight would keep the first and avoid the
+  second (not implemented; quiche has one window for both). What the
+  bursts cost the competing flow was not recorded.
+
+### Resumption
+
+`resume` (WebPKI chains, no loss, quiche's defaults, 100 runs per cell;
+none of the 6,000 failed, and every resumed run resumed and had its 0-RTT
+data accepted). Median TTFB, full handshake / resumed / resumed with the
+request as 0-RTT data (ms):
+
+| Path | L1-classical | L1-pq-kex | L1-pq | L3-pq | L5-pq |
+|---|---|---|---|---|---|
+| broadband | 63 / 62 / 31 | 63 / 63 / 32 | 95 / 63 / 32 | 125 / 63 / 32 | 126 / 63 / 32 |
+| lte | 145 / 145 / 73 | 147 / 147 / 75 | 225 / 147 / 75 | 288 / 147 / 75 | 295 / 147 / 75 |
+| slow4g | 347 / 346 / 177 | 373 / 373 / 197 | 571 / 373 / 197 | 671 / 373 / 197 | 719 / 373 / 198 |
+| longhaul | 402 / 402 / 201 | 402 / 402 / 201 | 604 / 402 / 201 | 804 / 402 / 202 | 805 / 402 / 201 |
+
+- **A resumed PQ handshake takes one round trip on every path, under
+  strict.** Without a certificate or a signature, the server's flight is
+  3.6 KB (the ServerHello with the ML-KEM ciphertext, and Finished),
+  within the 7.2 KB that a two-datagram ClientHello allows. Every PQ suite
+  then times exactly as `L1-pq-kex`: what remains is the key exchange,
+  which resumption keeps (a fresh key share with the PSK), and which costs
+  nothing over classical but on slow4g's uplink (+27 ms).
+- **0-RTT halves the TTFB** for every suite, PQ and classical alike.
+- **Only first visits pay for the signatures.** If 37% of connections
+  resume (Cloudflare's share for QUIC connections with a request), the PQ
+  suites' extra TTFB over classical falls by 37%: L5-pq on longhaul +403 →
+  +254 ms on average, the same with 0-RTT. The first-flight strategies
+  still matter for the other 63%.
+
+### Loss burst length
+
+`burst` (WebPKI chains, broadband and lte, 35 KB responses, 3% loss in
+each direction in bursts of 2, 6 and 10 packets on average, 200 runs per
+cell, 10,800 runs). padded and copies run at factor 6 with a 30-packet
+window (see [Transport strategies](#transport-strategies)). Pooled over
+both paths, strict / padded / copies:
+
+| Mean burst | Suites | Handshakes with a probe timeout | TTFB over 1 s or failed | Failed |
+|---|---|---|---|---|
+| 2 packets | L1-pq, L5-pq | 13.4% / 7.8% / 5.5% | 5.8% / 2.6% / 1.2% | 1.50% / 0 / 0 |
+| 6 | L1-pq, L5-pq | 10.6% / 8.1% / 6.4% | 7.8% / 6.8% / 4.1% | 1.75% / 0.62% / 0.50% |
+| 10 | L1-pq, L5-pq | 9.2% / 6.0% / 6.6% | 11.0% / 7.0% / 6.6% | 4.38% / 2.62% / 1.38% |
+| 2 | L1-classical | 7.2% / 5.8% / 4.8% | 5.8% / 6.2% / 5.5% | 0.25% / 0.25% / 0 |
+| 6 | L1-classical | 3.5% / 6.8% / 1.8% | 4.8% / 8.2% / 2.8% | 1.00% / 1.00% / 0.25% |
+| 10 | L1-classical | 2.5% / 4.0% / 3.2% | 6.0% / 7.8% / 7.0% | 3.50% / 3.75% / 3.75% |
+
+Each PQ row pools 800 runs per strategy, each classical row 400: a share
+near 6% is known to about ± 1.7 and ± 2.3 points (95%). Per path and
+suite, with percentiles: `results/issues-report.md`.
+
+- **At the same mean loss, longer bursts are fewer and longer loss
+  episodes.** Under strict, fewer handshakes needed a probe timeout as
+  the bursts grew (PQ 13.4% → 9.2%, classical 7.2% → 2.5%), but more of
+  the PQ ones took over 1 s (5.8% → 11.0%): a burst that takes a datagram
+  and its retransmission costs two probe timeouts or more.
+- **Copies help against short bursts only.** Against padding, PQ
+  handshakes over 1 s: 2.6% → 1.2% at bursts of 2, 6.8% → 4.1% at 6,
+  7.0% → 6.6% at 10. A burst of 6 or 10 packets takes the copies with the
+  originals, as the computed shares in `work/drafts/first-flight-design.md`
+  say; parity datagrams would do no better, since any code needs some of
+  the flight to arrive.
+- **With padding or copies, PQ handshakes are not more fragile than
+  classical ones under long bursts:** at bursts of 10, 7.0% and 6.6% over
+  1 s, against 7.8% and 7.0%. Under strict they are (11.0% against 6.0%):
+  their extra round trips are exposed to more loss.
+- **The failures, 157 (1.5%), are almost all a property of netem's loss
+  model, not of the suites.**
+  - 16 are the stall (all L1-pq under strict, 11 of them at bursts of 2;
+    see [Stalled handshakes](#stalled-handshakes)).
+  - The other 141 ended at the client's 10 s idle timeout, having
+    received nothing for 10 s: 92 received nothing at all (after the first
+    flight and 3 probe timeouts, 6 to 10 datagrams over about 7 s), 15
+    received part of the server's flight, and 34 completed the handshake
+    and then lost the rest of the response and every probe of the
+    server's.
+  - netem's Gilbert model changes state per packet, not per unit of time.
+    A burst of 10 packets on average lasts 10 packets however far apart
+    they are sent: during a transfer that is milliseconds, across probes
+    that back off to 1, 2 and 4 s apart it is an outage of seconds. The
+    chance that n consecutive packets are all lost is 3% × (1 − 1/b)^(n−1)
+    for a mean burst of b: for the client's 6 to 8 datagrams, 1.4-1.8% at
+    b = 10, 0.8-1.2% at 6 and 0.02-0.09% at 2. The share of runs that
+    received nothing was 1.9%, 0.5% and 0.08%: the same order, rising with
+    the burst length as the model's does, though at b = 6 at half the
+    rate computed for the uplink alone (not traced further). At bursts of
+    3, `webpki-loss` (30,000 runs per loss model) had 0.20% of its runs
+    receive nothing under ge3 and 0.06% under ge1, against 0.18-0.40% and
+    0.06-0.13% computed the same way (ge1 has 1% loss). Classical
+    handshakes, with fewer packets to lose, failed at least as often as
+    PQ ones (3.5-3.75% at b = 10, against 1.4-4.4%).
+  - So these runs measure an outage longer than the idle timeout, which
+    ends any handshake. Under random loss, which has no memory, it is
+    rare (`webpki-loss`: 10 idle timeouts in 120,000 runs, at 5% and
+    10%); under bursts of 3 it is the idle timeouts in [Other
+    observations](#other-observations). A loss model clocked by time
+    (outages of a set duration) would separate the two; it was not run.
+
+### BBRv2 against Cubic
+
+`cc` (WebPKI chains, no loss, 100 runs per cell with 35 KB responses and 40
+with 1 MB; none of the 10,080 failed). quiche's default is Cubic; BBRv2 is
+its `bbr2_gcongestion`. Median times, Cubic → BBRv2 (ms; padded times as
+lax):
+
+| Path | Suite | TTFB, strict | TTFB, lax | TTLB 35 KB, strict | TTLB 1 MB, strict |
+|---|---|---|---|---|---|
+| broadband | L1-classical | 63 → 63 | 63 → 63 | 95 → 137 | 265 → 348 |
+| broadband | L1-pq | 95 → 111 | 64 → 92 | 127 → 164 | 294 → 368 |
+| broadband | L5-pq | 126 → 137 | 67 → 109 | 157 → 169 | 304 → 357 |
+| lte | L1-classical | 145 → 145 | 145 → 145 | 231 → 300 | 1,011 → 1,091 |
+| lte | L1-pq | 225 → 260 | 158 → 176 | 309 → 367 | 1,098 → 1,149 |
+| lte | L5-pq | 295 → 315 | 169 → 223 | 375 → 388 | 1,119 → 1,169 |
+| slow4g | L1-classical | 348 → 348 | 348 → 348 | 618 → 682 | 6,085 → 5,910 |
+| slow4g | L1-pq | 572 → 619 | 438 → 443 | 830 → 855 | 6,271 → 6,098 |
+| slow4g | L5-pq | 719 → 743 | 517 → 520 | 941 → 926 | 6,407 → 6,156 |
+| longhaul | L1-classical | 402 → 402 | 402 → 402 | 604 → 809 | 1,619 → 2,010 |
+| longhaul | L1-pq | 604 → 706 | 404 → 439 | 806 → 993 | 1,821 → 2,155 |
+| longhaul | L5-pq | 805 → 861 | 406 → 488 | 1,006 → 1,070 | 1,837 → 2,203 |
+
+- **BBRv2 paces the server's flight from its first packet, at a rate
+  computed from quiche's default RTT.** Before any RTT sample, quiche's
+  BBRv2 sets its pacing rate to 2.885 × the initial window / the smoothed
+  RTT, which is then the 333 ms default (`initial_pacing_rate` in
+  `recovery/gcongestion/bbr2.rs`), after an unpaced burst of 10 packets
+  (`pacer.rs`). For a 30-packet window that is about 2.5 Mbit/s. After
+  the first acknowledgement it sends one initial window per minimum RTT
+  until its bandwidth estimate takes over. Cubic sends what the window
+  and the amplification limit allow at once.
+- **With the limits lifted (lax, padded), this takes back much of the
+  one-round-trip gain for PQ flights.** Classical flights fit in the
+  unpaced burst and do not change. L1-pq's 18.5 KB flight leaves 7.7 KB to
+  pace, 25 ms at 2.5 Mbit/s: broadband 64 → 92 ms (handshake 34 → 59
+  ms). L5-pq's 33.5 KB is paced until the first acknowledgement raises
+  the rate: broadband 67 → 109 ms, longhaul 406 → 488. Over classical,
+  L5-pq's TTFB under lax goes from +4 to +86 ms on longhaul.
+- **Under strict, the round trips stay those of the amplification limit**
+  (the model matches every strict BBRv2 cell), and each is slower by the
+  pacing: PQ TTFB +11 to +102 ms.
+- **The response is slower too, for every suite:** up to one round trip
+  more for 35 KB (longhaul classical 604 → 809 ms), and 1 MB slower on
+  every path but slow4g, where the link limits the transfer and BBRv2 is
+  3-4% faster.
+- **A server could pace its handshake flight faster.** quiche lets an
+  application set BBRv2's initial pacing rate (`BbrParams`'
+  `initial_pacing_rate_bytes_per_second`, through the experimental
+  `Config::set_custom_bbr_params`, behind the `internal` feature); a
+  server that knows its flight could pace it within a round trip. Not
+  measured.
+
+### Who sizes the first flight: the client's table or the server
+
+`hint` (WebPKI chains as in `certs`, lte and longhaul, no loss, 60 runs
+per cell; none of the 5,880 failed). `padded-3` pads to what the client's
+table assumes for the signature algorithm it offers; `hinted-3` pads to
+ceil(S / 3,600) datagrams, S measured from the server before the runs, as
+its operator would publish it (see `work/drafts/first-flight-design.md`).
+Datagrams in the client's first flight and median handshake on longhaul
+(RTT 200 ms):
+
+| Suite | S (KB) | strict | padded-3 (table) | hinted-3 | hinted-3 with suppression |
+|---|---|---|---|---|---|
+| L1-classical | 2.1 | 1, 201 ms | 1, 201 ms | 1, 201 ms | 1, 201 ms |
+| L1-pq | 18.5 | 2, 403 ms | 6, 203 ms | 6, 203 ms | 4, 203 ms |
+| L3-pq | 24.6 | 2, 603 ms | 7, 204 ms | 7, 204 ms | 6, 204 ms |
+| L5-pq | 33.5 | 2, 604 ms | 10, 205 ms | 10, 206 ms | 7, 205 ms |
+| L1-pq-mixed | 22.5 | 2, 603 ms | 6, **403 ms** | 7, 204 ms | 5, 203 ms |
+| L1-pq-mtc | 6.7 | 2, 202 ms | **6**, 202 ms | 2, 202 ms | 2, 202 ms |
+| L5-pq-mtc | 10.9 | 2, 403 ms | **10**, 203 ms | 4, 203 ms | 4, 203 ms |
+
+- **The server's size gives one round trip for every chain**, on both
+  paths, with as many datagrams as the flight needs and no more.
+- **The table is wrong both ways, as expected.** For the mixed chain (an
+  ML-DSA-44 leaf under ML-DSA-65 and -87 CAs) it pads for ML-DSA-44, 6
+  datagrams where 7 are needed: two round trips, 403 ms on longhaul
+  against 204 ms hinted (146 against 89 ms on lte). For the MTC-sized
+  certificates it pads for a WebPKI chain: 6 and 10 datagrams where 2
+  and 4 suffice. Padding after the ClientHello costs no time (202 and 203
+  ms either way) but uplink bytes: 10.2 against 5.5 KB per connection
+  (L1-pq-mtc) and 15.2 against 8.0 KB (L5-pq-mtc), client UDP bytes
+  over the whole connection.
+- **A hint follows what the server does to its flight**; a table cannot.
+  With suppressed intermediates L5-pq needs 7 datagrams instead of 10,
+  L1-pq 4 instead of 6; brotli saves at most one.
+- **On lte the measured flights were 1,200 bytes larger** (S 25.8 KB for
+  L3-pq, 7.9 KB for L1-pq-mtc): they include the server's padded
+  acknowledgement of the first ClientHello datagram (see [A model of the
+  round trips](#a-model-of-the-round-trips)). A hint measured there asks
+  for one datagram more in 7 of the 21 chain variants (L1-pq-mtc 3
+  instead of 2 in all three, L3-pq 8 instead of 7, L1-pq with brotli or
+  suppression, L5-pq with suppression), which costs uplink bytes and no
+  time.
+- **Model:** 95 of the 98 cells match; the other 3 are the patterns
+  already traced (the mixed chain under strict on lte, partial window
+  growth; L1-pq-mtc strict and L3-pq padded-3 on lte, the uncharged
+  acknowledgement).
+
+### Larger handshake datagrams (patched quiche)
+
+`hs-datagram`, on the branch `pq-quic-fixes` (patched quiche, see
+[Experiments for the open questions](#experiments-for-the-open-questions-december-2026);
+its CSV is in that branch's `results/`). WebPKI chains, no loss, 100
+runs per cell, none of the 6,000 failed. quiche sends its handshake in
+1,200-byte datagrams whatever the client sends; with the patch it sends
+datagrams as large as the largest it has received from the client, and
+the client pads its Initial datagrams to its own size (1,350 bytes, or
+1,472 with `-1472`). Median handshake and the datagrams of the server's
+flight:
+
+| Path | Suite | strict | hsdgram (1,350) | hsdgram-1472 | padded-3 | padded-3, hsdgram-1472 |
+|---|---|---|---|---|---|---|
+| wan-50ms | L1-pq | 102 ms, 16 | 102 ms, 14 | 102 ms, 13 | 52 ms, 16 | 52 ms, 13 |
+| wan-50ms | L3-pq | 153 ms, 22 | 153 ms, 19 | 153 ms, 17 | 53 ms, 21 | 53 ms, 17 |
+| wan-50ms | L5-pq | 154 ms, 29 | 154 ms, 25 | 154 ms, 23 | 53 ms, 28 | 53 ms, 23 |
+| lte | L1-pq | 153 ms, 18 | 153 ms, 15 | 152 ms, 14 | 86 ms, 17 | 86 ms, 15 |
+| lte | L3-pq | 217 ms, 26 | **157 ms**, 20 | **157 ms**, 18 | 91 ms, 22 | 91 ms, 20 |
+| lte | L5-pq | 224 ms, 36 | 223 ms, 26 | 222 ms, 24 | 97 ms, 29 | 97 ms, 28 |
+
+L1-classical and L1-pq-kex (2 to 4 datagrams) did not change.
+`strict-fixes-1472` (the two recovery fixes as well) timed as
+hsdgram-1472: without loss the fixes do nothing.
+
+- **Larger datagrams save packets, not round trips.** The server's PQ
+  flight takes 19-23% fewer datagrams at 1,472 bytes on wan-50ms (L5-pq
+  29 → 23; more on lte, where strict's flights carry extra datagrams) and
+  1-2% fewer bytes (fewer packet headers). The
+  amplification limit and the window count bytes, so the round trips
+  stay: 2 for L1-pq and 3 for L3-pq and L5-pq under strict on wan-50ms,
+  one round trip with padding.
+- **Except at a boundary.** On lte, L3-pq took 2 round trips instead of 3
+  in every run (157 against 217 ms). Its flight sits where the window's
+  partial growth decides (see [A model of the round
+  trips](#a-model-of-the-round-trips)). The client's two ClientHello
+  datagrams of 1,350 bytes instead of 1,200 (900 bytes more budget in
+  round 1) and the smaller flight (0.4-0.6 KB) were enough.
+- **Fewer packets means fewer to lose.** Under loss (`stall-fix`, next
+  section) the server lost 8-46% fewer packets per handshake with
+  1,472-byte datagrams (least for L5-pq), which shortened the median
+  and the 75th percentile but not the tail.
+
+### The stall and loss-timer fixes (patched quiche)
+
+`stall-fix`, on the branch `pq-quic-fixes` (its CSV is in that branch's
+`results/`). Bare chains, wan-50ms, 5% and 10% random loss, 1 KB, 600
+runs per suite and knob (L1-pq, L3-pq, L5-pq), 18,000 runs, client
+deadline 20 s. The knobs switch on the [stall](#stalled-handshakes) fix
+(PTOs also probe an earlier space with data waiting), RFC 9002 erratum
+9169 in the loss timer, both, or both with 1,472-byte handshake
+datagrams. A run counts as stalled if its client sent 20 or more probes,
+whether it failed or completed late. Per 1,800 runs (the three suites
+pooled), with the median handshake per suite:
+
+| quiche | stalled, 5% loss | stalled, 10% loss | p99 handshake, 10% | median handshake, 10% (L1 / L3 / L5-pq) |
+|---|---|---|---|---|
+| unmodified (strict) | 7 (0.39%) | 33 (1.83%) | 15.5 s | 211 / 254 / 258 ms |
+| loss-timer fix only | 75 (4.17%) | 169 (9.39%) | >20 s | 159 / 210 / 247 ms |
+| stall fix only | 0 | 1 (0.06%) | 3.2 s | 209 / 254 / 262 ms |
+| both fixes | 0 | 1 (0.06%) | 3.1 s | 160 / 210 / 253 ms |
+| both, 1,472-byte datagrams | 0 | 1 (0.06%) | 3.2 s | 159 / 160 / 211 ms |
+
+- **The stall fix removes the stall.** Not one of the 10,800 runs with it
+  failed the stall's way: handshake not established and 165-195 probes
+  in 20 s. Unpatched, 20 runs failed that way, and 20 more completed
+  late. Unmodified quiche stalled about as often as in `stall` (1.1%
+  against 1.2%). Three runs with the fixes failed (out of 10,800, at 10%
+  loss), not by stalling: two connections closed without an error (the
+  idle timeout), and one completed its handshake but received no
+  response within 20 s.
+- **The loss-timer fix alone makes the stall 5-10 times more frequent**
+  (4.2% against 0.4% at 5% loss, 9.4% against 1.8% at 10%). The likely
+  mechanism, not traced per run: unpatched, the lost Initial packet
+  stays in flight until a probe timeout, and that probe goes to the
+  Initial space, so it resends the ServerHello outside the window. With
+  the erratum's loss timer, the time threshold declares the packet lost
+  first. It leaves the flight, its data waits behind the full window,
+  and the probes go only to the Handshake space (step 5 of [Stalled
+  handshakes](#stalled-handshakes)). With this fix alone, most of
+  L5-pq's stalls completed late (49 of 56 at 10%), as in `webpki-loss`.
+- **With the stall fix, the loss-timer fix pays off.** At 10% loss, the
+  median handshake is one round trip (50 ms) shorter for L1-pq and
+  L3-pq (211 → 160, 254 → 210 ms): a loss is declared 9/8 of an RTT
+  after a later packet's acknowledgement rather than at a probe
+  timeout. At 5% loss the medians do not move.
+- **The two fixes belong together.** Released alone, the erratum's fix
+  would make this stall more frequent in quiche.
+- **1,472-byte datagrams also saved a round trip for L5-pq's bare chain
+  on wan-50ms**: 153 → 103 ms in the runs without loss (the case in
+  [Other observations](#other-observations) that takes 3 round trips at
+  50 ms and 2 elsewhere). It is another flight at the window's boundary,
+  like L3-pq's on lte.
+
+### Server CPU per handshake
+
+`cpu` (`lan`, WebPKI chains, 1 KB, lax, 500 runs per suite, none
+failed). Client and server each pinned to its own vCPU, on an otherwise
+idle machine. CPU time of the handshake, in microseconds, read from the
+scheduler (see [Experiments for the open questions](#experiments-for-the-open-questions-december-2026)), and the handshakes one
+server core completes per second at the median:
+
+| Suite | Key exchange, certificate | Server, median | Server, p90 | Client, median | Handshakes per server core per second |
+|---|---|---|---|---|---|
+| L1-classical | X25519, Ed25519 | 346 | 372 | 678 | 2,890 |
+| L1-classical-ecdsa | X25519, ECDSA P-256 | 360 | 383 | 706 | 2,774 |
+| L1-classical-rsa | X25519, RSA-3072 | 3,277 | 3,351 | 733 | 305 |
+| L1-pq-kex | X25519MLKEM768, Ed25519 | 459 | 495 | 740 | 2,179 |
+| L1-pq-sig | X25519, ML-DSA-44 | 763 | 1,122 | 1,275 | 1,311 |
+| L1-pq | X25519MLKEM768, ML-DSA-44 | 850 | 1,316 | 1,283 | 1,177 |
+| L1-pq-mtc | X25519MLKEM768, ML-DSA-44 (MTC) | 734 | 1,105 | 1,064 | 1,362 |
+| L3-classical | P-384, ECDSA P-384 | 1,936 | 1,988 | 3,036 | 517 |
+| L3-pq-kex | X25519MLKEM768, ECDSA P-384 | 1,020 | 1,056 | 1,983 | 980 |
+| L3-pq | X25519MLKEM768, ML-DSA-65 | 1,117 | 1,734 | 1,546 | 895 |
+| L5-classical | P-521, ECDSA P-521 | 4,527 | 4,602 | 7,421 | 221 |
+| L5-pq-kex | ML-KEM-1024, ECDSA P-521 | 1,883 | 1,933 | 5,091 | 531 |
+| L5-pq | ML-KEM-1024, ML-DSA-87 | 1,267 | 1,829 | 2,042 | 789 |
+| L5-pq-mtc | ML-KEM-1024, ML-DSA-87 (MTC) | 1,018 | 1,533 | 1,150 | 983 |
+
+- **At level 1, full PQ costs the server 2.5 times the CPU of classical**
+  (850 against 346 µs; 1,177 handshakes per core per second against
+  2,890). The two halves roughly add up: on top of L1-classical, the
+  hybrid key share costs 113 µs (L1-pq-kex) and the ML-DSA-44
+  certificate 417 µs (L1-pq-sig), 876 µs in all against 850 measured. The
+  signature is most of it (ML-DSA-44 signs in 341 µs here, Ed25519 in
+  31), and the larger flight's packet protection the rest. Against an
+  RSA-3072 certificate, full PQ is 3.9 times cheaper.
+- **At levels 3 and 5, full PQ is cheaper than the NIST curves**: L3-pq
+  1,117 against 1,936 µs, L5-pq 1,267 against 4,527, for the reason in
+  [On lan](#on-lan-the-cryptography).
+- **ML-DSA makes the server's time vary.** The p90 is 1.4-1.6 times the
+  median for every ML-DSA suite and within 8% of it for the others. ML-DSA
+  signing repeats its main loop until the candidate signature passes its
+  bounds (rejection sampling, 4 to 5 times on average), so the number
+  of repetitions varies from one signature to the next.
+- **The client pays more than the server** in every suite but RSA's,
+  since it checks three signatures and the server makes one: 1,283
+  against 850 µs for L1-pq. MTC saves 17% of the client's time for L1-pq and 44% for L5-pq,
+  but the emulation checks no inclusion proof (see [What this benchmark
+  does not cover](#what-this-benchmark-does-not-cover)).
+- **Per byte an attacker sends, full PQ costs the server about 1.2 times
+  more than classical.** A spoofed ClientHello costs the server the whole
+  handshake's CPU before the address is validated. An X25519MLKEM768
+  ClientHello takes two datagrams (2,400 bytes), the classical one one. So
+  keeping one server core busy takes about 23 Mbit/s of ClientHellos for
+  L1-pq, against 28 Mbit/s for L1-classical. A server that also accepts
+  X25519 alone with its ML-DSA certificate (L1-pq-sig) can be kept busy
+  with one-datagram ClientHellos: 13 Mbit/s per core, 2.2 times cheaper
+  for the attacker than classical. A stateless Retry costs the server no
+  public-key operation, so a server under attack can switch to it, at the
+  price of one round trip for legitimate clients.
+- **These are upper bounds for current servers.** The virtual CPU lacks
+  AVX2 and the other extensions BoringSSL's fast paths use (see [On
+  lan](#on-lan-the-cryptography)), which slows ML-KEM and ML-DSA's Keccak
+  hashing and the packet protection of every datagram.
+
+`crypto-speed`, run 5 times pinned to a core and 5 times not, gave
+medians within 1% of each other: pinning makes no difference on this VM.
+Its timings are in [On lan](#on-lan-the-cryptography), which they
+replaced: the earlier table came from a BoringSSL build at `-O3`, the
+benchmark's is at `-O2`, and ML-KEM and ML-DSA ran 18-53% slower in
+the latter. The lan TTFB measured here matches the earlier runs (L1-pq
+2.43 against 2.4 ms, L5-classical 12.66 against 12.6).
+
+### Parity datagrams against copies (emulated extension)
+
+`first-flight-parity` (WebPKI chains, broadband, 1 KB, 500 runs per
+cell, 18,000 runs). The client fills its first flight with parity
+datagrams of a systematic erasure code over its ClientHello datagrams
+instead of copies, the same number of datagrams. The server's side
+decodes them in front of unmodified quiche (`harness/src/parity.rs`; the
+wire format is in `work/drafts/first-flight-design.md`): it is a
+protocol extension emulated in the harness, not something QUIC servers
+do. Three pairs: `copies` / `parity` (factor 6), `copies-3` / `parity-3`
+(factor 3, padded to the table) and `keyshares-3` /
+`keyshares-parity-3` (a three-datagram ClientHello). bern10-up loses 10%
+of the client's packets and none of the server's, so the first flight is
+all that is measured.
+
+With loss on the uplink only, a handshake took more than 3 round trips
+only when the server could not complete the ClientHello from the first
+flight, and the client had to resend a datagram. These are the
+runs over 3 round trips (or failed), against the share computed from the
+loss alone:
+
+| bern10-up | ClientHello / first flight | copies: measured (computed) | parity: measured (computed) |
+|---|---|---|---|
+| L1-pq, factor 6 | 2 / 4 datagrams | 1.6% (2.0%) | 0 (0.37%) |
+| L1-pq, factor 3 | 2 / 6 | 0.2% (0.20%) | 0 (0.006%) |
+| L1-pq, three key shares | 3 / 6 | 2.6% (3.0%) | 0.2% (0.13%) |
+| L5-pq, factor 6 | 2 / 5 | 1.0% (1.1%) | 0 (0.05%) |
+| L5-pq, factor 3 | 2 / 10 | 0 (0.00%) | 0 (0.00%) |
+| L5-pq, three key shares | 3 / 10 | 0 (0.21%) | 0 (0.00%) |
+| All six | | 27 of 3,000 (computed 32) | 1 of 3,000 (computed 3) |
+
+- **Parity does what the computation says.** Copies left the ClientHello
+  incomplete in 27 of 3,000 first flights, parity in 1. The gain is
+  largest where copies are thin: two datagrams per ClientHello datagram
+  (factor 6) or a three-datagram ClientHello.
+- **An incomplete ClientHello costs 3-10 round trips here, not a probe
+  timeout.** The server acknowledges the datagrams that arrived, so the
+  client finds the missing one lost and resends it (110-310 ms against a
+  34 ms median). The mean handshake fell by 6% for L1-pq at factor 6
+  (37.9 → 35.6 ms) and 4% with three key shares, and did not change
+  measurably in the other pairs.
+- **The decoder rebuilt datagrams in 1,036 handshakes, and all of them
+  completed** (two datagrams in 86, three in 8). The share of parity runs
+  that needed a rebuild matches the chance of losing a ClientHello
+  datagram: 19-20% at 10% uplink loss with two datagrams (computed 19%),
+  25% with three (27%), 9-12% at 5% (9.8%).
+- **With loss in both directions, the difference disappears.** At 5%
+  random loss, 17-30% of handshakes took more than 3 round trips with
+  either, because of losses of the server's 16-29 datagrams. One of the
+  twelve comparisons differs by more than chance would usually give
+  (`copies-3`, L1-pq: 23.8% against 17.4%), but the ClientHello
+  accounts for at most 0.02 points of it.
+- **Under bursts (ge3) they are equal**, as computed (copies 0.16-1.8%,
+  parity 0.16-1.8%): a burst takes consecutive datagrams, and with too
+  few left no code can rebuild. Two parity runs failed under ge3, and no
+  copies runs. Neither failure involved the decoder: in each, the client
+  received nothing after 3 probes and closed at the idle timeout, the
+  outage of [Loss burst length](#loss-burst-length).
+- **Losing any datagram still costs the budget.** With the flight sized
+  exactly (L5-pq at factor 3, 10 datagrams), a lost datagram of either
+  kind leaves the server short, and the median handshake was 2 round
+  trips (64 ms) with copies and with parity alike.
