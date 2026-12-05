@@ -164,22 +164,22 @@ The client's first flight (datagrams: the table's padding, `padded-3`, against t
 
 ## bottleneck
 
-Median TTFB / TTLB of 35 KB, and the packets the server declared lost before the response (its handshake flight: it reports its counts in the response header), mean per connection; per queue and competing flows.
+Median TTFB / TTLB of 35 KB, and the packets the server declared lost before the response (its handshake flight: it reports its counts in the response header), mean per connection; per queue and competing flows. The drop-tail cells with a competing flow are `bottleneck-competing`'s, which ran them again with the flow sending one segment per buffer (see that section).
 
 | network | bottleneck | competing | suite | strict | lax | padded-3 | copies-3 |
 |---|---|---|---|---|---|---|---|
 | lte | bdp1 | 0 | L1-classical | 145 / 231 ms, lost 0.0 | 145 / 169 ms, lost 0.0 | 145 / 169 ms, lost 0.0 | 145 / 169 ms, lost 0.0 |
 | lte | bdp1 | 0 | L1-pq | 225 / 309 ms, lost 0.0 | 158 / 182 ms, lost 0.0 | 158 / 182 ms, lost 0.0 | 158 / 182 ms, lost 0.0 |
 | lte | bdp1 | 0 | L5-pq | 295 / 375 ms, lost 0.0 | 169 / 193 ms, lost 0.0 | 169 / 193 ms, lost 0.0 | 169 / 193 ms, lost 0.0 |
-| lte | bdp1 | 1 | L1-classical | 292 / 461 ms, lost 0.0 | 293 / 317 ms, lost 0.0 | 297 / 321 ms, lost 0.0 | 290 / 314 ms, lost 0.0 |
-| lte | bdp1 | 1 | L1-pq | 452 / 622 ms, lost 0.0 | 308 / 332 ms, lost 0.0 | 304 / 328 ms, lost 0.0 | 309 / 333 ms, lost 0.0 |
-| lte | bdp1 | 1 | L5-pq | 611 / 782 ms, lost 0.0 | 320 / 344 ms, lost 0.1 | 318 / 342 ms, lost 0.0 | 320 / 345 ms, lost 0.0 |
+| lte | bdp1 | 1 | L1-classical | 215 / 343 ms, lost 0.0 | 215 / 240 ms, lost 0.0 | 219 / 243 ms, lost 0.0 | 215 / 240 ms, lost 0.0 |
+| lte | bdp1 | 1 | L1-pq | 336 / 469 ms, lost 0.0 | 229 / 254 ms, lost 0.0 | 226 / 251 ms, lost 0.0 | 228 / 252 ms, lost 0.0 |
+| lte | bdp1 | 1 | L5-pq | 461 / 597 ms, lost 0.0 | 244 / 268 ms, lost 0.4 | 238 / 262 ms, lost 0.0 | 240 / 264 ms, lost 0.0 |
 | lte | bdp05 | 0 | L1-classical | 145 / 231 ms, lost 0.0 | 145 / 169 ms, lost 0.0 | 145 / 169 ms, lost 0.0 | 145 / 169 ms, lost 0.0 |
 | lte | bdp05 | 0 | L1-pq | 225 / 309 ms, lost 0.0 | 158 / 182 ms, lost 0.0 | 158 / 182 ms, lost 0.0 | 158 / 182 ms, lost 0.0 |
 | lte | bdp05 | 0 | L5-pq | 295 / 375 ms, lost 0.0 | 169 / 193 ms, lost 0.0 | 169 / 193 ms, lost 0.0 | 169 / 193 ms, lost 0.0 |
-| lte | bdp05 | 1 | L1-classical | 168 / 275 ms, lost 0.0 | 166 / 190 ms, lost 0.0 | 168 / 192 ms, lost 0.0 | 158 / 182 ms, lost 0.0 |
-| lte | bdp05 | 1 | L1-pq | 255 / 360 ms, lost 0.0 | 181 / 205 ms, lost 0.0 | 174 / 198 ms, lost 0.0 | 180 / 204 ms, lost 0.0 |
-| lte | bdp05 | 1 | L5-pq | 340 / 444 ms, lost 0.0 | 194 / 218 ms, lost 0.0 | 186 / 210 ms, lost 0.0 | 195 / 219 ms, lost 0.0 |
+| lte | bdp05 | 1 | L1-classical | 150 / 244 ms, lost 0.0 | 150 / 174 ms, lost 0.0 | 149 / 174 ms, lost 0.0 | 147 / 172 ms, lost 0.0 |
+| lte | bdp05 | 1 | L1-pq | 232 / 330 ms, lost 0.0 | 166 / 191 ms, lost 0.0 | 161 / 185 ms, lost 0.0 | 160 / 185 ms, lost 0.0 |
+| lte | bdp05 | 1 | L5-pq | 320 / 419 ms, lost 0.1 | 174 / 198 ms, lost 0.1 | 173 / 197 ms, lost 0.0 | 173 / 197 ms, lost 0.0 |
 | lte | fq_codel | 0 | L1-classical | 141 / 226 ms, lost 0.0 | 142 / 165 ms, lost 0.0 | 142 / 165 ms, lost 0.0 | 142 / 165 ms, lost 0.0 |
 | lte | fq_codel | 0 | L1-pq | 219 / 302 ms, lost 0.0 | 153 / 177 ms, lost 0.0 | 153 / 177 ms, lost 0.0 | 153 / 177 ms, lost 0.0 |
 | lte | fq_codel | 0 | L5-pq | 289 / 366 ms, lost 0.0 | 164 / 188 ms, lost 0.0 | 164 / 188 ms, lost 0.0 | 164 / 188 ms, lost 0.0 |
@@ -195,15 +195,15 @@ Median TTFB / TTLB of 35 KB, and the packets the server declared lost before the
 | slow4g | bdp1 | 0 | L1-classical | 348 / 618 ms, lost 0.0 | 348 / 1013 ms, lost 0.0 | 348 / 1013 ms, lost 0.0 | 348 / 1013 ms, lost 0.0 |
 | slow4g | bdp1 | 0 | L1-pq | 572 / 830 ms, lost 0.0 | 439 / 1093 ms, lost 0.0 | 439 / 1098 ms, lost 0.0 | 439 / 1098 ms, lost 0.0 |
 | slow4g | bdp1 | 0 | L5-pq | 720 / 941 ms, lost 0.0 | 961 / 1155 ms, lost 4.0 | 517 / 1171 ms, lost 0.0 | 517 / 1171 ms, lost 0.0 |
-| slow4g | bdp1 | 1 | L1-classical | 361 / 720 ms, lost 0.0 | 354 / 1049 ms, lost 0.0 | 355 / 1040 ms, lost 0.0 | 359 / 1049 ms, lost 0.0 |
-| slow4g | bdp1 | 1 | L1-pq | 635 / 991 ms, lost 0.0 | 467 / 1125 ms, lost 0.0 | 459 / 1139 ms, lost 0.0 | 452 / 1139 ms, lost 0.0 |
-| slow4g | bdp1 | 1 | L5-pq | 901 / 1406 ms, lost 0.2 | 1000 / 1326 ms, lost 6.7 | 538 / 1198 ms, lost 0.3 | 530 / 1197 ms, lost 0.0 |
+| slow4g | bdp1 | 1 | L1-classical | 348 / 675 ms, lost 0.0 | 348 / 1017 ms, lost 0.0 | 348 / 1014 ms, lost 0.0 | 348 / 1013 ms, lost 0.0 |
+| slow4g | bdp1 | 1 | L1-pq | 587 / 905 ms, lost 0.0 | 454 / 1104 ms, lost 0.0 | 439 / 1104 ms, lost 0.0 | 439 / 1099 ms, lost 0.0 |
+| slow4g | bdp1 | 1 | L5-pq | 811 / 1140 ms, lost 0.6 | 986 / 1297 ms, lost 6.6 | 517 / 1172 ms, lost 0.0 | 517 / 1172 ms, lost 0.0 |
 | slow4g | bdp05 | 0 | L1-classical | 348 / 659 ms, lost 0.0 | 348 / 1350 ms, lost 0.0 | 348 / 1350 ms, lost 0.0 | 348 / 1350 ms, lost 0.0 |
 | slow4g | bdp05 | 0 | L1-pq | 572 / 886 ms, lost 0.0 | 829 / 1206 ms, lost 4.0 | 439 / 1424 ms, lost 0.0 | 439 / 1424 ms, lost 0.0 |
 | slow4g | bdp05 | 0 | L5-pq | 842 / 1207 ms, lost 4.0 | 1278 / 1633 ms, lost 20.0 | 575 / 1564 ms, lost 0.0 | 575 / 1565 ms, lost 0.0 |
-| slow4g | bdp05 | 1 | L1-classical | 348 / 929 ms, lost 0.0 | 348 / 1394 ms, lost 0.0 | 348 / 1397 ms, lost 0.0 | 348 / 1397 ms, lost 0.0 |
-| slow4g | bdp05 | 1 | L1-pq | 590 / 1198 ms, lost 0.5 | 847 / 1460 ms, lost 4.7 | 439 / 1465 ms, lost 0.0 | 439 / 1463 ms, lost 0.1 |
-| slow4g | bdp05 | 1 | L5-pq | 1099 / 1719 ms, lost 7.1 | 1324 / 1778 ms, lost 23.8 | 615 / 1630 ms, lost 1.1 | 615 / 1622 ms, lost 0.8 |
+| slow4g | bdp05 | 1 | L1-classical | 348 / 874 ms, lost 0.0 | 348 / 1367 ms, lost 0.0 | 348 / 1361 ms, lost 0.0 | 348 / 1361 ms, lost 0.0 |
+| slow4g | bdp05 | 1 | L1-pq | 572 / 1033 ms, lost 0.0 | 839 / 1389 ms, lost 4.8 | 439 / 1429 ms, lost 0.0 | 439 / 1436 ms, lost 0.0 |
+| slow4g | bdp05 | 1 | L5-pq | 1037 / 1510 ms, lost 5.1 | 1297 / 1683 ms, lost 24.1 | 575 / 1574 ms, lost 0.0 | 576 / 1576 ms, lost 0.1 |
 | slow4g | fq_codel | 0 | L1-classical | 301 / 558 ms, lost 0.0 | 302 / 579 ms, lost 0.0 | 302 / 579 ms, lost 0.0 | 302 / 579 ms, lost 0.0 |
 | slow4g | fq_codel | 0 | L1-pq | 502 / 752 ms, lost 0.0 | 387 / 665 ms, lost 0.0 | 387 / 665 ms, lost 0.0 | 387 / 665 ms, lost 0.0 |
 | slow4g | fq_codel | 0 | L5-pq | 642 / 850 ms, lost 0.0 | 582 / 860 ms, lost 1.0 | 582 / 860 ms, lost 1.0 | 582 / 860 ms, lost 1.0 |
@@ -216,6 +216,34 @@ Median TTFB / TTLB of 35 KB, and the packets the server declared lost before the
 | slow4g | cake | 1 | L1-classical | 326 / 798 ms, lost 0.0 | 326 / 782 ms, lost 0.0 | 326 / 786 ms, lost 0.0 | 324 / 780 ms, lost 0.0 |
 | slow4g | cake | 1 | L1-pq | 632 / 1091 ms, lost 0.5 | 632 / 1135 ms, lost 1.7 | 632 / 1145 ms, lost 1.7 | 632 / 1134 ms, lost 1.6 |
 | slow4g | cake | 1 | L5-pq | 801 / 1208 ms, lost 0.9 | 757 / 1243 ms, lost 3.9 | 767 / 1242 ms, lost 3.8 | 752 / 1245 ms, lost 4.0 |
+
+## bottleneck-competing
+
+The drop-tail cells with a competing flow, run again with the download sending one TCP segment per buffer (`gso_max_segs 1`), against bottleneck's first runs, whose buffers held two. Median TTFB / TTLB of 35 KB (ms), first runs → rerun, and the server's packets declared lost in the handshake, mean per connection, where at least 0.05.
+
+| network | bottleneck | suite | strict | lax | padded-3 | copies-3 |
+|---|---|---|---|---|---|---|
+| lte | bdp1 | L1-classical | 292 / 461 → 215 / 343 | 293 / 317 → 215 / 240 | 297 / 321 → 219 / 243 | 290 / 314 → 215 / 240 |
+| lte | bdp1 | L1-pq | 452 / 622 → 336 / 469 | 308 / 332 → 229 / 254 | 304 / 328 → 226 / 251 | 309 / 333 → 228 / 252 |
+| lte | bdp1 | L5-pq | 611 / 782 → 461 / 597 | 320 / 344 (lost 0.1) → 244 / 268 (lost 0.4) | 318 / 342 → 238 / 262 | 320 / 345 → 240 / 264 |
+| lte | bdp05 | L1-classical | 168 / 275 → 150 / 244 | 166 / 190 → 150 / 174 | 168 / 192 → 149 / 174 | 158 / 182 → 147 / 172 |
+| lte | bdp05 | L1-pq | 255 / 360 → 232 / 330 | 181 / 205 → 166 / 191 | 174 / 198 → 161 / 185 | 180 / 204 → 160 / 185 |
+| lte | bdp05 | L5-pq | 340 / 444 → 320 / 419 (lost 0.1) | 194 / 218 → 174 / 198 (lost 0.1) | 186 / 210 → 173 / 197 | 195 / 219 → 173 / 197 |
+| slow4g | bdp1 | L1-classical | 361 / 720 → 348 / 675 | 354 / 1049 → 348 / 1017 | 355 / 1040 → 348 / 1014 | 359 / 1049 → 348 / 1013 |
+| slow4g | bdp1 | L1-pq | 635 / 991 → 587 / 905 | 467 / 1125 → 454 / 1104 | 459 / 1139 → 439 / 1104 | 452 / 1139 → 439 / 1099 |
+| slow4g | bdp1 | L5-pq | 901 / 1406 (lost 0.2) → 811 / 1140 (lost 0.6) | 1000 / 1326 (lost 6.7) → 986 / 1297 (lost 6.6) | 538 / 1198 (lost 0.3) → 517 / 1172 | 530 / 1197 → 517 / 1172 |
+| slow4g | bdp05 | L1-classical | 348 / 929 → 348 / 874 | 348 / 1394 → 348 / 1367 | 348 / 1397 → 348 / 1361 | 348 / 1397 → 348 / 1361 |
+| slow4g | bdp05 | L1-pq | 590 / 1198 (lost 0.5) → 572 / 1033 | 847 / 1460 (lost 4.7) → 839 / 1389 (lost 4.8) | 439 / 1465 → 439 / 1429 | 439 / 1463 (lost 0.1) → 439 / 1436 |
+| slow4g | bdp05 | L5-pq | 1099 / 1719 (lost 7.1) → 1037 / 1510 (lost 5.1) | 1324 / 1778 (lost 23.8) → 1297 / 1683 (lost 24.1) | 615 / 1630 (lost 1.1) → 575 / 1574 | 615 / 1622 (lost 0.8) → 576 / 1576 (lost 0.1) |
+
+The downlink queue at the end of each phase (its limit in buffers): first runs, rerun.
+
+| network | bottleneck | limit | first runs | rerun |
+|---|---|---|---|---|
+| lte | bdp1 | 84 | 50 buffers, 150 KB (2998 B each) | 54 buffers, 82 KB (1514 B each) |
+| lte | bdp05 | 42 | 20 buffers, 56 KB (2801 B each) | 26 buffers, 39 KB (1514 B each) |
+| slow4g | bdp1 | 24 | 4 buffers, 12 KB (3028 B each) | 4 buffers, 6 KB (1514 B each) |
+| slow4g | bdp05 | 12 | 1 buffers, 3 KB (3028 B each) | empty |
 
 ## resume
 

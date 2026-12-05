@@ -412,6 +412,7 @@ the two sets compare directly.
 | `certs` | Compression, suppressed intermediates, mixed levels, MTC | L1-classical, L1-pq, L3-pq, L5-pq, L1-pq-mixed, L1-pq-mtc, L5-pq-mtc | lte, longhaul | none | strict ± brotli ± suppression | 100 | 5,600 |
 | `hint` | Padding sized by the client's table or by the server | as `certs` | lte, longhaul | none | strict, padded-3, hinted-3, each with brotli or suppression | 60 | 5,880 |
 | `bottleneck` | Is a 30-packet initial window safe? | L1-classical, L1-pq, L5-pq | lte, slow4g | drop-tail 1 and 0.5 BDP, fq_codel, CAKE; 0 or 1 competing TCP flow | strict, lax, padded-3, copies-3 | 80 (35 KB) | 15,360 |
+| `bottleneck-competing` | The same with the competing flow sending one packet per buffer | L1-classical, L1-pq, L5-pq | lte, slow4g | drop-tail 1 and 0.5 BDP; 1 competing TCP flow | strict, lax, padded-3, copies-3 | 80 (35 KB) | 3,840 |
 | `resume` | How much of the cost survives resumption and 0-RTT? | the five of `knobs` | broadband, lte, slow4g, longhaul | none | strict, strict-resume, strict-0rtt | 100 | 6,000 |
 | `burst` | Does the loss burst length matter? | L1-classical, L1-pq, L5-pq | broadband, lte | 3% in bursts of 2, 6, 10 | strict, padded, copies | 200 (35 KB) | 10,800 |
 | `cc` | CUBIC against BBRv2 | L1-classical, L1-pq, L5-pq | broadband, lte, slow4g, longhaul | none | strict, lax, padded, each with BBRv2 | 100 (35 KB), 40 (1 MB) | 10,080 |
@@ -506,7 +507,11 @@ limit: a drop-tail queue of 1 or 0.5 bandwidth-delay products (a second
 netem that only rate-limits, with a packet limit), fq_codel behind an HTB
 shaper, or CAKE with its own shaper. With a competing flow, a bulk TCP
 download (CUBIC) runs through the same queue for 5 s before and during the
-runs. The server reports its own packet counts in a response header
+runs. It sends one segment per buffer (`gso_max_segs 1` on the veth pair)
+since `bottleneck-competing`, which ran `bottleneck`'s drop-tail cells
+with that flow again (see [Offloaded bursts in
+netem](#what-this-benchmark-does-not-cover)); their results replace the
+first runs'. The server reports its own packet counts in a response header
 (`x-pq-server-stats`: sent, lost, retransmitted), since the client cannot
 see what its flight lost; written before the response body, they cover
 the handshake, not the response. `results/<experiment>.qdisc.jsonl` keeps
@@ -590,11 +595,19 @@ the response header. Both are single-threaded.
     segments, about 3 KB, judging from the queues' backlog at the end of
     a phase. With that flow, the drop-tail queues, whose limits count
     buffers, held up to twice the bytes they are named for (lte, 1 BDP:
-    50 buffers, 150 KB, in a queue of 84 packets). The cells with a
-    competing flow and a drop-tail queue therefore measured a deeper
-    buffer than named. They were not rerun. Cells without a competing
-    flow are not affected, and neither are fq_codel (it drops by delay)
-    and CAKE (it splits the buffers).
+    50 buffers, 150 KB, in a queue of 84 packets). `bottleneck-competing`
+    ran those cells again with `gso_max_segs 1` on the veth pair, with
+    which TCP sends one segment per buffer (lte, 1 BDP: 54 buffers,
+    82 KB); the results here are its. The shallower queues shortened
+    every median, most on lte at 1 BDP (strict, L5-pq: TTLB 782 → 597
+    ms), and left the conclusions as they were, with one detail: on
+    slow4g at 1 BDP, the 30-packet window had saved L5-pq time in the
+    first runs (TTLB 1,406 → 1,198 ms) and now costs it (1,140 →
+    1,172), as it costs every suite there. All 3,840 runs completed.
+    Cells without a competing flow are not affected, and neither are
+    fq_codel (it drops by delay) and CAKE (it splits the buffers).
+    `gso_max_segs` does not split UDP GSO buffers, which are segmented
+    after the queue, hence ngtcp2's `--no-gso`.
 - **Bare metal, other CPUs.** One KVM virtual machine with 4 vCPUs and a
   reduced instruction set (see [On lan](#on-lan-the-cryptography)). Client
   and server share it. `cpu` pins each to its own vCPU (`taskset`), which
@@ -634,6 +647,7 @@ cd benchmarks/pq-tls
 ./run.py stall                                   # about 8 hours
 ./run.py amplification kernel-check first-flight first-flight-loss certs \
     bottleneck resume burst cc hint              # about a day
+./run.py bottleneck-competing                    # about an hour
 ./run.py cpu                                     # on an idle machine
 ./run.py first-flight-parity                     # about an hour
 work/ngtcp2/build.sh                             # ngtcp2's server
@@ -1361,7 +1375,9 @@ columns repeat. "6 → 4": as sent → both.)
 ### Is a 30-packet initial window safe?
 
 `bottleneck` (WebPKI chains, 35 KB responses, no loss but the queue's, 80
-runs per cell; none of the 15,360 runs failed). strict keeps quiche's
+runs per cell; none of the 15,360 runs failed, nor any of the 3,840 of
+`bottleneck-competing`, whose drop-tail cells with a competing flow replace
+`bottleneck`'s). strict keeps quiche's
 window of 10 packets; padded-3, copies-3 and lax raise it to 30 (lax also
 the factor, to 20). Medians, strict → padded-3, no competing flow (the
 queue's limit in packets, downlink / uplink):
@@ -1387,10 +1403,8 @@ flow, and lax: `results/issues-report.md`.
   one handshake packet per connection (CAKE on lte also under strict):
   TTLB −178 to +21 ms against strict on both paths. With a competing TCP
   download filling the buffer, the window saved more on lte (L5-pq at 1
-  BDP: 782 → 342 ms; with that flow the drop-tail queues held more bytes
-  than named, see [Offloaded bursts in
-  netem](#what-this-benchmark-does-not-cover)) and cost at most 6% on slow4g behind fq_codel or CAKE
-  (L1-pq 985 → 1,042 ms).
+  BDP: 597 → 262 ms) and cost at most 6% on slow4g behind fq_codel or
+  CAKE (L1-pq 985 → 1,042 ms).
 - **Where it does not, the response's burst loses its tail, for classical
   suites as much as PQ.** On slow4g (1.6 Mbit/s), a 1-BDP drop-tail buffer
   holds 24 packets and half of one 12. With a window of 30, the 35 KB
@@ -1400,7 +1414,9 @@ flow, and lax: `results/issues-report.md`.
   1 BDP and 311 → 1,003 ms at 0.5 BDP (L1-classical), the same in all 80
   runs. Under strict, slow start sends 10 and then 20 packets. For PQ, the
   handshake's round trips saved (TTFB −133 to −267 ms) do not make up for
-  it.
+  it. With a competing download in the same queue, the same: TTLB 675 →
+  1,014 ms (L1-classical), 905 → 1,104 (L1-pq) and 1,140 → 1,172 (L5-pq)
+  at 1 BDP.
 - **The handshake flight itself did not overflow at factor 3.** The server
   can send its flight only as the client's datagrams arrive, 3,600 bytes
   for each, one every 12.8 ms on slow4g's uplink: the padding paces the

@@ -1,0 +1,24 @@
+2026-12-05T19:58:07+01:00 starting
+bottleneck-competing: 3840 runs (webpki chains)
+  bottleneck-competing lte/bdp1/1 competing: 200/960 runs, 0 failed, 4 min left
+  bottleneck-competing lte/bdp1/1 competing: 400/960 runs, 0 failed, 3 min left
+  bottleneck-competing lte/bdp1/1 competing: 600/960 runs, 0 failed, 2 min left
+  bottleneck-competing lte/bdp1/1 competing: 800/960 runs, 0 failed, 1 min left
+  bottleneck-competing lte/bdp1/1 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck-competing lte/bdp05/1 competing: 200/960 runs, 0 failed, 3 min left
+  bottleneck-competing lte/bdp05/1 competing: 400/960 runs, 0 failed, 2 min left
+  bottleneck-competing lte/bdp05/1 competing: 600/960 runs, 0 failed, 1 min left
+  bottleneck-competing lte/bdp05/1 competing: 800/960 runs, 0 failed, 1 min left
+  bottleneck-competing lte/bdp05/1 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck-competing slow4g/bdp1/1 competing: 200/960 runs, 0 failed, 14 min left
+  bottleneck-competing slow4g/bdp1/1 competing: 400/960 runs, 0 failed, 10 min left
+  bottleneck-competing slow4g/bdp1/1 competing: 600/960 runs, 0 failed, 7 min left
+  bottleneck-competing slow4g/bdp1/1 competing: 800/960 runs, 0 failed, 3 min left
+  bottleneck-competing slow4g/bdp1/1 competing: 960/960 runs, 0 failed, 0 min left
+  bottleneck-competing slow4g/bdp05/1 competing: 200/960 runs, 0 failed, 18 min left
+  bottleneck-competing slow4g/bdp05/1 competing: 400/960 runs, 0 failed, 13 min left
+  bottleneck-competing slow4g/bdp05/1 competing: 600/960 runs, 0 failed, 8 min left
+  bottleneck-competing slow4g/bdp05/1 competing: 800/960 runs, 0 failed, 4 min left
+  bottleneck-competing slow4g/bdp05/1 competing: 960/960 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/bottleneck-competing.csv
+2026-12-05T20:48:20+01:00 done

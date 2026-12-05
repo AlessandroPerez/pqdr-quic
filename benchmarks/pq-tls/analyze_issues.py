@@ -3,8 +3,8 @@
 
 Reads results/<experiment>.csv for each experiment that has one:
 amplification, kernel-check, first-flight, first-flight-loss, certs, hint,
-bottleneck, resume, burst, cc, cpu, first-flight-parity, ngtcp2,
-ngtcp2-loss; and, from the
+bottleneck, bottleneck-competing, resume, burst, cc, cpu,
+first-flight-parity, ngtcp2, ngtcp2-loss; and, from the
 patched-quiche worktree's results (FIXES_RESULTS, by default
 ../pqdr-quic-fixes/benchmarks/pq-tls/results next to this repository),
 stall-fix. analyze.py covers the first set.
@@ -21,6 +21,7 @@ import collections
 import csv
 import functools
 import itertools
+import json
 import os
 import pathlib
 import statistics
@@ -285,6 +286,15 @@ def hint(rows):
 
 
 def bottleneck(rows):
+    rerun = read("bottleneck-competing")
+    note = ""
+    if rerun:
+        redone = {link(r) for r in rerun}
+        rows = [r for r in rows if link(r) not in redone] + rerun
+        note = ("The drop-tail cells with a competing flow are "
+                "`bottleneck-competing`'s, which ran them again with the "
+                "flow sending one segment per buffer (see that section).")
+
     def cell(rs):
         good = ok(rs)
         if not good:
@@ -300,9 +310,95 @@ def bottleneck(rows):
     return ("## bottleneck\n\nMedian TTFB / TTLB of 35 KB, and the packets "
             "the server declared lost before the response (its handshake "
             "flight: it reports its counts in the response header), mean "
-            "per connection; per queue and competing flows.\n\n" +
+            "per connection; per queue and competing flows." +
+            (" " + note if note else "") + "\n\n" +
             pivot(rows, ["network", "bottleneck", "competing", "suite"],
                   "knobs", cell))
+
+
+def link(row):
+    """A row's path and bottleneck: what bottleneck-competing reran."""
+    return row["network"], row["bottleneck"], row["competing"]
+
+
+def queue_stats(name):
+    """The downlink bottleneck queue at the end of each phase of an
+    experiment: {(network, bottleneck, competing): netem's statistics}."""
+    path = RESULTS / f"{name}.qdisc.jsonl"
+    out = {}
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        phase = json.loads(line)
+        queues = [q for qs in phase["qdisc"].values() for q in qs
+                  if q.get("handle") == "10:" and q["kind"] == "netem"]
+        # The server's end (the downlink) comes first.
+        if queues:
+            out[(phase["network"], phase["bottleneck"],
+                 str(phase["competing"]))] = queues[0]
+    return out
+
+
+def bottleneck_competing(rows):
+    """The drop-tail cells with a competing flow: bottleneck's first runs,
+    whose download sent two TCP segments per buffer, against the rerun,
+    one per buffer."""
+    redone = {link(r) for r in rows}
+    first = [r for r in read("bottleneck") or [] if link(r) in redone]
+    old_q, new_q = queue_stats("bottleneck"), queue_stats(
+        "bottleneck-competing")
+
+    def times(rs):
+        good = ok(rs)
+        if not good:
+            return "–"
+        out = (f"{median(good, 'ttfb_ms'):.0f} / "
+               f"{median(good, 'ttlb_ms'):.0f}")
+        lost = analyze.values(good, "server_lost_packets")
+        if lost and statistics.mean(lost) >= 0.05:
+            out += f" (lost {statistics.mean(lost):.1f})"
+        f = failed(rs)
+        return out + (f", {f} failed" if f else "")
+
+    def queue(q):
+        if not q:
+            return "–"
+        if not q["qlen"]:
+            return "empty"
+        return (f"{q['qlen']} buffers, {q['backlog'] / 1000:.0f} KB "
+                f"({q['backlog'] / q['qlen']:.0f} B each)")
+
+    old_by = by(first, "network", "bottleneck", "suite", "knobs")
+    new_by = by(rows, "network", "bottleneck", "suite", "knobs")
+    knobs = knob_sort(distinct(rows, "knobs"))
+    keys = sorted({k[:3] for k in new_by},
+                  key=lambda k: tuple(sort_key(f)(v) for f, v in
+                                      zip(["network", "bottleneck", "suite"],
+                                          k)))
+    body = [list(k) + [f"{times(old_by.get(k + (c,), []))} → "
+                       f"{times(new_by.get(k + (c,), []))}" for c in knobs]
+            for k in keys]
+    queues = []
+    for network, bneck in sorted({k[:2] for k in keys},
+                                 key=lambda k: (sort_key("network")(k[0]),
+                                                sort_key("bottleneck")(k[1]))):
+        o, n = (old_q.get((network, bneck, "1")),
+                new_q.get((network, bneck, "1")))
+        limit = (n or o or {}).get("options", {}).get("limit", "–")
+        queues.append([network, bneck, limit, queue(o), queue(n)])
+    return ("## bottleneck-competing\n\nThe drop-tail cells with a "
+            "competing flow, run again with the download sending one TCP "
+            "segment per buffer (`gso_max_segs 1`), against bottleneck's "
+            "first runs, whose buffers held two. Median TTFB / TTLB of 35 KB "
+            "(ms), first runs → rerun, and the server's packets declared "
+            "lost in the handshake, mean per connection, where at least "
+            "0.05.\n\n" +
+            analyze.table(["network", "bottleneck", "suite"] + knobs, body) +
+            "\nThe downlink queue at the end of each phase (its limit in "
+            "buffers): first runs, rerun.\n\n" +
+            analyze.table(["network", "bottleneck", "limit", "first runs",
+                           "rerun"], queues))
+
 
 
 def resume(rows):
@@ -588,6 +684,7 @@ REPORTS = {
     "certs": certs,
     "hint": hint,
     "bottleneck": bottleneck,
+    "bottleneck-competing": bottleneck_competing,
     "resume": resume,
     "burst": lambda rows: under_loss(
         rows, "burst", "3% loss in bursts of 2, 6 and 10 packets, 35 KB:")

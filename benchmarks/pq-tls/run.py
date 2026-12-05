@@ -647,6 +647,21 @@ EXPERIMENTS = {
         "bottlenecks": ["bdp1", "bdp05", "fq_codel", "cake"],
         "competing": [0, 1],
     },
+    # bottleneck's drop-tail cells with a competing flow, again, with the
+    # download sending one segment per buffer (see Netns.setup): in
+    # "bottleneck" its buffers held two, so its queues held twice the bytes
+    # named. The AQMs were not affected (CAKE splits such buffers, fq_codel
+    # drops by delay), nor the cells without the flow.
+    "bottleneck-competing": {
+        "suites": ["L1-classical", "L1-pq", "L5-pq"],
+        "networks": ["lte", "slow4g"],
+        "loss": ["none"],
+        "sizes": {"35KB": 80},
+        "knobs": ["strict", "lax", "padded-3", "copies-3"],
+        "chain": "webpki",
+        "bottlenecks": ["bdp1", "bdp05"],
+        "competing": [1],
+    },
 }
 
 TIMING_FIELDS = [
@@ -774,6 +789,14 @@ class Netns:
             sudo("ip", "-n", ns, "addr", "add", f"{ip}/24", "dev", dev)
             sudo("ip", "-n", ns, "link", "set", dev, "mtu", "1500", "up")
             sudo("ip", "-n", ns, "link", "set", "lo", "up")
+            # One TCP segment per buffer: netem counts, drops and delays
+            # buffers, and with the veth's default (TSO) the competing
+            # download's held two segments each, so a drop-tail queue of N
+            # packets held twice the bytes. (Since 5 December 2026; the
+            # "bottleneck" experiment ran without it.) This does not split
+            # UDP GSO buffers, which are segmented after the qdisc: hence
+            # ngtcp2's --no-gso.
+            sudo("ip", "-n", ns, "link", "set", dev, "gso_max_segs", "1")
 
         # Static neighbor entries: otherwise the first packet to a new
         # address waits for ARP, which crosses the delayed link too.
