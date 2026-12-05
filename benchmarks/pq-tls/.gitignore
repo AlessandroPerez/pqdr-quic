@@ -6,6 +6,10 @@ work/*
 !work/livelock/
 # Drafts of README sections, a specification text and upstream issues.
 !work/drafts/
+# ngtcp2's build script (its sources and build stay ignored).
+!work/ngtcp2/
+work/ngtcp2/*
+!work/ngtcp2/build.sh
 work/livelock/harness/target/
 # The stall's qlog traces (the repository ignores qlog files).
 !work/livelock/trace-*/**/*.sqlog

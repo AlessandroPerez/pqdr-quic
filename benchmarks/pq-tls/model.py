@@ -8,7 +8,7 @@ receives it) leaves in rounds, one per round trip:
   the client's first flight (C: its ClientHello datagrams and any padding),
   and by the initial congestion window, W = cwnd packets x the maximum UDP
   payload size (quiche counts the window in those, though handshake
-  datagrams are 1200 bytes).
+  datagrams are 1200 bytes; ngtcp2's server, 10 x 1200 bytes).
 - The client's acknowledgements arrive a round trip later. Its first
   Handshake packet validates its address, which lifts the amplification
   limit; from then on the window alone limits the server.
@@ -53,6 +53,11 @@ CELLS = HERE / "work" / "cells.csv"
 # completes).
 DGRAM = 1200
 
+# ngtcp2's initial window (ngtcp2_cc_compute_initcwnd: min(10 x 1200,
+# max(2 x 1200, 14720)) for its 1200-byte handshake datagrams); its server
+# has no setting for it.
+NGTCP2_WINDOW = 12_000
+
 # ClientHello datagrams per key exchange (measured: an ML-KEM key share
 # pushes the ClientHello past one datagram).
 CH_DATAGRAMS = {"X25519": 1, "P-256": 1, "P-384": 1, "P-521": 1,
@@ -63,7 +68,7 @@ CELL_KEYS = ["experiment", "network", "path_rtt_ms", "down_kbit", "up_kbit",
              "loss_model", "bottleneck", "competing", "suite", "kex", "cert",
              "chain", "knobs", "amp", "cwnd", "payload", "irtt", "pacing",
              "pad", "retry", "pad_with", "min_copies", "cc", "compress",
-             "suppress", "resume", "key_shares", "size"]
+             "suppress", "resume", "key_shares", "server", "size"]
 
 # Medians kept per cell.
 CELL_STATS = ["handshake_ms", "ttfb_ms", "ttlb_ms", "hs_recv_udp_bytes",
@@ -191,7 +196,8 @@ def validate(args):
     for r in rows:
         flight = float(r["hs_recv_udp_bytes"])
         first = first_flight_bytes(r)
-        window = int(r["cwnd"]) * int(r["payload"])
+        window = (NGTCP2_WINDOW if r.get("server") == "ngtcp2"
+                  else int(r["cwnd"]) * int(r["payload"]))
         retry = r.get("retry") == "on"
         n = rounds(flight, first, float(r["amp"]), window, retry)
         n_min = rounds(flight, first, float(r["amp"]), window, retry, True)

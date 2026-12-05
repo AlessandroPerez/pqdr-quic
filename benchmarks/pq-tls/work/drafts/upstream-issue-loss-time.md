@@ -92,6 +92,7 @@ deadline; a stalled handshake sent 20 or more client probes):
 | this fix only | 4.17% | 9.39% | 159 / 210 / 247 ms |
 | PTO fix only | 0 | 0.06% | 209 / 254 / 262 ms |
 | both | 0 | 0.06% | 160 / 210 / 253 ms |
+| ngtcp2 1.26.0's server, for comparison | 0 | 0.06% | 160 / 211 / 258 ms |
 
 (Medians for ML-DSA-44, -65 and -87 chains.) The likely mechanism: today
 the lost Initial packet stays in flight until a PTO, and that PTO probes
@@ -100,3 +101,7 @@ the fix, the time threshold declares the packet lost first; it leaves
 the flight, and later PTOs probe only the Handshake space. With the PTO
 fix as well, the loss timer shortens the median handshake at 10% loss by
 one round trip for two of the three chains, and no handshake stalls.
+Both fixes together bring quiche's server to what ngtcp2's does under the
+same conditions (same client, paths and chains). ngtcp2 already sends
+waiting Initial CRYPTO data, lost data included, at the front of every
+handshake datagram, probes included.

@@ -153,7 +153,10 @@ happened to get through (ML-DSA-87: 202 of 226).
 
 (Measured with quiche (`stall-fix`): a server that probes this way never
 stalled in 10,800 handshakes at 5% and 10% random loss, against 1.1% of
-unmodified ones.)
+unmodified ones. ngtcp2's server already behaves this way: each datagram
+it sends in the handshake, a probe included, begins with an Initial
+packet if Initial CRYPTO data is waiting. Measured with ngtcp2 1.26.0
+(`ngtcp2-loss`): none of 3,600 handshakes failed, and one stalled.)
 
 ### Proposed text (Appendix A.8), as RFC 9002 erratum 9169
 

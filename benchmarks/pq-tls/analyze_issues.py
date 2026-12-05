@@ -3,7 +3,8 @@
 
 Reads results/<experiment>.csv for each experiment that has one:
 amplification, kernel-check, first-flight, first-flight-loss, certs, hint,
-bottleneck, resume, burst, cc, cpu, first-flight-parity; and, from the
+bottleneck, resume, burst, cc, cpu, first-flight-parity, ngtcp2,
+ngtcp2-loss; and, from the
 patched-quiche worktree's results (FIXES_RESULTS, by default
 ../pqdr-quic-fixes/benchmarks/pq-tls/results next to this repository),
 stall-fix. analyze.py covers the first set.
@@ -492,10 +493,11 @@ def first_flight_parity(rows):
 STALL_PROBES = 20
 
 FIX_KNOBS = ["strict", "strict-losstimer", "strict-stallfix",
-             "strict-recoveryfixes", "strict-fixes-1472"]
+             "strict-recoveryfixes", "strict-fixes-1472", "ngtcp2"]
 
 
-def stall_fix(rows):
+def stall_fix(rows, title="stall-fix", what="Patched quiche (branch "
+              "pq-quic-fixes)"):
     def stalled(r):
         return (analyze.num(r, "pto_count") or 0) >= STALL_PROBES
 
@@ -520,7 +522,7 @@ def stall_fix(rows):
                          # The client's deadline here is 20 s.
                          ms(tail(g, "handshake_ms", 0.99)).replace(
                              ">60 s", ">20 s"), meds])
-    return ("## stall-fix\n\nPatched quiche (branch pq-quic-fixes), bare "
+    return (f"## {title}\n\n{what}, bare "
             "chains, wan-50ms, 1 KB, L1-pq, L3-pq and L5-pq pooled. Stalled: "
             f"{STALL_PROBES} or more client probes, failed or completed late "
             "(95% Wilson interval). p99 handshake with failed runs as the "
@@ -528,6 +530,52 @@ def stall_fix(rows):
             analyze.table(["loss", "knobs", "runs", "failed", "stalled",
                            "stalled %", "p99 handshake",
                            "median handshake"], body))
+
+
+
+OTHER_STACK_KNOBS = ["strict", "ngtcp2", "ngtcp2-padded-3", "ngtcp2-retry"]
+
+
+def other_stack(rows):
+    """Median handshake per knob, with the server's flight (datagrams) and
+    the round trips observed against the model's, quiche's server (strict)
+    against ngtcp2's."""
+    groups = by(ok(rows), "network", "suite", "knobs")
+    body = []
+    for (network, suite) in sorted(
+            {k[:2] for k in groups},
+            key=lambda k: (sort_key("network")(k[0]),
+                           sort_key("suite")(k[1]))):
+        cells = []
+        for knob in OTHER_STACK_KNOBS:
+            rs = groups.get((network, suite, knob))
+            if not rs:
+                cells.append("–")
+                continue
+            r = dict(rs[0])
+            for f in ("handshake_ms", "hs_recv_udp_bytes",
+                      "hs_recv_datagrams"):
+                r[f] = statistics.median(float(x[f]) for x in rs)
+            flight = r["hs_recv_udp_bytes"]
+            first = model.first_flight_bytes(r)
+            window = (model.NGTCP2_WINDOW if r.get("server") == "ngtcp2"
+                      else int(r["cwnd"]) * int(r["payload"]))
+            retry = r.get("retry") == "on"
+            n = model.rounds(flight, first, float(r["amp"]), window, retry)
+            rtt = float(r["path_rtt_ms"])
+            seen = round((r["handshake_ms"]
+                          - model.predicted_ms(r, 0, flight, first)) / rtt)
+            cells.append(f"{r['handshake_ms']:.0f} ms, "
+                         f"{r['hs_recv_datagrams']:.0f} dg, "
+                         f"{seen} RTT ({n})")
+        body.append([network, suite] + cells)
+    return ("## ngtcp2\n\nThe same client against quiche's server (strict: "
+            "quiche's defaults) and ngtcp2's (unmodified: its defaults, "
+            "padding to the table at factor 3, Retry). Per cell: median "
+            "handshake, the datagrams of the server's flight, and the round "
+            "trips observed (the model's in brackets; ngtcp2's window "
+            f"{model.NGTCP2_WINDOW} bytes).\n\n" +
+            analyze.table(["network", "suite"] + OTHER_STACK_KNOBS, body))
 
 
 REPORTS = {
@@ -548,6 +596,10 @@ REPORTS = {
     "cpu": cpu,
     "first-flight-parity": first_flight_parity,
     "stall-fix": stall_fix,
+    "ngtcp2": lambda rows: other_stack(rows),
+    "ngtcp2-loss": lambda rows: stall_fix(
+        rows, "ngtcp2-loss", "quiche's server (strict) against ngtcp2's "
+        "(unmodified, its defaults)"),
 }
 
 

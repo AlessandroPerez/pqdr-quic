@@ -417,6 +417,8 @@ the two sets compare directly.
 | `cc` | CUBIC against BBRv2 | L1-classical, L1-pq, L5-pq | broadband, lte, slow4g, longhaul | none | strict, lax, padded, each with BBRv2 | 100 (35 KB), 40 (1 MB) | 10,080 |
 | `cpu` | The handshake's CPU time, client and server | 14, classical and PQ, MTC | lan | none | lax, client and server pinned to a core each | 500 | 7,000 |
 | `first-flight-parity` | Parity datagrams of an erasure code instead of copies | L1-pq, L5-pq | broadband | bern10-up, bern5, ge3 | copies, parity, copies-3, parity-3, keyshares-3, keyshares-parity-3 | 500 | 18,000 |
+| `ngtcp2` | Does another QUIC stack's server take the same round trips? | the five of `knobs` | broadband, lte, slow4g, longhaul | none | strict (quiche), ngtcp2, ngtcp2-padded-3, ngtcp2-retry | 100 | 8,000 |
+| `ngtcp2-loss` | Does it stall under loss as quiche does? | L1-pq, L3-pq, L5-pq (bare chains) | wan-50ms | bern5, bern10 | strict (quiche), ngtcp2 | 600 | 7,200 |
 
 **First-flight strategies.** All keep RFC 9000's factor of 3 and use a
 30-packet window; they differ in what makes the first flight large enough:
@@ -441,6 +443,24 @@ the two sets compare directly.
   datagrams go first and unchanged, so the server starts at once; from
   any H of the first flight's datagrams (H: the ClientHello's), the server
   rebuilds the ClientHello. Copies need a copy of each lost datagram.
+
+**Another QUIC stack.** The same client (quiche) against ngtcp2's
+example server, `osslserver` from ngtcp2 1.26.0, unmodified, with
+OpenSSL 4.1 (ML-KEM and ML-DSA) and nghttp3, built by
+`work/ngtcp2/build.sh`. It serves the same files with the same
+certificates and groups on the same paths. Its server has no setting for
+the amplification factor (3, as RFC 9000 requires) or the initial window
+(min(10 × 1,200, max(2 × 1,200, 14,720)) = 12,000 bytes for its
+1,200-byte handshake datagrams), so only its defaults are measured,
+with the client padding to the table at factor 3 (`ngtcp2-padded-3`)
+and with a Retry (`ngtcp2-retry`, its `-V`). The server's own counters
+(lost packets, CPU) are not reported; everything else is the client's.
+It runs with `--no-gso`, so that it sends one datagram per system call
+as quiche's server does (see [Offloaded bursts in
+netem](#what-this-benchmark-does-not-cover)). A first run of both
+experiments with its default, UDP GSO, is kept as `ngtcp2-gso` and
+`ngtcp2-gso-loss`. It is not a loss measurement: netem dropped whole
+bursts.
 
 **The parity code (an emulated extension).** A Reed-Solomon-type
 (maximum-distance-separable) code over GF(2^8): the parity coefficients
@@ -553,16 +573,39 @@ the response header. Both are single-threaded.
   under other congestion controllers. The `bottleneck` experiment covers
   shallow queues, AQM and one competing TCP flow, not these, and does not
   record what the QUIC bursts cost the competing flow.
+- **Offloaded bursts in netem.** netem queues, delays and drops the
+  kernel's packet buffers, not packets on a wire. A sender that uses UDP
+  GSO or TCP segmentation offload hands the veth pair one buffer for
+  several packets, which netem then drops or delays as one, and which
+  counts as one packet against a queue's limit. A real link would
+  receive them as separate packets.
+  - quiche's server and client send one datagram per buffer. ngtcp2's
+    server does with `--no-gso`. Its first runs, with GSO, lost 7.1% of
+    the server's buffers at 10% loss, against the 9.9% netem dropped from
+    quiche's datagrams. A dropped buffer took its whole burst, so losses
+    came in fewer, larger bursts, and more handshakes saw none: at 10%
+    loss, L1-pq completed in the loss-free time in 343 of 600 runs, and
+    in 184 of 600 without GSO.
+  - The competing TCP flow in `bottleneck` did not: its buffers held two
+    segments, about 3 KB, judging from the queues' backlog at the end of
+    a phase. With that flow, the drop-tail queues, whose limits count
+    buffers, held up to twice the bytes they are named for (lte, 1 BDP:
+    50 buffers, 150 KB, in a queue of 84 packets). The cells with a
+    competing flow and a drop-tail queue therefore measured a deeper
+    buffer than named. They were not rerun. Cells without a competing
+    flow are not affected, and neither are fq_codel (it drops by delay)
+    and CAKE (it splits the buffers).
 - **Bare metal, other CPUs.** One KVM virtual machine with 4 vCPUs and a
   reduced instruction set (see [On lan](#on-lan-the-cryptography)). Client
   and server share it. `cpu` pins each to its own vCPU (`taskset`), which
   the hypervisor may still move between physical cores. No ARM client
   (phones) was measured.
-- **Other QUIC stacks.** quiche only, with BoringSSL. The round-trip model
-  depends only on the amplification factor, the initial window and the
-  datagram size, so it should carry over to other stacks. The stall and the
-  loss-timer bug are quiche's own, and the probe-timeout behaviour of other
-  stacks under loss was not measured.
+- **Other QUIC stacks.** quiche, and ngtcp2's server against quiche's
+  client (`ngtcp2`, `ngtcp2-loss`): one other server, with its defaults,
+  and no other client. ngtcp2's server could not be given a larger window
+  or another amplification factor without changing it, so the one-round-
+  trip configuration was measured on quiche only. Other stacks (msquic,
+  picoquic, Chromium's, Apple's) were not measured.
 - **NEW_TOKEN.** quiche does not implement it; `token` emulates a validated
   address (see [Transport strategies](#transport-strategies)).
 - **Composite signatures** (ML-DSA plus a classical signature): BoringSSL
@@ -593,6 +636,8 @@ cd benchmarks/pq-tls
     bottleneck resume burst cc hint              # about a day
 ./run.py cpu                                     # on an idle machine
 ./run.py first-flight-parity                     # about an hour
+work/ngtcp2/build.sh                             # ngtcp2's server
+./run.py ngtcp2 ngtcp2-loss                      # about 2 hours
 ./model.py cells && ./model.py validate          # the round-trip model
 ./analyze_issues.py --out results/issues-report.md  # December tables
 ./plot_issues.py                                 # December figures
@@ -871,12 +916,12 @@ flight (padding, copies) crosses the uplink while the server's flight
 crosses the downlink (see [Filling the first
 flight](#filling-the-first-flight)).
 
-On every no-loss cell with a completed handshake (1,706 cells: `knobs`,
+On every no-loss cell with a completed handshake (1,786 cells: `knobs`,
 `suites`, `baselines`, `webpki`, `webpki-baselines`, and from December
-`kernel-check`, `first-flight`, `certs`, `resume`'s full handshakes, `cc`
-and `hint`), the model gives the measured round trips in 1,642. Of the
-other 64, 26 sit between it and its variant in which the window grows
-after round 1 too (1,668 within these bounds):
+`kernel-check`, `first-flight`, `certs`, `resume`'s full handshakes, `cc`,
+`hint` and `ngtcp2`), the model gives the measured round trips in 1,717.
+Of the other 69, 29 sit between it and its variant in which the window
+grows after round 1 too (1,746 within these bounds):
 
 - quiche keeps a single app-limited flag, set at each send to whether the
   window still had room, and checks it when acknowledgements arrive.
@@ -891,8 +936,15 @@ after round 1 too (1,668 within these bounds):
   on `lte`
   the mixed ML-DSA-44 chain and L3-pq's compressed one (22.7 and 24.0 KB)
   2 instead of 3 (`certs` and `hint`, 4 cells; 3 on longhaul).
-- 10 outside the bounds are L5-pq's WebPKI flight under strict on `slow4g`
-  (`webpki`, `kernel-check`, `first-flight`, `resume`, `cc`): at 1.6 Mbit/s its 35 KB take
+- ngtcp2's server, 3 cells: L3-pq's WebPKI flight on `slow4g`, 2 round
+  trips instead of 3 under ngtcp2 as under quiche (`ngtcp2`, one cell
+  each), and L1-pq on `longhaul`. ngtcp2's L1-pq flight is exactly the
+  19,200 bytes that 2 round trips carry (7,200 + 12,000). On `longhaul`,
+  83 of 100 runs also had a 660-byte datagram that the client counted
+  with the flight, which put it over by the model's count.
+- 12 outside the bounds are L5-pq's WebPKI flight on `slow4g`, under
+  strict (`webpki`, `kernel-check`, `first-flight`, `resume`, `cc`,
+  `ngtcp2`) and under ngtcp2's server: at 1.6 Mbit/s its 34-35 KB take
   longer to cross the link than a round trip, so sending overlaps the
   round trips and subtracting the serialisation, as `validate` does to
   count them, undercounts.
@@ -1335,7 +1387,9 @@ flow, and lax: `results/issues-report.md`.
   one handshake packet per connection (CAKE on lte also under strict):
   TTLB −178 to +21 ms against strict on both paths. With a competing TCP
   download filling the buffer, the window saved more on lte (L5-pq at 1
-  BDP: 782 → 342 ms) and cost at most 6% on slow4g behind fq_codel or CAKE
+  BDP: 782 → 342 ms; with that flow the drop-tail queues held more bytes
+  than named, see [Offloaded bursts in
+  netem](#what-this-benchmark-does-not-cover)) and cost at most 6% on slow4g behind fq_codel or CAKE
   (L1-pq 985 → 1,042 ms).
 - **Where it does not, the response's burst loses its tail, for classical
   suites as much as PQ.** On slow4g (1.6 Mbit/s), a 1-BDP drop-tail buffer
@@ -1787,3 +1841,97 @@ loss alone:
   exactly (L5-pq at factor 3, 10 datagrams), a lost datagram of either
   kind leaves the server short, and the median handshake was 2 round
   trips (64 ms) with copies and with parity alike.
+
+### Another QUIC stack: ngtcp2's server
+
+`ngtcp2` (WebPKI chains, 1 KB, no loss, 100 runs per cell; none of the
+8,000 runs failed). The same quiche client against quiche's server
+(strict) and ngtcp2's `osslserver`, unmodified: its defaults, the client
+padding to the table at factor 3 (`ngtcp2-padded-3`), and a Retry
+(`ngtcp2-retry`). ngtcp2's server sends its handshake in full 1,200-byte
+datagrams, and its initial window is 12,000 bytes (quiche's: 13,500).
+Median handshake, round trips in brackets:
+
+| Path | Suite | quiche (strict) | ngtcp2 | ngtcp2-padded-3 | ngtcp2-retry |
+|---|---|---|---|---|---|
+| broadband | L1-classical | 32 ms (1) | 32 ms (1) | 32 ms (1) | 63 ms (2) |
+| broadband | L1-pq | 64 ms (2) | 65 ms (2) | 67 ms (2) | 98 ms (3) |
+| broadband | L3-pq | 94 ms (3) | 95 ms (3) | 68 ms (2) | 99 ms (3) |
+| broadband | L5-pq | 95 ms (3) | 99 ms (3) | 76 ms (2) | 106 ms (3) |
+| lte | L1-pq | 153 ms (2) | 154 ms (2) | 154 ms (2) | 226 ms (3) |
+| lte | L3-pq | 217 ms (3) | 218 ms (3) | 158 ms (2) | 231 ms (3) |
+| lte | L5-pq | 223 ms (3) | 227 ms (3) | 176 ms (2) | 248 ms (3) |
+| slow4g | L3-pq | 507 ms (2) | 512 ms (2) | 414 ms (2) | 586 ms (3) |
+| slow4g | L5-pq | 555 ms (2) | 556 ms (2) | 463 ms (2) | 630 ms (3) |
+| longhaul | L1-pq | 403 ms (2) | 404 ms (2) | 420 ms (2) | 621 ms (3) |
+| longhaul | L3-pq | 603 ms (3) | 604 ms (3) | 421 ms (2) | 621 ms (3) |
+| longhaul | L5-pq | 604 ms (3) | 633 ms (3) | 471 ms (2) | 672 ms (3) |
+
+L1-classical and L1-pq-kex took 1 round trip on every path under both
+servers (2 with Retry). Every cell: `results/issues-report.md`.
+
+- **ngtcp2's server takes the same round trips as quiche's in all 20
+  cells**, and its handshakes are within 5% of quiche's (most within 2%).
+  The model, given ngtcp2's window, gives its round trips in 57 of the 60
+  ngtcp2 cells (see [A model of the round
+  trips](#a-model-of-the-round-trips)). The extra round trips of PQ
+  certificates come from the amplification limit and the initial window
+  that RFC 9000 and RFC 9002 set, not from one implementation.
+- **Padding the first flight helps ngtcp2 only as far as its window
+  allows.** With the client padding to factor 3, the amplification limit
+  no longer binds, and L3-pq and L5-pq took 2 round trips instead of 3 on
+  every path (lte L5-pq 227 → 176 ms, longhaul 633 → 471 ms). They did
+  not take 1, as under quiche with a 30-packet window: their 22-35 KB
+  flights are larger than 12,000 bytes. L1-pq's 19.2 KB stayed at 2. A
+  one-round-trip handshake needs both the client's first flight and the
+  server's window, as in [Filling the first
+  flight](#filling-the-first-flight), on a second stack as on quiche.
+- **A Retry costs L1-pq a round trip, and L3-pq and L5-pq almost
+  nothing.** Retry validates the address, so the server is limited only
+  by its window from then on. For the larger flights, the Retry's round
+  trip takes the place of the amplification-limited one: 3 round trips
+  either way on broadband, lte and longhaul, 4-39 ms longer. On slow4g,
+  where they took 2 without it, a Retry made it 3 (+74 ms).
+- **ngtcp2 fills its datagrams.** L5-pq's flight took 28-30 datagrams of
+  1,200 bytes against quiche's 33-36, of which some are partly filled
+  (33.6 against 35.2 KB).
+
+Under loss (`ngtcp2-loss`: bare chains, wan-50ms, 1 KB, 600 runs per
+suite and server, client deadline 20 s, as `stall-fix`, whose patched
+quiche is the third row). Per 1,800 runs (L1-pq, L3-pq and L5-pq
+pooled); "loss-free time": completed in the round trips of a run without
+loss:
+
+| Server | Loss | failed | stalled | loss-free time | p75 | p90 | p99 |
+|---|---|---|---|---|---|---|---|
+| quiche, unmodified | 5% | 7 | 9 (0.50%) | 48.9% | 254 ms | 362 ms | 1.35 s |
+| quiche, both fixes (`stall-fix`) | 5% | 0 | 0 | 52.1% | 211 ms | 398 ms | 1.30 s |
+| ngtcp2 | 5% | 0 | 0 | 46.5% | 231 ms | 354 ms | 1.15 s |
+| quiche, unmodified | 10% | 22 | 35 (1.94%) | 21.7% | 434 ms | 1.20 s | >20 s |
+| quiche, both fixes (`stall-fix`) | 10% | 1 | 1 (0.06%) | 26.2% | 361 ms | 1.15 s | 3.11 s |
+| ngtcp2 | 10% | 0 | 1 (0.06%) | 21.2% | 360 ms | 618 ms | 2.22 s |
+
+- **ngtcp2's server did not stall.** None of its 3,600 handshakes failed;
+  one, at 10% loss, sent 20 or more probes (35) and completed in 4.0 s.
+  Unmodified quiche, in the same runs, stalled in 44 and failed in 29, as
+  in `stall` and `stall-fix`. ngtcp2 already does what the stall fix
+  adds to quiche: while it has Initial keys, each datagram it sends in
+  the handshake, a probe included, begins with an Initial packet if
+  Initial CRYPTO data is waiting, data declared lost included
+  (`conn_write_handshake_pkts` in `lib/ngtcp2_conn.c`). The lost ServerHello goes out with the next
+  probe, whatever the window. So the stall is quiche's, and with the fix
+  quiche stalls as rarely as ngtcp2.
+- **Short of the stall, the three recover alike.** The share of
+  handshakes completed in the loss-free round trips is within 6 points
+  across the three servers at both loss rates, and patched quiche's
+  median at 10% matches ngtcp2's (160 / 210 / 253 against 160 / 211 / 258
+  ms for L1 / L3 / L5-pq). At 5%, ngtcp2's median for L5-pq is a round
+  trip longer (204 against 154 ms), only because 47% of its runs completed
+  in the loss-free 3 round trips against quiche's 55%: the median sits at
+  the boundary.
+- **ngtcp2's tail at 10% loss is shorter.** Its 90th percentile is
+  618 ms against 1.15-1.20 s for quiche, patched or not: fewer of its
+  handshakes waited about a second, the probe timeout before any RTT
+  sample (3 × 333 ms). In the 1.1-1.3 s band: 43 ngtcp2 handshakes
+  against 100 and 108 for quiche. Not traced per run.
+

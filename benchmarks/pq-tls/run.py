@@ -191,7 +191,22 @@ DEFAULT_KNOBS = {"amp": 3, "cwnd": 10, "payload": 1350, "irtt": 333,
                  # "all": the client offers, and sends key shares for, the
                  # suite's group and also KEY_SHARE_GROUPS' others (the
                  # suite's first, so the server still picks it).
-                 "key_shares": "suite"}
+                 "key_shares": "suite",
+                 # The server's QUIC stack: the harness's pq-server
+                 # (quiche) or "ngtcp2", ngtcp2's example server
+                 # (NGTCP2_SERVER), unmodified, with OpenSSL. ngtcp2's
+                 # server has no settings for the amplification factor (3)
+                 # or the initial window (10 datagrams of 1,200 bytes), so
+                 # "amp", "cwnd", "payload", "irtt" and "pacing" do not
+                 # apply to it; "retry" and "cc" do, and the client's
+                 # knobs ("pad", "pad_with", ...) are unchanged.
+                 "server": "quiche"}
+
+# ngtcp2's example server, built by work/ngtcp2/build.sh (README, "Another
+# QUIC stack").
+NGTCP2_SERVER = pathlib.Path(os.environ.get(
+    "PQTLS_NGTCP2_SERVER",
+    HERE / "work" / "ngtcp2" / "build" / "examples" / "osslserver"))
 
 # The groups of "key_shares": "all": a share for each family a server might
 # prefer, so that none needs a HelloRetryRequest (BoringSSL's
@@ -306,6 +321,16 @@ VARIANTS = {
 }
 
 
+# The same client against another QUIC stack's server (ngtcp2, unmodified):
+# its defaults (as strict), the client padding to the table at factor 3, and
+# a Retry.
+OTHER_STACKS = {
+    "ngtcp2": {"server": "ngtcp2"},
+    "ngtcp2-padded-3": {"server": "ngtcp2", "pad": "auto"},
+    "ngtcp2-retry": {"server": "ngtcp2", "retry": "on"},
+}
+
+
 def knob_profiles(rtt_ms):
     """Transport settings for the knob experiments.
 
@@ -341,6 +366,7 @@ def knob_profiles(rtt_ms):
     profiles.update(STRATEGIES)
     profiles.update(FIRST_FLIGHT)
     profiles.update(VARIANTS)
+    profiles.update(OTHER_STACKS)
     return profiles
 
 
@@ -546,6 +572,28 @@ EXPERIMENTS = {
                   "keyshares-parity-3"],
         "chain": "webpki",
     },
+    # Another QUIC stack's server (ngtcp2, unmodified, with OpenSSL) for the
+    # same client: are the round trips the amplification limit's and the
+    # window's, as the model says, and not quiche's? Its defaults against
+    # quiche's (strict), padding to the table and a Retry.
+    "ngtcp2": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "ngtcp2", "ngtcp2-padded-3", "ngtcp2-retry"],
+        "chain": "webpki",
+    },
+    # Does ngtcp2's server stall under loss as quiche's does (stall,
+    # stall-fix)? The same cells as stall-fix.
+    "ngtcp2-loss": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["wan-50ms"],
+        "loss": ["bern5", "bern10"],
+        "sizes": {"1KB": 600},
+        "knobs": ["strict", "ngtcp2"],
+        "deadline_ms": 20_000,
+    },
     # Making the server's flight smaller: certificate compression,
     # intermediate suppression, a mixed-level chain and MTC-sized
     # certificates, under quiche's defaults.
@@ -678,6 +726,7 @@ CSV_FIELDS = [
     "suppress",
     "resume",
     "key_shares",
+    "server",
     "size",
     "size_bytes",
     "rep",
@@ -949,6 +998,8 @@ class Bench:
     def start_server(self, port, suite, knobs):
         cert = SUITES[suite][2]
         chain = "leaf.pem" if knobs["suppress"] == "on" else "chain.pem"
+        if knobs["server"] == "ngtcp2":
+            return self.start_ngtcp2_server(port, cert, chain, knobs)
         cmd = self.net.server_prefix() + [
             *self.pin("server"),
             str(self.bin / "pq-server"),
@@ -967,6 +1018,38 @@ class Bench:
         self.servers.append(proc)
         return proc
 
+    def start_ngtcp2_server(self, port, cert, chain, knobs):
+        if not NGTCP2_SERVER.exists():
+            sys.exit(f"{NGTCP2_SERVER} not found: run work/ngtcp2/build.sh")
+        if (knobs["compress"] != "none" or knobs["resume"] != "off"
+                or knobs["pad_with"] == "parity"):
+            sys.exit("the ngtcp2 server supports none of compress, resume "
+                     "and parity here")
+        cmd = self.net.server_prefix() + [
+            *self.pin("server"),
+            str(NGTCP2_SERVER),
+            self.net.server_ip, str(port),
+            str(self.certs / cert / "leaf.key"),
+            str(self.certs / cert / chain),
+            "-d", str(self.www),
+            "-q",
+            "--groups", SERVER_GROUPS,
+            "--timeout", f"{self.server_idle_ms}ms",
+            # ngtcp2's names; quiche's default, CUBIC, is ngtcp2's too.
+            "--cc", {"cubic": "cubic", "reno": "reno",
+                     "bbr2_gcongestion": "bbr"}[knobs["cc"]],
+            # One datagram per send, as the quiche harness does. With UDP
+            # GSO a burst crosses the veth pair as one buffer, so netem
+            # drops, delays and rate-limits the burst as a unit: its loss
+            # is no longer per datagram (measured: 7.1% of the buffers at
+            # 10% loss, whole bursts at a time).
+            "--no-gso",
+        ] + (["-V"] if knobs["retry"] == "on" else [])
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL)
+        self.servers.append(proc)
+        return proc
+
     def stop_servers(self):
         # Under the namespaces, these are sudo processes, which pass the
         # signal on to the server.
@@ -980,6 +1063,9 @@ class Bench:
         if self.servers and not self.args.loopback:
             subprocess.run(["sudo", "-n", "pkill", "-KILL", "-f",
                             f"pq-server --listen {self.net.server_ip}:"],
+                           check=False)
+            subprocess.run(["sudo", "-n", "pkill", "-KILL", "-f",
+                            f"{NGTCP2_SERVER.name} {self.net.server_ip} "],
                            check=False)
         self.servers = []
 
@@ -1324,6 +1410,27 @@ def locked_versions(lock, names):
     return versions
 
 
+def ngtcp2_versions():
+    """ngtcp2's source version and the OpenSSL it runs with, if built."""
+    src = HERE / "work" / "ngtcp2" / "src" / "ngtcp2"
+    if not NGTCP2_SERVER.exists():
+        return None
+    out = {}
+    try:
+        out["ngtcp2"] = subprocess.run(
+            ["git", "-C", str(src), "describe", "--tags"],
+            capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    try:
+        out["openssl"] = subprocess.run(
+            ["openssl", "version"], capture_output=True, text=True,
+            check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return out
+
+
 def write_metadata(path, args, experiment):
     cpu = ""
     try:
@@ -1347,6 +1454,7 @@ def write_metadata(path, args, experiment):
                                     "quiche")),
         "harness_lock": locked_versions(HERE / "harness" / "Cargo.lock",
                                         ("quiche", "boring", "boring-sys")),
+        "ngtcp2": ngtcp2_versions(),
         "kernel": platform.release(),
         "cpu": cpu,
         "cpus": os.cpu_count(),

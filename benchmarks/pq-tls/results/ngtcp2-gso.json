@@ -1,0 +1,457 @@
+{
+  "date": "2026-12-05T12:26:45.295466+01:00",
+  "command": "./run.py ngtcp2 ngtcp2-loss",
+  "experiment": "ngtcp2",
+  "design": {
+    "suites": [
+      "L1-classical",
+      "L1-pq-kex",
+      "L1-pq",
+      "L3-pq",
+      "L5-pq"
+    ],
+    "networks": [
+      "broadband",
+      "lte",
+      "slow4g",
+      "longhaul"
+    ],
+    "loss": [
+      "none"
+    ],
+    "sizes": {
+      "1KB": 100
+    },
+    "knobs": [
+      "strict",
+      "ngtcp2",
+      "ngtcp2-padded-3",
+      "ngtcp2-retry"
+    ],
+    "chain": "webpki"
+  },
+  "args": {
+    "experiment": [
+      "ngtcp2",
+      "ngtcp2-loss"
+    ],
+    "reps": null,
+    "reps_scale": 1.0,
+    "suites": null,
+    "networks": null,
+    "loss": null,
+    "sizes": null,
+    "knobs": null,
+    "chain": null,
+    "loopback": false,
+    "out_dir": "/home/dev/pqdr-quic/benchmarks/pq-tls/results",
+    "work_dir": "/home/dev/pqdr-quic/benchmarks/pq-tls/work",
+    "bin_dir": "/home/dev/pqdr-quic/benchmarks/pq-tls/harness/target/release",
+    "base_port": 4500,
+    "seed": 1
+  },
+  "commit": "4ea839e874399dd3b98f86983047e409df452a5a",
+  "quiche_tree": "504c2e091204faf491a6660f421042fc88848560",
+  "quiche_modified": false,
+  "harness_lock": {
+    "boring": "5.6.0",
+    "boring-sys": "5.6.0",
+    "quiche": "0.30.1"
+  },
+  "ngtcp2": {
+    "ngtcp2": "v1.26.0",
+    "openssl": "OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)"
+  },
+  "kernel": "7.3.6-arch1-2",
+  "cpu": "QEMU Virtual CPU version 2.5+",
+  "cpus": 4,
+  "suites": {
+    "L1-classical": [
+      1,
+      "X25519",
+      "ed25519"
+    ],
+    "L1-classical-ecdsa": [
+      1,
+      "X25519",
+      "ecdsa-p256"
+    ],
+    "L1-classical-rsa": [
+      1,
+      "X25519",
+      "rsa-3072"
+    ],
+    "L1-classical-rsa2048": [
+      1,
+      "X25519",
+      "rsa-2048"
+    ],
+    "L1-pq-kex": [
+      1,
+      "X25519MLKEM768",
+      "ed25519"
+    ],
+    "L1-pq-sig": [
+      1,
+      "X25519",
+      "mldsa44"
+    ],
+    "L1-pq": [
+      1,
+      "X25519MLKEM768",
+      "mldsa44"
+    ],
+    "L3-classical": [
+      3,
+      "P-384",
+      "ecdsa-p384"
+    ],
+    "L3-pq-kex": [
+      3,
+      "X25519MLKEM768",
+      "ecdsa-p384"
+    ],
+    "L3-pq": [
+      3,
+      "X25519MLKEM768",
+      "mldsa65"
+    ],
+    "L5-classical": [
+      5,
+      "P-521",
+      "ecdsa-p521"
+    ],
+    "L5-pq-kex": [
+      5,
+      "MLKEM1024",
+      "ecdsa-p521"
+    ],
+    "L5-pq": [
+      5,
+      "MLKEM1024",
+      "mldsa87"
+    ],
+    "L1-pq-mixed": [
+      1,
+      "X25519MLKEM768",
+      "mldsa44-mixed"
+    ],
+    "L1-pq-mtc": [
+      1,
+      "X25519MLKEM768",
+      "mldsa44-mtc"
+    ],
+    "L5-pq-mtc": [
+      5,
+      "MLKEM1024",
+      "mldsa87-mtc"
+    ]
+  },
+  "networks": {
+    "lan": [
+      0,
+      null,
+      null
+    ],
+    "broadband": [
+      30,
+      100000,
+      20000
+    ],
+    "lte": [
+      70,
+      12000,
+      12000
+    ],
+    "slow4g": [
+      150,
+      1600,
+      750
+    ],
+    "3g": [
+      300,
+      1600,
+      768
+    ],
+    "longhaul": [
+      200,
+      100000,
+      100000
+    ],
+    "wan-50ms": [
+      50,
+      null,
+      null
+    ],
+    "loopback": [
+      0,
+      null,
+      null
+    ]
+  },
+  "loss_models": {
+    "none": [
+      0,
+      []
+    ],
+    "bern1": [
+      1,
+      [
+        "loss",
+        "1%"
+      ]
+    ],
+    "bern3": [
+      3,
+      [
+        "loss",
+        "3%"
+      ]
+    ],
+    "bern5": [
+      5,
+      [
+        "loss",
+        "5%"
+      ]
+    ],
+    "bern10": [
+      10,
+      [
+        "loss",
+        "10%"
+      ]
+    ],
+    "ge1": [
+      1,
+      [
+        "loss",
+        "gemodel",
+        "0.3367%",
+        "33.3333%",
+        "100%",
+        "0%"
+      ]
+    ],
+    "ge3": [
+      3,
+      [
+        "loss",
+        "gemodel",
+        "1.0309%",
+        "33.3333%",
+        "100%",
+        "0%"
+      ]
+    ],
+    "ge3-b2": [
+      3,
+      [
+        "loss",
+        "gemodel",
+        "1.5464%",
+        "50.0000%",
+        "100%",
+        "0%"
+      ]
+    ],
+    "ge3-b6": [
+      3,
+      [
+        "loss",
+        "gemodel",
+        "0.5155%",
+        "16.6667%",
+        "100%",
+        "0%"
+      ]
+    ],
+    "ge3-b10": [
+      3,
+      [
+        "loss",
+        "gemodel",
+        "0.3093%",
+        "10.0000%",
+        "100%",
+        "0%"
+      ]
+    ],
+    "bern10-up": [
+      10,
+      {
+        "up": [
+          "loss",
+          "10%"
+        ],
+        "down": []
+      }
+    ]
+  },
+  "bottlenecks": {
+    "deep": null,
+    "bdp1": [
+      "tail",
+      1.0
+    ],
+    "bdp05": [
+      "tail",
+      0.5
+    ],
+    "fq_codel": [
+      "fq_codel",
+      null
+    ],
+    "cake": [
+      "cake",
+      null
+    ]
+  },
+  "first_flight": {
+    "padded-3": {
+      "cwnd": 30,
+      "pad": "auto"
+    },
+    "copies": {
+      "amp": 6,
+      "cwnd": 30,
+      "pad": "auto",
+      "pad_with": "copies",
+      "min_copies": 2
+    },
+    "copies-3": {
+      "cwnd": 30,
+      "pad": "auto",
+      "pad_with": "copies",
+      "min_copies": 2
+    },
+    "keyshares-3": {
+      "cwnd": 30,
+      "pad": "auto",
+      "pad_with": "copies",
+      "key_shares": "all"
+    },
+    "hinted-3": {
+      "cwnd": 30,
+      "pad": "hint"
+    },
+    "parity": {
+      "amp": 6,
+      "cwnd": 30,
+      "pad": "auto",
+      "pad_with": "parity",
+      "min_copies": 2
+    },
+    "parity-3": {
+      "cwnd": 30,
+      "pad": "auto",
+      "pad_with": "parity",
+      "min_copies": 2
+    },
+    "keyshares-parity-3": {
+      "cwnd": 30,
+      "pad": "auto",
+      "pad_with": "parity",
+      "key_shares": "all"
+    },
+    "padded-3-brotli": {
+      "cwnd": 30,
+      "pad": "auto",
+      "compress": "brotli"
+    },
+    "padded-3-suppress": {
+      "cwnd": 30,
+      "pad": "auto",
+      "suppress": "on"
+    },
+    "hinted-3-brotli": {
+      "cwnd": 30,
+      "pad": "hint",
+      "compress": "brotli"
+    },
+    "hinted-3-suppress": {
+      "cwnd": 30,
+      "pad": "hint",
+      "suppress": "on"
+    }
+  },
+  "key_share_groups": [
+    "X25519MLKEM768",
+    "MLKEM1024",
+    "X25519"
+  ],
+  "variants": {
+    "strict-brotli": {
+      "compress": "brotli"
+    },
+    "strict-suppress": {
+      "suppress": "on"
+    },
+    "strict-brotli-suppress": {
+      "compress": "brotli",
+      "suppress": "on"
+    },
+    "strict-resume": {
+      "resume": "on"
+    },
+    "strict-0rtt": {
+      "resume": "0rtt"
+    },
+    "strict-bbr2": {
+      "cc": "bbr2_gcongestion"
+    },
+    "lax-bbr2": {
+      "amp": 20,
+      "cwnd": 30,
+      "cc": "bbr2_gcongestion"
+    },
+    "padded-bbr2": {
+      "amp": 6,
+      "cwnd": 30,
+      "pad": "auto",
+      "cc": "bbr2_gcongestion"
+    }
+  },
+  "default_knobs": {
+    "amp": 3,
+    "cwnd": 10,
+    "payload": 1350,
+    "irtt": 333,
+    "pacing": "on",
+    "pad": 0,
+    "retry": "off",
+    "pad_with": "junk",
+    "min_copies": 1,
+    "cc": "cubic",
+    "compress": "none",
+    "suppress": "off",
+    "resume": "off",
+    "key_shares": "suite",
+    "server": "quiche"
+  },
+  "strategies": {
+    "strict": {},
+    "lax": {
+      "amp": 20,
+      "cwnd": 30
+    },
+    "padded": {
+      "amp": 6,
+      "cwnd": 30,
+      "pad": "auto"
+    },
+    "token": {
+      "amp": 1000
+    },
+    "retry": {
+      "cwnd": 30,
+      "retry": "on"
+    }
+  },
+  "webpki_flight_bytes": {
+    "mldsa44": 18544,
+    "mldsa65": 24634,
+    "mldsa87": 33461
+  },
+  "pad_margin": 0
+}

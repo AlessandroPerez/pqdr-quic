@@ -385,3 +385,41 @@ Patched quiche (branch pq-quic-fixes), bare chains, wan-50ms, 1 KB, L1-pq, L3-pq
 | bern10 | strict-stallfix | 1800 | 1 | 1 | 0.06% [0.01, 0.31] | 3160 | 209 / 254 / 262 |
 | bern10 | strict-recoveryfixes | 1800 | 1 | 1 | 0.06% [0.01, 0.31] | 3109 | 160 / 210 / 253 |
 | bern10 | strict-fixes-1472 | 1800 | 1 | 1 | 0.06% [0.01, 0.31] | 3203 | 159 / 160 / 211 |
+
+## ngtcp2
+
+The same client against quiche's server (strict: quiche's defaults) and ngtcp2's (unmodified: its defaults, padding to the table at factor 3, Retry). Per cell: median handshake, the datagrams of the server's flight, and the round trips observed (the model's in brackets; ngtcp2's window 12000 bytes).
+
+| network | suite | strict | ngtcp2 | ngtcp2-padded-3 | ngtcp2-retry |
+|---|---|---|---|---|---|
+| broadband | L1-classical | 32 ms, 2 dg, 1 RTT (1) | 32 ms, 2 dg, 1 RTT (1) | 32 ms, 2 dg, 1 RTT (1) | 63 ms, 3 dg, 2 RTT (2) |
+| broadband | L1-pq-kex | 32 ms, 4 dg, 1 RTT (1) | 33 ms, 4 dg, 1 RTT (1) | 33 ms, 4 dg, 1 RTT (1) | 63 ms, 6 dg, 2 RTT (2) |
+| broadband | L1-pq | 64 ms, 18 dg, 2 RTT (2) | 65 ms, 17 dg, 2 RTT (2) | 67 ms, 17 dg, 2 RTT (2) | 98 ms, 19 dg, 3 RTT (3) |
+| broadband | L3-pq | 94 ms, 25 dg, 3 RTT (3) | 95 ms, 22 dg, 3 RTT (3) | 68 ms, 22 dg, 2 RTT (2) | 99 ms, 24 dg, 3 RTT (3) |
+| broadband | L5-pq | 95 ms, 36 dg, 3 RTT (3) | 99 ms, 30 dg, 3 RTT (3) | 76 ms, 30 dg, 2 RTT (2) | 106 ms, 32 dg, 3 RTT (3) |
+| lte | L1-classical | 73 ms, 2 dg, 1 RTT (1) | 74 ms, 2 dg, 1 RTT (1) | 74 ms, 2 dg, 1 RTT (1) | 145 ms, 3 dg, 2 RTT (2) |
+| lte | L1-pq-kex | 75 ms, 4 dg, 1 RTT (1) | 75 ms, 4 dg, 1 RTT (1) | 75 ms, 4 dg, 1 RTT (1) | 147 ms, 6 dg, 2 RTT (2) |
+| lte | L1-pq | 153 ms, 18 dg, 2 RTT (2) | 154 ms, 17 dg, 2 RTT (2) | 154 ms, 17 dg, 2 RTT (2) | 226 ms, 19 dg, 3 RTT (3) |
+| lte | L3-pq | 217 ms, 26 dg, 3 RTT (3) | 218 ms, 22 dg, 3 RTT (3) | 158 ms, 22 dg, 2 RTT (2) | 231 ms, 24 dg, 3 RTT (3) |
+| lte | L5-pq | 223 ms, 36 dg, 3 RTT (3) | 227 ms, 30 dg, 3 RTT (3) | 176 ms, 30 dg, 2 RTT (2) | 248 ms, 32 dg, 3 RTT (3) |
+| slow4g | L1-classical | 175 ms, 2 dg, 1 RTT (1) | 177 ms, 2 dg, 1 RTT (1) | 177 ms, 2 dg, 1 RTT (1) | 341 ms, 3 dg, 2 RTT (2) |
+| slow4g | L1-pq-kex | 194 ms, 4 dg, 1 RTT (1) | 196 ms, 4 dg, 1 RTT (1) | 196 ms, 4 dg, 1 RTT (1) | 361 ms, 6 dg, 2 RTT (2) |
+| slow4g | L1-pq | 407 ms, 18 dg, 2 RTT (2) | 410 ms, 17 dg, 2 RTT (2) | 382 ms, 17 dg, 2 RTT (2) | 553 ms, 19 dg, 3 RTT (3) |
+| slow4g | L3-pq | 507 ms, 26 dg, 2 RTT (3) | 512 ms, 22 dg, 2 RTT (3) | 414 ms, 22 dg, 2 RTT (2) | 586 ms, 24 dg, 3 RTT (3) |
+| slow4g | L5-pq | 555 ms, 36 dg, 2 RTT (3) | 556 ms, 29 dg, 2 RTT (3) | 463 ms, 30 dg, 2 RTT (2) | 630 ms, 31 dg, 3 RTT (3) |
+| longhaul | L1-classical | 201 ms, 2 dg, 1 RTT (1) | 202 ms, 2 dg, 1 RTT (1) | 202 ms, 2 dg, 1 RTT (1) | 402 ms, 3 dg, 2 RTT (2) |
+| longhaul | L1-pq-kex | 202 ms, 3 dg, 1 RTT (1) | 202 ms, 4 dg, 1 RTT (1) | 202 ms, 4 dg, 1 RTT (1) | 402 ms, 6 dg, 2 RTT (2) |
+| longhaul | L1-pq | 403 ms, 16 dg, 2 RTT (2) | 404 ms, 18 dg, 2 RTT (3) | 420 ms, 17 dg, 2 RTT (2) | 621 ms, 19 dg, 3 RTT (3) |
+| longhaul | L3-pq | 603 ms, 23 dg, 3 RTT (3) | 604 ms, 22 dg, 3 RTT (3) | 421 ms, 22 dg, 2 RTT (2) | 621 ms, 24 dg, 3 RTT (3) |
+| longhaul | L5-pq | 604 ms, 33 dg, 3 RTT (3) | 633 ms, 30 dg, 3 RTT (3) | 471 ms, 30 dg, 2 RTT (2) | 672 ms, 32 dg, 3 RTT (3) |
+
+## ngtcp2-loss
+
+quiche's server (strict) against ngtcp2's (unmodified, its defaults), bare chains, wan-50ms, 1 KB, L1-pq, L3-pq and L5-pq pooled. Stalled: 20 or more client probes, failed or completed late (95% Wilson interval). p99 handshake with failed runs as the slowest; median handshake per suite (L1 / L3 / L5-pq).
+
+| loss | knobs | runs | failed | stalled | stalled % | p99 handshake | median handshake |
+|---|---|---|---|---|---|---|---|
+| bern5 | strict | 1800 | 7 | 9 | 0.50% [0.26, 0.95] | 1353 | 103 / 153 / 154 |
+| bern5 | ngtcp2 | 1800 | 0 | 0 | 0.00% [0.00, 0.21] | 1153 | 110 / 153 / 204 |
+| bern10 | strict | 1800 | 22 | 35 | 1.94% [1.40, 2.69] | >20 s | 253 / 256 / 258 |
+| bern10 | ngtcp2 | 1800 | 0 | 1 | 0.06% [0.01, 0.31] | 2217 | 160 / 211 / 258 |
