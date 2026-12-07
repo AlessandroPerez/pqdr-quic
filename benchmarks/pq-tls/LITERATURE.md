@@ -175,6 +175,39 @@ https://github.com/catchpoint/WebPageTest/blob/master/www/settings/connectivity.
 - Kampanakis & Weibel (NIST 6th PQC conference, 2025) served real pages from
   AWS and measured them with webpagetest.org [P].
   https://csrc.nist.gov/csrc/media/events/2025/sixth-pqc-standardization-conference/(yet%20another)%20analysis%20of%20mlwes%20performance%20impact.pdf
+- Emulated only, read in December 2026 [P]:
+  - Kampanakis & Childs-Klein (MADWeb 2024): "Linux namespaces in a
+    Ubuntu 22.04 virtual machine instance", joined by veth pairs, netem
+    in between, one EC2 t2.medium; the setup here, "following the same
+    rationale" as Paquin et al.
+  - Schwabe, Stebila, Wiggers, KEMTLS (ACM CCS 2020): network namespaces
+    and NetEm, "the same methodology as" Paquin et al.
+  - Raavi et al. (ISC 2022): client and server VMs on one physical
+    machine, tc/netem. Their reasons: it excludes the noise between a
+    local client and a remote server, and it allows controlling drop
+    rates and delays.
+  - Montenegro, Rios, Bonilla (Computer Networks 2026): Docker
+    containers on one physical server, network conditions with Pumba.
+  - Kempf et al. (IFIP Networking 2024): bare-metal testbed, RTT below
+    0.1 ms; no Internet paths.
+  - Sosnowski et al. (CoNEXT 2023 companion): a 3-node hardware testbed
+    with netem (from the authors' artifact site; the paper's text was
+    not extracted).
+- Real paths [P]: Sikeridis et al. (above; a local machine and GCP
+  n1-standard-2 instances) and Celi et al., "Implementing and Measuring
+  KEMTLS" (LATINCRYPT 2021: "a distributed network that is subject to
+  actual Internet traffic conditions and that spans two continents";
+  they describe the original KEMTLS paper's benchmarks as "over emulated
+  networks").
+- Raavi et al. followed their emulated QUIC study with "Post-quantum QUIC
+  protocol in cloud networking" (EuCNC/6G Summit 2023), servers in
+  several locations [S: cited by Montenegro et al.].
+- So [D]: of the ten papers above read in the primary source, six
+  emulated only, including the closest to this benchmark (Kampanakis &
+  Childs-Klein) and the one at the most selective venue (KEMTLS, CCS). Real paths appear where the
+  claim is about deployment (Sikeridis, Celi, Kampanakis & Weibel) or as
+  a second check (Paquin). None of these appeared at a measurement venue
+  (IMC, PAM, TMA).
 - Mahimahi (USENIX ATC 2015) replays cellular traces (Verizon, T-Mobile,
   AT&T LTE; US, 2012–13) [P].
   https://github.com/ravinet/mahimahi/tree/master/traces
