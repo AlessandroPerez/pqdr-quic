@@ -1361,7 +1361,7 @@ and the first flight one round trip would need at factor 3
 columns repeat. "6 → 4": as sent → both.)
 
 - **Compression does little for ML-DSA chains:** 0.7–0.8 KB of every PQ
-  flight (3–4%), against a quarter of the classical one. ML-DSA keys and
+  flight (2–4%), against a quarter of the classical one. ML-DSA keys and
   signatures are incompressible; brotli takes only the names, extensions
   and SCT headers. It changed no round count on longhaul.
 - **Suppressing the intermediate saves its key and its signature:** 4.7 KB
