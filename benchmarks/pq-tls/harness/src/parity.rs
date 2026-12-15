@@ -797,4 +797,64 @@ mod tests {
         // A server that does not decode: the ClientHello is incomplete.
         assert!(server_reply(&lost, false) < 1_500);
     }
+
+    /// The decoder's cost on a server: encoding a parity datagram (client),
+    /// and passing a whole first flight through a fresh decoder (server),
+    /// with nothing lost and with as many source datagrams lost as the
+    /// parity can repair. Each pass includes deriving the Initial keys and
+    /// authenticating what it rebuilds. Run alone, on an idle machine:
+    /// cargo test --release decoder_timing -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn decoder_timing() {
+        use std::time::Instant;
+        const N: u32 = 2_000;
+        for (h, alpn, flight_len) in [
+            (2, 0, 4),
+            (2, 0, 6),
+            (2, 0, 10),
+            (3, 1200, 6),
+            (3, 1200, 10),
+        ] {
+            let sources = client_hello(alpn);
+            assert_eq!(sources.len(), h);
+            let parity = flight_len - h;
+
+            let t = Instant::now();
+            for _ in 0..N {
+                std::hint::black_box(encode(&sources, parity - 1).unwrap());
+            }
+            let enc = t.elapsed().as_secs_f64() * 1e6 / N as f64;
+
+            let mut flight = sources.clone();
+            for j in 0..parity {
+                flight.push(encode(&sources, j).unwrap());
+            }
+            let lost = h.min(parity);
+            let mut median = |skip: usize| {
+                let mut v: Vec<f64> = (0..N)
+                    .map(|_| {
+                        let t = Instant::now();
+                        let mut dec = Decoder::new();
+                        let mut out = 0;
+                        for d in &flight[skip..] {
+                            out += dec.on_datagram(d).len();
+                        }
+                        std::hint::black_box(out);
+                        assert_eq!(dec.rebuilt as usize, skip);
+                        t.elapsed().as_secs_f64() * 1e6
+                    })
+                    .collect();
+                v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                v[v.len() / 2]
+            };
+            let none = median(0);
+            let worst = median(lost);
+            println!(
+                "H={h} C={flight_len}: encode one parity datagram {enc:.1} us; \
+                 decoder pass, nothing lost {none:.1} us, {lost} lost and \
+                 rebuilt {worst:.1} us (median of {N})"
+            );
+        }
+    }
 }

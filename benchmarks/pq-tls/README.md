@@ -303,9 +303,16 @@ strategies deal with them; everything else stays at quiche's defaults:
   2.05, 3.06, 3.07; classical 1.02); with `retry`, every suite took one
   more round trip than with `lax` (5 runs each).
 - Smallest values that work, WebPKI chains, 50 ms without loss, with every
-  other limit relaxed: amplification L1-pq ≤ 8, L3-pq 12, L5-pq 14 (L1-pq-sig
-  16); window L1-pq and L1-pq-sig ≤ 14, L3-pq 20, L5-pq 26. With the bare
-  chains: 6, 8, 10 (L1-pq-sig 10) and ≤ 12, 14, 18.
+  other limit relaxed: amplification L1-pq 8, L3-pq 11, L5-pq 14 (L1-pq-sig
+  16); window L1-pq and L1-pq-sig 14, L3-pq 19, L5-pq 25. These are what
+  S <= min(aC, W) gives (C = 2,400 bytes, W in 1,350-byte packets); the
+  first sweep tried only even values and reported 12, 20 and 26. Rechecked
+  on 15 December 2026 with `work/fit/fitcheck.py` (5 runs per value: factor
+  7, 8, 10-14 and windows 13, 14, 19, 20, 25, 26). Factor 7, 10 and 13 took
+  two round trips for L1-pq, L3-pq and L5-pq, and window 13 for L1-pq; the
+  windows just below 19 and 25 were not run (the equation gives 18.2 and
+  24.8 packets), only 14 and 20, which took two. With the bare chains: 6,
+  8, 10 (L1-pq-sig 10) and ≤ 12, 14, 18.
 - With `strict`, the WebPKI chains take three round trips for ML-DSA-65 and
   -87 and two for ML-DSA-44.
 

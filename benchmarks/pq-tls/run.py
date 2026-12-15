@@ -153,6 +153,7 @@ LOSS_MODELS = {
     # arriving: what the client's first flight loses, alone. The netem
     # arguments per direction.
     "bern10-up": (10, {"up": ["loss", "10%"], "down": []}),
+    "bern5-up": (5, {"up": ["loss", "5%"], "down": []}),
 }
 
 # Bottleneck queue -> (kind, size in bandwidth-delay products of each
@@ -567,6 +568,18 @@ EXPERIMENTS = {
         "suites": ["L1-pq", "L5-pq"],
         "networks": ["broadband"],
         "loss": ["bern10-up", "bern5", "ge3"],
+        "sizes": {"1KB": 500},
+        "knobs": ["copies", "parity", "copies-3", "parity-3", "keyshares-3",
+                  "keyshares-parity-3"],
+        "chain": "webpki",
+    },
+    # The same pairs on the paths where a lost ClientHello datagram costs
+    # most (a round trip of 70 and 200 ms), at 5 and 10% loss on the uplink
+    # only: does parity's advantage over copies hold beyond broadband?
+    "first-flight-parity-paths": {
+        "suites": ["L1-pq", "L5-pq"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["bern5-up", "bern10-up"],
         "sizes": {"1KB": 500},
         "knobs": ["copies", "parity", "copies-3", "parity-3", "keyshares-3",
                   "keyshares-parity-3"],

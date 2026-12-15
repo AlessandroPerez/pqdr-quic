@@ -477,7 +477,8 @@ def cpu(rows):
 # Each direction's loss, per packet: Bernoulli (rate) or Gilbert (mean rate,
 # mean burst), as run.py's LOSS_MODELS; the uplink's, for the first flight.
 UPLINK_LOSS = {"bern5": ("bern", 0.05), "bern10": ("bern", 0.10),
-               "bern10-up": ("bern", 0.10), "ge3": ("ge", 0.03, 3)}
+               "bern10-up": ("bern", 0.10), "bern5-up": ("bern", 0.05),
+               "ge3": ("ge", 0.03, 3)}
 
 PARITY_PAIRS = [("copies", "parity"), ("copies-3", "parity-3"),
                 ("keyshares-3", "keyshares-parity-3")]
@@ -524,7 +525,7 @@ def unrecoverable(loss, h, c, parity):
     return total
 
 
-def first_flight_parity(rows):
+def first_flight_parity(rows, title="first-flight-parity"):
     def share(rs, test):
         return f"{100 * sum(map(test, rs)) / len(rs):.1f}%" if rs else "–"
 
@@ -540,14 +541,20 @@ def first_flight_parity(rows):
         return (r["ok"] != "1" or float(r["handshake_ms"])
                 > 3 * float(r["path_rtt_ms"]))
 
-    groups = by(rows, "loss_model", "suite", "knobs")
+    def mean(rs):
+        v = [float(r["handshake_ms"]) for r in rs if r["ok"] == "1"]
+        return f"{sum(v) / len(v):.1f}" if v else "–"
+
+    groups = by(rows, "network", "loss_model", "suite", "knobs")
     body = []
-    for (loss_model, suite) in sorted({k[:2] for k in groups},
-                                      key=lambda k: (sort_key("loss_model")(
-                                          k[0]), sort_key("suite")(k[1]))):
+    for (network, loss_model, suite) in sorted(
+            {k[:3] for k in groups},
+            key=lambda k: (sort_key("network")(k[0]),
+                           sort_key("loss_model")(k[1]),
+                           sort_key("suite")(k[2]))):
         for copies, parity in PARITY_PAIRS:
-            a = groups.get((loss_model, suite, copies), [])
-            b = groups.get((loss_model, suite, parity), [])
+            a = groups.get((network, loss_model, suite, copies), [])
+            b = groups.get((network, loss_model, suite, parity), [])
             if not a or not b:
                 continue
             h = model.client_hello_bytes(b[0]) // model.DGRAM
@@ -559,17 +566,19 @@ def first_flight_parity(rows):
             rebuilt = share(b, lambda r: (r.get("server_rebuilt") or "0")
                             not in ("", "0"))
             body.append([
-                loss_model, suite, f"{copies} / {parity}", f"{h} / {c}", pred,
+                network, loss_model, suite, f"{copies} / {parity}",
+                f"{h} / {c}", pred,
                 f"{share(a, slow)} / {share(b, slow)}",
                 f"{share(a, late)} / {share(b, late)}",
                 f"{ms(tail(a, 'handshake_ms', 0.99))} / "
                 f"{ms(tail(b, 'handshake_ms', 0.99))}",
                 f"{ms(tail(a, 'handshake_ms', 0.5))} / "
                 f"{ms(tail(b, 'handshake_ms', 0.5))}",
+                f"{mean(a)} / {mean(b)}",
                 rebuilt,
                 f"{failed(a)} / {failed(b)}",
             ])
-    return ("## first-flight-parity\n\nCopies against parity datagrams "
+    return (f"## {title}\n\nCopies against parity datagrams "
             "(the same number), each pair copies / parity: the ClientHello's "
             "datagrams and the first flight's (H / C); the predicted share of "
             "first flights from which the ClientHello cannot be completed "
@@ -577,11 +586,13 @@ def first_flight_parity(rows):
             "(a probe timeout) or failed; handshakes over three round trips "
             "or failed (with loss on the uplink only, the ClientHello's "
             "repairs); the handshake's 99th percentile and "
-            "median (ms); parity runs in which the server rebuilt a "
+            "median and the mean of completed handshakes (ms); parity "
+            "runs in which the server rebuilt a "
             "ClientHello datagram; failed runs.\n\n" +
-            analyze.table(["loss", "suite", "strategies", "H / C",
+            analyze.table(["path", "loss", "suite", "strategies", "H / C",
                            "unrecoverable (predicted)", f"> {SLOW_MS} ms",
-                           "> 3 RTT", "p99", "median", "rebuilt", "failed"], body))
+                           "> 3 RTT", "p99", "median", "mean", "rebuilt",
+                           "failed"], body))
 
 
 # A stalled handshake: the client sent at least this many probes, whether
@@ -692,6 +703,8 @@ REPORTS = {
     "cc": cc,
     "cpu": cpu,
     "first-flight-parity": first_flight_parity,
+    "first-flight-parity-paths": lambda rows: first_flight_parity(
+        rows, "first-flight-parity-paths"),
     "stall-fix": stall_fix,
     "ngtcp2": lambda rows: other_stack(rows),
     "ngtcp2-loss": lambda rows: stall_fix(
