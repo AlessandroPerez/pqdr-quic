@@ -374,28 +374,59 @@ CPU time (µs) of the handshake, client and server, each pinned to its own core 
 
 ## first-flight-parity
 
-Copies against parity datagrams (the same number), each pair copies / parity: the ClientHello's datagrams and the first flight's (H / C); the predicted share of first flights from which the ClientHello cannot be completed (computed from the uplink's loss); handshakes over 900 ms (a probe timeout) or failed; handshakes over three round trips or failed (with loss on the uplink only, the ClientHello's repairs); the handshake's 99th percentile and median (ms); parity runs in which the server rebuilt a ClientHello datagram; failed runs.
+Copies against parity datagrams (the same number), each pair copies / parity: the ClientHello's datagrams and the first flight's (H / C); the predicted share of first flights from which the ClientHello cannot be completed (computed from the uplink's loss); handshakes over 900 ms (a probe timeout) or failed; handshakes over three round trips or failed (with loss on the uplink only, the ClientHello's repairs); the handshake's 99th percentile and median and the mean of completed handshakes (ms); parity runs in which the server rebuilt a ClientHello datagram; failed runs.
 
-| loss | suite | strategies | H / C | unrecoverable (predicted) | > 900 ms | > 3 RTT | p99 | median | rebuilt | failed |
-|---|---|---|---|---|---|---|---|---|---|---|
-| bern5 | L1-pq | copies / parity | 2 / 4 | 0.50% / 0.048% | 0.0% / 0.2% | 19.0% / 20.6% | 342 / 349 | 64 / 64 | 8.8% | 0 / 0 |
-| bern5 | L1-pq | copies-3 / parity-3 | 2 / 6 | 0.02% / 0.000% | 0.0% / 0.0% | 23.8% / 17.4% | 343 / 342 | 64 / 64 | 9.8% | 0 / 0 |
-| bern5 | L1-pq | keyshares-3 / keyshares-parity-3 | 3 / 6 | 0.75% / 0.009% | 0.0% / 0.0% | 21.4% / 21.0% | 401 / 372 | 65 / 65 | 14.8% | 0 / 0 |
-| bern5 | L5-pq | copies / parity | 2 / 5 | 0.26% / 0.003% | 1.0% / 0.6% | 26.2% / 27.0% | 2109 / 407 | 66 / 66 | 9.2% | 0 / 0 |
-| bern5 | L5-pq | copies-3 / parity-3 | 2 / 10 | 0.00% / 0.000% | 0.6% / 0.8% | 26.2% / 28.0% | 407 / 373 | 66 / 66 | 11.6% | 0 / 0 |
-| bern5 | L5-pq | keyshares-3 / keyshares-parity-3 | 3 / 10 | 0.03% / 0.000% | 1.0% / 1.2% | 30.2% / 30.0% | 5810 / 1913 | 67 / 67 | 13.6% | 0 / 0 |
-| ge3 | L1-pq | copies / parity | 2 / 4 | 1.80% / 1.792% | 1.0% / 2.2% | 9.0% / 9.8% | 1095 / 1096 | 34 / 34 | 2.0% | 0 / 1 |
-| ge3 | L1-pq | copies-3 / parity-3 | 2 / 6 | 0.81% / 0.802% | 0.8% / 0.8% | 7.6% / 7.6% | 328 / 716 | 34 / 34 | 2.6% | 0 / 0 |
-| ge3 | L1-pq | keyshares-3 / keyshares-parity-3 | 3 / 6 | 1.54% / 1.510% | 0.6% / 2.0% | 7.8% / 8.2% | 287 / 1095 | 35 / 35 | 3.2% | 0 / 0 |
-| ge3 | L5-pq | copies / parity | 2 / 5 | 1.35% / 1.199% | 2.0% / 2.6% | 10.6% / 10.4% | 3125 / 3094 | 37 / 36 | 3.0% | 0 / 1 |
-| ge3 | L5-pq | copies-3 / parity-3 | 2 / 10 | 0.16% / 0.161% | 2.2% / 1.6% | 7.4% / 7.8% | 1126 / 1403 | 37 / 37 | 2.6% | 0 / 0 |
-| ge3 | L5-pq | keyshares-3 / keyshares-parity-3 | 3 / 10 | 0.38% / 0.307% | 2.0% / 0.8% | 9.0% / 7.2% | 1630 / 303 | 37 / 37 | 2.4% | 0 / 0 |
-| bern10-up | L1-pq | copies / parity | 2 / 4 | 1.99% / 0.370% | 0.0% / 0.0% | 1.6% / 0.0% | 127 / 64 | 34 / 34 | 18.8% | 0 / 0 |
-| bern10-up | L1-pq | copies-3 / parity-3 | 2 / 6 | 0.20% / 0.006% | 0.0% / 0.0% | 0.2% / 0.0% | 65 / 65 | 35 / 35 | 19.6% | 0 / 0 |
-| bern10-up | L1-pq | keyshares-3 / keyshares-parity-3 | 3 / 6 | 2.97% / 0.127% | 0.0% / 0.2% | 2.6% / 0.2% | 143 / 65 | 35 / 35 | 24.6% | 0 / 0 |
-| bern10-up | L5-pq | copies / parity | 2 / 5 | 1.10% / 0.046% | 0.0% / 0.0% | 1.0% / 0.0% | 157 / 66 | 37 / 37 | 19.2% | 0 / 0 |
-| bern10-up | L5-pq | copies-3 / parity-3 | 2 / 10 | 0.00% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 66 / 66 | 64 / 64 | 16.4% | 0 / 0 |
-| bern10-up | L5-pq | keyshares-3 / keyshares-parity-3 | 3 / 10 | 0.21% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 67 / 67 | 65 / 65 | 25.0% | 0 / 0 |
+| path | loss | suite | strategies | H / C | unrecoverable (predicted) | > 900 ms | > 3 RTT | p99 | median | mean | rebuilt | failed |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| broadband | bern5 | L1-pq | copies / parity | 2 / 4 | 0.50% / 0.048% | 0.0% / 0.2% | 19.0% / 20.6% | 342 / 349 | 64 / 64 | 73.0 / 73.0 | 8.8% | 0 / 0 |
+| broadband | bern5 | L1-pq | copies-3 / parity-3 | 2 / 6 | 0.02% / 0.000% | 0.0% / 0.0% | 23.8% / 17.4% | 343 / 342 | 64 / 64 | 76.3 / 72.2 | 9.8% | 0 / 0 |
+| broadband | bern5 | L1-pq | keyshares-3 / keyshares-parity-3 | 3 / 6 | 0.75% / 0.009% | 0.0% / 0.0% | 21.4% / 21.0% | 401 / 372 | 65 / 65 | 80.2 / 76.8 | 14.8% | 0 / 0 |
+| broadband | bern5 | L5-pq | copies / parity | 2 / 5 | 0.26% / 0.003% | 1.0% / 0.6% | 26.2% / 27.0% | 2109 / 407 | 66 / 66 | 184.9 / 150.6 | 9.2% | 0 / 0 |
+| broadband | bern5 | L5-pq | copies-3 / parity-3 | 2 / 10 | 0.00% / 0.000% | 0.6% / 0.8% | 26.2% / 28.0% | 407 / 373 | 66 / 66 | 155.6 / 197.2 | 11.6% | 0 / 0 |
+| broadband | bern5 | L5-pq | keyshares-3 / keyshares-parity-3 | 3 / 10 | 0.03% / 0.000% | 1.0% / 1.2% | 30.2% / 30.0% | 5810 / 1913 | 67 / 67 | 207.4 / 173.9 | 13.6% | 0 / 0 |
+| broadband | ge3 | L1-pq | copies / parity | 2 / 4 | 1.80% / 1.792% | 1.0% / 2.2% | 9.0% / 9.8% | 1095 / 1096 | 34 / 34 | 71.2 / 75.2 | 2.0% | 0 / 1 |
+| broadband | ge3 | L1-pq | copies-3 / parity-3 | 2 / 6 | 0.81% / 0.802% | 0.8% / 0.8% | 7.6% / 7.6% | 328 / 716 | 34 / 34 | 58.6 / 60.3 | 2.6% | 0 / 0 |
+| broadband | ge3 | L1-pq | keyshares-3 / keyshares-parity-3 | 3 / 6 | 1.54% / 1.510% | 0.6% / 2.0% | 7.8% / 8.2% | 287 / 1095 | 35 / 35 | 69.6 / 82.0 | 3.2% | 0 / 0 |
+| broadband | ge3 | L5-pq | copies / parity | 2 / 5 | 1.35% / 1.199% | 2.0% / 2.6% | 10.6% / 10.4% | 3125 / 3094 | 37 / 36 | 215.4 / 195.5 | 3.0% | 0 / 1 |
+| broadband | ge3 | L5-pq | copies-3 / parity-3 | 2 / 10 | 0.16% / 0.161% | 2.2% / 1.6% | 7.4% / 7.8% | 1126 / 1403 | 37 / 37 | 157.7 / 205.9 | 2.6% | 0 / 0 |
+| broadband | ge3 | L5-pq | keyshares-3 / keyshares-parity-3 | 3 / 10 | 0.38% / 0.307% | 2.0% / 0.8% | 9.0% / 7.2% | 1630 / 303 | 37 / 37 | 82.9 / 63.8 | 2.4% | 0 / 0 |
+| broadband | bern10-up | L1-pq | copies / parity | 2 / 4 | 1.99% / 0.370% | 0.0% / 0.0% | 1.6% / 0.0% | 127 / 64 | 34 / 34 | 37.9 / 35.6 | 18.8% | 0 / 0 |
+| broadband | bern10-up | L1-pq | copies-3 / parity-3 | 2 / 6 | 0.20% / 0.006% | 0.0% / 0.0% | 0.2% / 0.0% | 65 / 65 | 35 / 35 | 48.6 / 48.5 | 19.6% | 0 / 0 |
+| broadband | bern10-up | L1-pq | keyshares-3 / keyshares-parity-3 | 3 / 6 | 2.97% / 0.127% | 0.0% / 0.2% | 2.6% / 0.2% | 143 / 65 | 35 / 35 | 51.5 / 49.6 | 24.6% | 0 / 0 |
+| broadband | bern10-up | L5-pq | copies / parity | 2 / 5 | 1.10% / 0.046% | 0.0% / 0.0% | 1.0% / 0.0% | 157 / 66 | 37 / 37 | 48.9 / 48.0 | 19.2% | 0 / 0 |
+| broadband | bern10-up | L5-pq | copies-3 / parity-3 | 2 / 10 | 0.00% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 66 / 66 | 64 / 64 | 54.9 / 55.8 | 16.4% | 0 / 0 |
+| broadband | bern10-up | L5-pq | keyshares-3 / keyshares-parity-3 | 3 / 10 | 0.21% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 67 / 67 | 65 / 65 | 56.1 / 56.0 | 25.0% | 0 / 0 |
+
+## first-flight-parity-paths
+
+Copies against parity datagrams (the same number), each pair copies / parity: the ClientHello's datagrams and the first flight's (H / C); the predicted share of first flights from which the ClientHello cannot be completed (computed from the uplink's loss); handshakes over 900 ms (a probe timeout) or failed; handshakes over three round trips or failed (with loss on the uplink only, the ClientHello's repairs); the handshake's 99th percentile and median and the mean of completed handshakes (ms); parity runs in which the server rebuilt a ClientHello datagram; failed runs.
+
+| path | loss | suite | strategies | H / C | unrecoverable (predicted) | > 900 ms | > 3 RTT | p99 | median | mean | rebuilt | failed |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| lte | bern10-up | L1-pq | copies / parity | 2 / 4 | 1.99% / 0.370% | 0.0% / 0.0% | 2.2% / 0.2% | 364 / 149 | 86 / 86 | 94.3 / 91.0 | 20.6% | 0 / 0 |
+| lte | bern10-up | L1-pq | copies-3 / parity-3 | 2 / 6 | 0.20% / 0.006% | 0.0% / 0.0% | 0.0% / 0.0% | 151 / 151 | 87 / 145 | 115.3 / 116.9 | 19.6% | 0 / 0 |
+| lte | bern10-up | L1-pq | keyshares-3 / keyshares-parity-3 | 3 / 6 | 2.97% / 0.127% | 0.0% / 0.2% | 2.6% / 0.2% | 339 / 152 | 87 / 87 | 121.1 / 121.7 | 28.2% | 0 / 0 |
+| lte | bern10-up | L5-pq | copies / parity | 2 / 5 | 1.10% / 0.046% | 0.0% / 0.0% | 1.0% / 0.0% | 366 / 155 | 98 / 98 | 121.1 / 119.8 | 18.0% | 0 / 0 |
+| lte | bern10-up | L5-pq | copies-3 / parity-3 | 2 / 10 | 0.00% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 155 / 153 | 147 / 147 | 129.0 / 130.6 | 18.0% | 0 / 0 |
+| lte | bern10-up | L5-pq | keyshares-3 / keyshares-parity-3 | 3 / 10 | 0.21% / 0.000% | 0.0% / 0.0% | 0.4% / 0.0% | 157 / 153 | 148 / 148 | 131.6 / 129.9 | 23.2% | 0 / 0 |
+| lte | bern5-up | L1-pq | copies / parity | 2 / 4 | 0.50% / 0.048% | 0.0% / 0.0% | 0.2% / 0.0% | 148 / 148 | 86 / 86 | 87.1 / 86.7 | 8.0% | 0 / 0 |
+| lte | bern5-up | L1-pq | copies-3 / parity-3 | 2 / 6 | 0.02% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 148 / 149 | 86 / 86 | 102.9 / 102.4 | 9.0% | 0 / 0 |
+| lte | bern5-up | L1-pq | keyshares-3 / keyshares-parity-3 | 3 / 6 | 0.75% / 0.009% | 0.0% / 0.0% | 0.6% / 0.0% | 150 / 149 | 87 / 87 | 102.9 / 102.7 | 14.2% | 0 / 0 |
+| lte | bern5-up | L5-pq | copies / parity | 2 / 5 | 0.26% / 0.003% | 0.0% / 0.0% | 0.4% / 0.0% | 155 / 155 | 97 / 97 | 111.3 / 112.2 | 12.4% | 0 / 0 |
+| lte | bern5-up | L5-pq | copies-3 / parity-3 | 2 / 10 | 0.00% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 152 / 151 | 98 / 98 | 117.4 / 117.8 | 8.2% | 0 / 0 |
+| lte | bern5-up | L5-pq | keyshares-3 / keyshares-parity-3 | 3 / 10 | 0.03% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 153 / 153 | 99 / 98 | 119.4 / 115.7 | 14.4% | 0 / 0 |
+| longhaul | bern10-up | L1-pq | copies / parity | 2 / 4 | 1.99% / 0.370% | 0.2% / 0.2% | 3.0% / 0.2% | 806 / 403 | 203 / 203 | 226.2 / 213.0 | 17.0% | 0 / 0 |
+| longhaul | bern10-up | L1-pq | copies-3 / parity-3 | 2 / 6 | 0.20% / 0.006% | 0.2% / 0.0% | 0.2% / 0.0% | 403 / 403 | 204 / 204 | 300.1 / 297.8 | 17.6% | 0 / 0 |
+| longhaul | bern10-up | L1-pq | keyshares-3 / keyshares-parity-3 | 3 / 6 | 2.97% / 0.127% | 1.4% / 0.0% | 2.8% / 0.0% | 1005 / 404 | 402 / 204 | 321.8 / 286.8 | 23.6% | 0 / 0 |
+| longhaul | bern10-up | L5-pq | copies / parity | 2 / 5 | 1.10% / 0.046% | 0.8% / 0.0% | 0.8% / 0.0% | 406 / 405 | 206 / 206 | 289.3 / 292.8 | 23.0% | 0 / 0 |
+| longhaul | bern10-up | L5-pq | copies-3 / parity-3 | 2 / 10 | 0.00% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 405 / 405 | 403 / 403 | 337.5 / 332.4 | 17.2% | 0 / 0 |
+| longhaul | bern10-up | L5-pq | keyshares-3 / keyshares-parity-3 | 3 / 10 | 0.21% / 0.000% | 0.4% / 0.0% | 0.4% / 0.0% | 405 / 405 | 403 / 403 | 334.6 / 333.3 | 28.8% | 0 / 0 |
+| longhaul | bern5-up | L1-pq | copies / parity | 2 / 4 | 0.50% / 0.048% | 0.2% / 0.0% | 0.6% / 0.0% | 403 / 205 | 203 / 203 | 210.6 / 205.0 | 9.8% | 0 / 0 |
+| longhaul | bern5-up | L1-pq | copies-3 / parity-3 | 2 / 6 | 0.02% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 403 / 403 | 203 / 203 | 258.3 / 258.0 | 11.0% | 0 / 0 |
+| longhaul | bern5-up | L1-pq | keyshares-3 / keyshares-parity-3 | 3 / 6 | 0.75% / 0.009% | 0.6% / 0.0% | 0.6% / 0.0% | 403 / 403 | 204 / 204 | 254.6 / 262.9 | 16.8% | 0 / 0 |
+| longhaul | bern5-up | L5-pq | copies / parity | 2 / 5 | 0.26% / 0.003% | 0.0% / 0.0% | 0.0% / 0.0% | 405 / 405 | 206 / 206 | 251.6 / 252.4 | 11.0% | 0 / 0 |
+| longhaul | bern5-up | L5-pq | copies-3 / parity-3 | 2 / 10 | 0.00% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 405 / 405 | 206 / 206 | 288.7 / 288.8 | 11.6% | 0 / 0 |
+| longhaul | bern5-up | L5-pq | keyshares-3 / keyshares-parity-3 | 3 / 10 | 0.03% / 0.000% | 0.0% / 0.0% | 0.0% / 0.0% | 405 / 405 | 206 / 206 | 285.0 / 284.9 | 12.0% | 0 / 0 |
 
 ## stall-fix
 

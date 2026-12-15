@@ -163,6 +163,7 @@ Each direction loses packets independently. The loss models are:
 | bern10 | 10% | random, stress case |
 | ge1, ge3 | 1%, 3% | bursty: a Gilbert model that loses everything in its bad state; bursts of 3 packets on average (our choice), counted in packets, not time |
 | bern10-up | 10% on the uplink only | random; the server's packets all arrive, so the first flight's losses show alone (`first-flight-parity`) |
+| bern5-up | 5% on the uplink only | the same at half the rate (`first-flight-parity-paths`) |
 
 - **Why 0–5% plus a 10% stress case:** most connections see under 1% loss,
   Google measured 2.5% retransmissions on average, and Paquin et al. found a
@@ -425,6 +426,7 @@ the two sets compare directly.
 | `cc` | CUBIC against BBRv2 | L1-classical, L1-pq, L5-pq | broadband, lte, slow4g, longhaul | none | strict, lax, padded, each with BBRv2 | 100 (35 KB), 40 (1 MB) | 10,080 |
 | `cpu` | The handshake's CPU time, client and server | 14, classical and PQ, MTC | lan | none | lax, client and server pinned to a core each | 500 | 7,000 |
 | `first-flight-parity` | Parity datagrams of an erasure code instead of copies | L1-pq, L5-pq | broadband | bern10-up, bern5, ge3 | copies, parity, copies-3, parity-3, keyshares-3, keyshares-parity-3 | 500 | 18,000 |
+| `first-flight-parity-paths` | The same on longer paths, at two rates of uplink loss | L1-pq, L5-pq | lte, longhaul | bern5-up, bern10-up | as `first-flight-parity` | 500 | 24,000 |
 | `ngtcp2` | Does another QUIC stack's server take the same round trips? | the five of `knobs` | broadband, lte, slow4g, longhaul | none | strict (quiche), ngtcp2, ngtcp2-padded-3, ngtcp2-retry | 100 | 8,000 |
 | `ngtcp2-loss` | Does it stall under loss as quiche does? | L1-pq, L3-pq, L5-pq (bare chains) | wan-50ms | bern5, bern10 | strict (quiche), ngtcp2 | 600 | 7,200 |
 
@@ -657,6 +659,8 @@ cd benchmarks/pq-tls
 ./run.py bottleneck-competing                    # about an hour
 ./run.py cpu                                     # on an idle machine
 ./run.py first-flight-parity                     # about an hour
+./run.py first-flight-parity-paths               # about 3 hours
+(cd harness && cargo test --release decoder_timing -- --ignored --nocapture)
 work/ngtcp2/build.sh                             # ngtcp2's server
 ./run.py ngtcp2 ngtcp2-loss                      # about 2 hours
 ./model.py cells && ./model.py validate          # the round-trip model
@@ -1864,6 +1868,59 @@ loss alone:
   exactly (L5-pq at factor 3, 10 datagrams), a lost datagram of either
   kind leaves the server short, and the median handshake was 2 round
   trips (64 ms) with copies and with parity alike.
+
+#### On LTE and long-haul, at 5% and 10% uplink loss
+
+`first-flight-parity-paths` (the same six pairs and WebPKI chains, lte
+and longhaul, bern5-up and bern10-up, 500 runs per cell, 24,000 runs, none
+failed). Runs over 3 round trips or failed, against the count computed
+from the loss alone (six configurations, 3,000 first flights per path and
+rate):
+
+| Path | Loss | copies: measured (computed) | parity: measured (computed) |
+|---|---|---|---|
+| broadband (above) | bern10-up | 27 (32) | 1 (3) |
+| lte | bern10-up | 31 (32) | 2 (3) |
+| longhaul | bern10-up | 36 (32) | 1 (3) |
+| lte | bern5-up | 6 (8) | 0 (0.3) |
+| longhaul | bern5-up | 6 (8) | 0 (0.3) |
+
+- **The path does not change what parity repairs.** With loss on the
+  uplink only, whether the first flight completes depends on the loss
+  alone; over the three paths at 10%, copies left 94 of 9,000 ClientHellos
+  incomplete (computed 97) and parity 4 (computed 8).
+- **These are the slowest handshakes.** At 10%, parity cut the 99th
+  percentile of L1-pq at factor 6 from 127 / 364 / 806 ms to 64 / 149 /
+  403 ms (broadband / lte / longhaul), and with three key shares from
+  143 / 339 / 1,005 ms to 65 / 152 / 404 ms. L5-pq at factor 6 went from
+  157 / 366 / 406 ms to 66 / 155 / 405 ms: on longhaul under 1% of its
+  first flights stayed incomplete with copies, so its 99th percentile was
+  not one of them.
+- **The means move little.** Over the 30 cells with uplink loss
+  (broadband's six and these 24), the mean handshake fell by more than its
+  95% interval in five, by 3-11% (most: longhaul, three key shares,
+  321.8 → 286.8 ms), and rose in none. The broadband 4% with three key
+  shares above is within its interval (±9%).
+- **The decoder rebuilt datagrams in 1,966 of the 12,000 parity runs; all
+  completed, none over 3 round trips.** Over both experiments, a rebuild
+  was needed in 18.8% of the parity runs with a two-datagram ClientHello
+  at 10% uplink loss (computed 19%) and 25.6% with three (27.1%); in this
+  experiment at 5%, 10.1% and 14.3% (computed 9.8% and 14.3%).
+- **A flight sized exactly still loses its budget with any datagram**: at
+  factor 3 with L5-pq (10 datagrams), the median handshake at 10% took 2
+  round trips with copies and parity alike on lte (147 ms) and longhaul
+  (403 ms), and 1 at 5%.
+
+#### The decoder's cost
+
+`harness/src/parity.rs`, test `decoder_timing` (ignored by default; run
+with `cargo test --release decoder_timing -- --ignored --nocapture`):
+median of 2,000 runs over real quiche ClientHellos, key derivation and
+packet authentication included. Encoding one parity datagram took
+8.3-9.7 µs; a decoder pass over a first flight that lost nothing,
+6.8-8.2 µs; rebuilding two lost datagrams, 17.0-18.1 µs; three,
+27.1-27.6 µs. That is 1-3% of a PQ handshake's server CPU (850-1,267 µs,
+[Server CPU per handshake](#server-cpu-per-handshake)).
 
 ### Another QUIC stack: ngtcp2's server
 
