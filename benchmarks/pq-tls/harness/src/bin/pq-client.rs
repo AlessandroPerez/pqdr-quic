@@ -307,6 +307,7 @@ fn main() {
         knobs.pacing,
         &mut paced,
         Some(&mut first_flight),
+        knobs.fill_first,
     );
 
     // With a resumed session and early data, the request follows the
@@ -329,6 +330,7 @@ fn main() {
             knobs.pacing,
             &mut paced,
             Some(&mut first_flight),
+            knobs.fill_first,
         );
     }
 
@@ -495,6 +497,7 @@ fn main() {
             knobs.pacing,
             &mut paced,
             None,
+            false,
         );
         pad(
             &conn,
@@ -583,7 +586,7 @@ fn request(url: &url::Url) -> Vec<quiche::h3::Header> {
 fn flush(
     conn: &mut quiche::Connection, socket: &mio::net::UdpSocket, out: &mut [u8],
     udp: &mut UdpCounts, pacing: bool, paced: &mut Option<Paced>,
-    mut record: Option<&mut Vec<Vec<u8>>>,
+    mut record: Option<&mut Vec<Vec<u8>>>, hold: bool,
 ) {
     if let Some(p) = paced.as_ref() {
         if !p.is_due() {
@@ -608,6 +611,12 @@ fn flush(
 
         if let Some(record) = record.as_mut() {
             record.push(out[..write].to_vec());
+
+            // With --order fill-first, pad() sends the first flight after
+            // its padding.
+            if hold {
+                continue;
+            }
         }
 
         if Paced::must_wait(pacing, send_info.at) {
@@ -643,6 +652,10 @@ fn flush(
 /// With `--pad-with parity`, they are parity datagrams of an erasure code
 /// over the first flight's datagrams (parity.rs), from which a server that
 /// decodes rebuilds the ClientHello out of any of them.
+///
+/// With `--order fill-first`, flush() has held the first flight's own
+/// datagrams back, and they follow the padding, as if every padding datagram
+/// had overtaken them on the path.
 fn pad(
     conn: &quiche::Connection, socket: &mio::net::UdpSocket, to: net::SocketAddr,
     udp: &mut UdpCounts, paced: &Option<Paced>, knobs: &Knobs,
@@ -652,23 +665,37 @@ fn pad(
     let target = knobs.pad.max(knobs.min_copies * n);
     let copies = knobs.pad_with == PadWith::Copies || knobs.min_copies > 1;
 
+    // The j-th padding datagram.
+    let fill = |j: usize| {
+        if knobs.pad_with == PadWith::Parity && n > 0 {
+            parity::encode(first_flight, j).unwrap_or_else(|e| {
+                eprintln!("parity: {e}");
+                std::process::exit(1);
+            })
+        } else if copies && n > 0 {
+            first_flight[j % n].clone()
+        } else {
+            junk_handshake_packet(&conn.destination_id(), &conn.source_id())
+        }
+    };
+
+    if knobs.fill_first {
+        if udp.sent_datagrams == 0 && udp.recv_datagrams == 0 {
+            for j in 0..target.saturating_sub(n) {
+                send(socket, &fill(j), to, udp);
+            }
+            for d in first_flight {
+                send(socket, d, to, udp);
+            }
+        }
+        return;
+    }
+
     while udp.sent_datagrams < target &&
         udp.recv_datagrams == 0 &&
         paced.is_none()
     {
-        let dgram = if knobs.pad_with == PadWith::Parity && n > 0 {
-            parity::encode(first_flight, udp.sent_datagrams - n).unwrap_or_else(
-                |e| {
-                    eprintln!("parity: {e}");
-                    std::process::exit(1);
-                },
-            )
-        } else if copies && n > 0 {
-            first_flight[(udp.sent_datagrams - n) % n].clone()
-        } else {
-            junk_handshake_packet(&conn.destination_id(), &conn.source_id())
-        };
-        send(socket, &dgram, to, udp);
+        send(socket, &fill(udp.sent_datagrams - n), to, udp);
     }
 }
 

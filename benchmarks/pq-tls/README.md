@@ -427,6 +427,7 @@ the two sets compare directly.
 | `cpu` | The handshake's CPU time, client and server | 14, classical and PQ, MTC | lan | none | lax, client and server pinned to a core each | 500 | 7,000 |
 | `first-flight-parity` | Parity datagrams of an erasure code instead of copies | L1-pq, L5-pq | broadband | bern10-up, bern5, ge3 | copies, parity, copies-3, parity-3, keyshares-3, keyshares-parity-3 | 500 | 18,000 |
 | `first-flight-parity-paths` | The same on longer paths, at two rates of uplink loss | L1-pq, L5-pq | lte, longhaul | bern5-up, bern10-up | as `first-flight-parity` | 500 | 24,000 |
+| `parity-interop` | Parity at servers without a decoder, and parity that overtakes the ClientHello | L1-pq, L3-pq, L5-pq | lte, longhaul | none | parity-3, parity-3-first, parity-3-nodec, parity-3-nodec-first, ngtcp2-padded-3, ngtcp2-parity-3, ngtcp2-parity-3-first | 100 | 4,200 |
 | `ngtcp2` | Does another QUIC stack's server take the same round trips? | the five of `knobs` | broadband, lte, slow4g, longhaul | none | strict (quiche), ngtcp2, ngtcp2-padded-3, ngtcp2-retry | 100 | 8,000 |
 | `ngtcp2-loss` | Does it stall under loss as quiche does? | L1-pq, L3-pq, L5-pq (bare chains) | wan-50ms | bern5, bern10 | strict (quiche), ngtcp2 | 600 | 7,200 |
 
@@ -453,6 +454,11 @@ the two sets compare directly.
   datagrams go first and unchanged, so the server starts at once; from
   any H of the first flight's datagrams (H: the ClientHello's), the server
   rebuilds the ClientHello. Copies need a copy of each lost datagram.
+- `parity-3-first`, `parity-3-nodec`, `parity-3-nodec-first`,
+  `ngtcp2-parity-3`, `ngtcp2-parity-3-first`: `parity-3` at a quiche
+  server without the decoder (`-nodec`) or at ngtcp2's, and with every
+  parity datagram sent before the ClientHello's own (`-first`), the worst
+  case of reordering on the path (`parity-interop`).
 
 **Another QUIC stack.** The same client (quiche) against ngtcp2's
 example server, `osslserver` from ngtcp2 1.26.0, unmodified, with
@@ -483,7 +489,7 @@ there, and a server that does not decode counts it toward the
 amplification limit and drops it as undecryptable, as it does the
 padding. The decoder sits in `pq-server` in front of the unmodified quiche
 (enabled by `--pad-with parity`, as a server that had announced it would
-decode). It identifies the ClientHello datagrams by their packet numbers,
+decode, unless `--decoder off`). It identifies the ClientHello datagrams by their packet numbers,
 read with the Initial keys every server derives from the client's DCID,
 holds parity datagrams back only while the ClientHello is incomplete, and
 hands quiche the rebuilt datagrams in their place, so quiche counts
@@ -660,6 +666,7 @@ cd benchmarks/pq-tls
 ./run.py cpu                                     # on an idle machine
 ./run.py first-flight-parity                     # about an hour
 ./run.py first-flight-parity-paths               # about 3 hours
+./run.py parity-interop                          # about an hour
 (cd harness && cargo test --release decoder_timing -- --ignored --nocapture)
 work/ngtcp2/build.sh                             # ngtcp2's server
 ./run.py ngtcp2 ngtcp2-loss                      # about 2 hours
@@ -795,8 +802,10 @@ operations in the same BoringSSL (see [On lan](#on-lan-the-cryptography)).
     reports how far it got: handshake, bytes received, probe timeouts, lost
     packets, and the connection's state and error codes. Such runs count as
     failed.
-  - Added for the open questions: `--pad-with junk|copies` and
-    `--min-copies N` (what pads the first flight), `--key-shares LIST`
+  - Added for the open questions: `--pad-with junk|copies|parity`,
+    `--min-copies N` and `--order ch-first|fill-first` (what pads the
+    first flight, and whether the padding goes first), `--decoder on|off`
+    (server: decode parity), `--key-shares LIST`
     (key shares beyond the first group, set from BoringSSL's
     handshake-start callback), `--compress none|brotli|zlib` (both ends),
     `--cc NAME` (quiche's congestion control), `--session-in/--session-out
@@ -1921,6 +1930,41 @@ packet authentication included. Encoding one parity datagram took
 6.8-8.2 µs; rebuilding two lost datagrams, 17.0-18.1 µs; three,
 27.1-27.6 µs. That is 1-3% of a PQ handshake's server CPU (850-1,267 µs,
 [Server CPU per handshake](#server-cpu-per-handshake)).
+
+#### Servers without a decoder, and parity that overtakes the ClientHello
+
+`parity-interop` (WebPKI chains, lte and longhaul, no loss, 1 KB
+responses, 100 runs per cell; none of the 4,200 runs failed): `parity-3`
+at the decoding quiche server, at a quiche server without the decoder
+(`--decoder off`) and at ngtcp2's, each with the parity datagrams after the
+ClientHello's own and, the worst case of reordering on the path, all
+before them (`--order fill-first`). Median handshake in round trips of the
+path (lte / longhaul):
+
+| Server | Parity | L1-pq | L3-pq | L5-pq |
+|---|---|---|---|---|
+| quiche, decoder | after | 1.23 / 1.02 | 1.29 / 1.02 | 1.39 / 1.03 |
+| quiche, decoder | before | 1.23 / 1.02 | 1.30 / 1.02 | 1.39 / 1.03 |
+| quiche, no decoder | after | 1.23 / 1.02 | 1.29 / 1.02 | 1.39 / 1.03 |
+| quiche, no decoder | before | 2.23 / 2.02 | 2.31 / 2.02 | 2.44 / 2.03 |
+| ngtcp2, padding (`ngtcp2-padded-3`) | after | 2.20 / 2.10 | 2.26 / 2.10 | 2.52 / 2.36 |
+| ngtcp2 | after | 2.19 / 2.10 | 2.27 / 2.10 | 2.52 / 2.36 |
+| ngtcp2 | before | 2.24 / 2.02 | 3.17 / 3.02 | 3.34 / 3.17 |
+
+- **Behind the ClientHello, a server without a decoder counts parity as
+  padding.** quiche without the decoder took the decoding server's single
+  round trip; ngtcp2 matched its padded handshakes within 1 ms (two round
+  trips, for its window of 12,000 bytes).
+- **Ahead of the ClientHello, it drops them** (RFC 9000, section 5.2.2:
+  a Handshake packet that matches no connection is ignored): quiche
+  without the decoder took two round trips at every level, ngtcp2 three
+  for L3-pq and L5-pq (L1-pq's two are its window's anyway).
+- **The decoder holds them**, and rebuilt the ClientHello from the parity
+  alone, before the ClientHello's own datagrams arrived, in all 600 runs;
+  one round trip, as in order. A rebuilt packet must authenticate with the
+  Initial keys, so this is no more than an Initial would cause. The
+  decoder holds at most 16 parity datagrams per connection ID; it does
+  not expire them.
 
 ### Another QUIC stack: ngtcp2's server
 

@@ -133,6 +133,15 @@ pub struct Knobs {
     /// times (1: once), as copies counted in `pad`.
     pub min_copies: usize,
 
+    /// Client only: send the padding datagrams before the first flight's own,
+    /// as if every one of them overtook the ClientHello on the path.
+    pub fill_first: bool,
+
+    /// Server only: with `pad_with` parity, decode it (otherwise the parity
+    /// datagrams reach quiche as they arrive, as at a server without a
+    /// decoder).
+    pub decoder: bool,
+
     /// Congestion control algorithm, by quiche's name for it.
     pub cc: String,
 
@@ -157,6 +166,11 @@ pub const KNOB_USAGE: &str =
                        ClientHello datagram from them [default: junk]
   --min-copies N       Client: send each first-flight datagram at least N
                        times, padding with copies [default: 1]
+  --order ch-first|fill-first
+                       Client: send the padding after the first flight's
+                       own datagrams, or before them [default: ch-first]
+  --decoder on|off     Server, with --pad-with parity: decode it
+                       [default: on]
   --cc NAME            Congestion control: cubic, reno, bbr2_gcongestion
                        [default: cubic]
   --retry on|off       Server: validate new clients with a Retry [default: off]";
@@ -189,6 +203,24 @@ impl Knobs {
                 },
             },
             min_copies: args.number("min-copies", 1),
+            fill_first: match args.get("order").unwrap_or("ch-first") {
+                "ch-first" => false,
+                "fill-first" => true,
+                v => {
+                    eprintln!(
+                        "--order: expected ch-first or fill-first, not {v}"
+                    );
+                    std::process::exit(2);
+                },
+            },
+            decoder: match args.get("decoder").unwrap_or("on") {
+                "on" => true,
+                "off" => false,
+                v => {
+                    eprintln!("--decoder: expected on or off, not {v}");
+                    std::process::exit(2);
+                },
+            },
             cc: args.get("cc").unwrap_or("cubic").to_string(),
             retry: match args.get("retry").unwrap_or("off") {
                 "on" => true,

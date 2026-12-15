@@ -156,8 +156,8 @@ fn main() {
 
     // With --pad-with parity, the server decodes: a lost ClientHello datagram
     // is rebuilt from the parity datagrams of the client's first flight.
-    let mut decoder =
-        (knobs.pad_with == PadWith::Parity).then(parity::Decoder::new);
+    let mut decoder = (knobs.pad_with == PadWith::Parity && knobs.decoder)
+        .then(parity::Decoder::new);
 
     loop {
         let timeout = clients

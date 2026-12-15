@@ -452,6 +452,11 @@ impl Decoder {
                 return vec![d.to_vec()];
             }
             flight.h = Some(h);
+            // A first flight that complies with RFC 9002's initial window
+            // has at most 10 datagrams: hold no more than MAX_PARITY.
+            if flight.parity.len() >= MAX_PARITY {
+                return vec![d.to_vec()];
+            }
             flight.parity.push(d.to_vec());
         } else {
             out.push(d.to_vec());

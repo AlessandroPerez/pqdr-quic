@@ -201,7 +201,14 @@ DEFAULT_KNOBS = {"amp": 3, "cwnd": 10, "payload": 1350, "irtt": 333,
                  # "amp", "cwnd", "payload", "irtt" and "pacing" do not
                  # apply to it; "retry" and "cc" do, and the client's
                  # knobs ("pad", "pad_with", ...) are unchanged.
-                 "server": "quiche"}
+                 "server": "quiche",
+                 # "fill-first": the client sends its padding before the
+                 # first flight's own datagrams, as if each had overtaken
+                 # the ClientHello on the path.
+                 "order": "ch-first",
+                 # "off": a quiche server that does not decode parity
+                 # (its datagrams reach quiche as they arrive).
+                 "decoder": "on"}
 
 # ngtcp2's example server, built by work/ngtcp2/build.sh (README, "Another
 # QUIC stack").
@@ -298,6 +305,13 @@ FIRST_FLIGHT = {
                  "min_copies": 2},
     "keyshares-parity-3": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
                            "key_shares": "all"},
+    "parity-3-first": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
+                       "min_copies": 2, "order": "fill-first"},
+    "parity-3-nodec": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
+                       "min_copies": 2, "decoder": "off"},
+    "parity-3-nodec-first": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
+                             "min_copies": 2, "decoder": "off",
+                             "order": "fill-first"},
 }
 
 # The first-flight strategies again, over chains that the server shrinks.
@@ -329,6 +343,13 @@ OTHER_STACKS = {
     "ngtcp2": {"server": "ngtcp2"},
     "ngtcp2-padded-3": {"server": "ngtcp2", "pad": "auto"},
     "ngtcp2-retry": {"server": "ngtcp2", "retry": "on"},
+    # Parity datagrams at servers that do not decode them (quiche without
+    # the decoder, ngtcp2), and sent ahead of the ClientHello.
+    "ngtcp2-parity-3": {"server": "ngtcp2", "pad": "auto",
+                        "pad_with": "parity", "min_copies": 2},
+    "ngtcp2-parity-3-first": {"server": "ngtcp2", "pad": "auto",
+                              "pad_with": "parity", "min_copies": 2,
+                              "order": "fill-first"},
 }
 
 
@@ -597,6 +618,20 @@ EXPERIMENTS = {
         "knobs": ["strict", "ngtcp2", "ngtcp2-padded-3", "ngtcp2-retry"],
         "chain": "webpki",
     },
+    # What a server that does not decode makes of parity datagrams (quiche
+    # without the decoder, ngtcp2), and what parity that overtakes the
+    # ClientHello earns at each: every parity datagram sent first, the
+    # worst case of reordering on the path.
+    "parity-interop": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["parity-3", "parity-3-first", "parity-3-nodec",
+                  "parity-3-nodec-first", "ngtcp2-padded-3",
+                  "ngtcp2-parity-3", "ngtcp2-parity-3-first"],
+        "chain": "webpki",
+    },
     # Does ngtcp2's server stall under loss as quiche's does (stall,
     # stall-fix)? The same cells as stall-fix.
     "ngtcp2-loss": {
@@ -755,6 +790,8 @@ CSV_FIELDS = [
     "resume",
     "key_shares",
     "server",
+    "order",
+    "decoder",
     "size",
     "size_bytes",
     "rep",
@@ -973,6 +1010,8 @@ def knob_args(knobs):
         "--min-copies", str(knobs["min_copies"]),
         "--cc", knobs["cc"],
         "--compress", knobs["compress"],
+        "--order", knobs["order"],
+        "--decoder", knobs["decoder"],
     ]
 
 
@@ -1057,10 +1096,9 @@ class Bench:
     def start_ngtcp2_server(self, port, cert, chain, knobs):
         if not NGTCP2_SERVER.exists():
             sys.exit(f"{NGTCP2_SERVER} not found: run work/ngtcp2/build.sh")
-        if (knobs["compress"] != "none" or knobs["resume"] != "off"
-                or knobs["pad_with"] == "parity"):
-            sys.exit("the ngtcp2 server supports none of compress, resume "
-                     "and parity here")
+        if knobs["compress"] != "none" or knobs["resume"] != "off":
+            sys.exit("the ngtcp2 server supports neither compress nor "
+                     "resume here")
         cmd = self.net.server_prefix() + [
             *self.pin("server"),
             str(NGTCP2_SERVER),
