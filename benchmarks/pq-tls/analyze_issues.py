@@ -47,7 +47,8 @@ KNOB_ORDER = ["strict", "lax", "padded", "padded-3", "hinted-3", "copies",
               "keyshares-parity-3", "token", "retry"]
 NETWORKS = analyze.NETWORK_ORDER
 SUITES = analyze.SUITE_ORDER + ["L1-pq-mixed", "L1-pq-mtc", "L5-pq-mtc"]
-LOSSES = analyze.LOSS_ORDER + ["ge3-b2", "ge3-b6", "ge3-b10", "bern10-up"]
+LOSSES = analyze.LOSS_ORDER + ["ge3-b2", "ge3-b6", "ge3-b10", "bern1-up",
+                              "bern5-up", "bern10-up"]
 BOTTLENECKS = ["deep", "bdp1", "bdp05", "fq_codel", "cake"]
 
 
@@ -685,6 +686,58 @@ def other_stack(rows):
             analyze.table(["network", "suite"] + OTHER_STACK_KNOBS, body))
 
 
+def round_trips(r):
+    """A run's handshake in round trips of the path, less the time to send
+    its flights at the path's rates (as model.py validate counts them)."""
+    flight = float(r["hs_recv_udp_bytes"])
+    first = model.first_flight_bytes(r)
+    serial = model.predicted_ms(r, 0, flight, first)
+    return round((float(r["handshake_ms"]) - serial) /
+                 float(r["path_rtt_ms"]))
+
+
+WINDOW_KNOBS = ["strict", "token", "iw30", "token-iw30", "padded-3"]
+
+
+def window_only(rows):
+    """Each lever alone: the 30-packet window without padding (iw30), with a
+    token (token-iw30), against strict, token and padded-3."""
+    def cell(rs):
+        done = ok(rs)
+        if not done:
+            return "–"
+        return (f"{statistics.median_low(round_trips(r) for r in done)} "
+                f"({len(rs)}" + (f", {failed(rs)} failed)" if failed(rs)
+                                 else ")"))
+    return ("## The window without padding, and with a token\n\n"
+            "`window-only` (WebPKI chains, longhaul, no loss, 1 KB): median "
+            "handshake in round trips of the path (runs).\n\n" +
+            pivot(rows, ["network", "suite"], "knobs", cell,
+                  cols=WINDOW_KNOBS))
+
+
+SPARE_KNOBS = ["parity-3", "parity-3-s1", "parity-3-s2"]
+
+
+def parity_spare(rows):
+    """parity-3 with 0, 1 and 2 datagrams more than the flight needs, under
+    loss on the uplink: the share of handshakes that took one round trip."""
+    def cell(rs):
+        if not rs:
+            return "–"
+        one = sum(r["ok"] == "1" and round_trips(r) <= 1 for r in rs)
+        lo, hi = analyze.wilson(one, len(rs))
+        return (f"{100 * one / len(rs):.1f}% [{100 * lo:.1f}, "
+                f"{100 * hi:.1f}]" + (f", {failed(rs)} failed"
+                                      if failed(rs) else ""))
+    return ("## Spare datagrams\n\n`parity-spare` (WebPKI chains, 1 KB, "
+            "loss on the uplink only): the share of handshakes that took one "
+            "round trip [95% Wilson interval], with the first flight sized "
+            "exactly (`parity-3`) and with one or two datagrams more.\n\n" +
+            pivot(rows, ["network", "loss_model", "suite"], "knobs", cell,
+                  cols=SPARE_KNOBS))
+
+
 REPORTS = {
     "amplification": amplification,
     "kernel-check": kernel_check,
@@ -710,6 +763,8 @@ REPORTS = {
     "ngtcp2-loss": lambda rows: stall_fix(
         rows, "ngtcp2-loss", "quiche's server (strict) against ngtcp2's "
         "(unmodified, its defaults)"),
+    "window-only": window_only,
+    "parity-spare": parity_spare,
 }
 
 

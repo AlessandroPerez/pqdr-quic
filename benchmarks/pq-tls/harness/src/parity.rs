@@ -41,7 +41,10 @@
 //! A parity datagram is as long as a source datagram (1200 bytes) and has the
 //! form of a long-header Handshake packet. A client has no Handshake keys in
 //! its first flight, so no genuine Handshake packet can be there; a server
-//! that does not decode drops it as undecryptable:
+//! that does not decode drops it as undecryptable. Later, a client's genuine
+//! Handshake packets are addressed to the connection ID the server chose,
+//! which the server keeps from the decoder, and are shorter than a
+//! ClientHello datagram:
 //!
 //! ```text
 //! byte 0            0xe0 | j, the parity datagram's index (0-15)
@@ -64,6 +67,9 @@
 //! removing header protection, as a decoder inside a QUIC stack would.
 
 use std::collections::HashMap;
+use std::collections::VecDeque;
+use std::time::Duration;
+use std::time::Instant;
 
 /// Source datagrams (ClientHello datagrams) a parity datagram can cover.
 pub const MAX_SOURCES: usize = 4;
@@ -72,6 +78,10 @@ pub const MAX_SOURCES: usize = 4;
 pub const MAX_PARITY: usize = 16;
 
 const META_MAGIC: u8 = 0xa0;
+
+/// The shortest datagram that can carry a ClientHello (RFC 9000, 14.1), and
+/// so the shortest parity datagram.
+const MIN_DATAGRAM: usize = 1200;
 
 /// QUIC v1's Initial salt (RFC 9001, section 5.2).
 const INITIAL_SALT_V1: [u8; 20] = [
@@ -312,7 +322,8 @@ fn read_initial(d: &[u8], keys: &InitialKeys) -> Option<Initial> {
 
 /// Parity datagram `j` of a first flight whose ClientHello datagrams are
 /// `sources`, in the order sent. Fails if the sources are not the plain
-/// Initial datagrams the code is defined for: equally long, the same header
+/// Initial datagrams the code is defined for: equally long and at least
+/// MIN_DATAGRAM, the same header
 /// up to the Length field, no token, packet numbers 0 to H - 1, and nothing
 /// but zeros after the packet.
 pub fn encode(sources: &[Vec<u8>], j: usize) -> Result<Vec<u8>, String> {
@@ -328,6 +339,9 @@ pub fn encode(sources: &[Vec<u8>], j: usize) -> Result<Vec<u8>, String> {
         long_header(first).ok_or("the first datagram has no long header")?;
     let keys = InitialKeys::client(dcid);
     let len = first.len();
+    if len < MIN_DATAGRAM {
+        return Err(format!("{len}-byte datagrams; at least {MIN_DATAGRAM}"));
+    }
     let hl = ids_end + 3;
     for (i, s) in sources.iter().enumerate() {
         let ini = read_initial(s, &keys)
@@ -372,19 +386,67 @@ fn read_parity(d: &[u8]) -> Option<(usize, usize)> {
     let (length, length_len) = varint(d, ids_end)?;
     let meta = *d.get(ids_end + length_len)?;
     let fits = ids_end + length_len + length as usize == d.len();
-    (ty == 2 && length_len == 2 && fits && meta & 0xfc == META_MAGIC)
+    let long_enough = d.len() >= MIN_DATAGRAM;
+    (ty == 2 &&
+        length_len == 2 &&
+        fits &&
+        long_enough &&
+        meta & 0xfc == META_MAGIC)
         .then(|| ((d[0] & 0x0f) as usize, (meta & 0x03) as usize + 1))
 }
 
+/// How long the decoder holds an incomplete first flight: longer than a
+/// client takes to resend a lost ClientHello datagram (RFC 9002's first
+/// probe timeout is three times its 333 ms initial RTT). What it still holds
+/// then is dropped.
+pub const HOLD: Duration = Duration::from_secs(2);
+
+/// How long it remembers a complete flight, which holds no datagrams, for
+/// its count of rebuilt datagrams.
+pub const KEEP: Duration = Duration::from_secs(30);
+
+/// Bytes of datagrams held in all, sources and parity. Parity beyond it
+/// passes on unheld, as at a server that does not decode.
+pub const MAX_HELD_BYTES: usize = 16 << 20;
+
+/// Bytes of parity held for flights none of whose Initial packets has
+/// authenticated yet: all that forged parity for random connection IDs can
+/// occupy.
+pub const MAX_ORPHAN_BYTES: usize = 1 << 20;
+
+/// First flights tracked, complete ones included.
+pub const MAX_FLIGHTS: usize = 1 << 16;
+
 /// A first flight being collected.
 struct Flight {
-    keys: InitialKeys,
-    /// Source datagrams received, by packet number.
+    /// Derived once an Initial packet arrives or the flight can be decoded,
+    /// not for parity alone.
+    keys: Option<InitialKeys>,
+    /// Source datagrams received, by packet number; only ones whose packet
+    /// authenticates.
     sources: [Option<Vec<u8>>; MAX_SOURCES],
     /// Parity datagrams held back, in the order received.
     parity: Vec<Vec<u8>>,
     /// The number of source datagrams, from the first parity datagram.
     h: Option<usize>,
+    /// Whether one of its Initial packets has authenticated.
+    vouched: bool,
+}
+
+impl Flight {
+    /// Bytes held, and of those, parity held without an authenticated
+    /// Initial packet.
+    fn bytes(&self) -> (usize, usize) {
+        let parity: usize = self.parity.iter().map(Vec::len).sum();
+        let sources: usize = self.sources.iter().flatten().map(Vec::len).sum();
+        (sources + parity, if self.vouched { 0 } else { parity })
+    }
+}
+
+struct Entry {
+    /// The flight, and once complete, how many of its datagrams were rebuilt.
+    state: Result<Flight, usize>,
+    deadline: Instant,
 }
 
 /// The server side: sees every datagram before quiche does, and returns
@@ -398,16 +460,30 @@ struct Flight {
 /// the decoder, and receives the ClientHello once any H datagrams of the
 /// first flight have arrived. A rebuilt datagram passes only if its packet
 /// authenticates with the Initial keys.
+///
+/// What it holds is bounded: at most MAX_PARITY parity datagrams per flight,
+/// for at most HOLD, within MAX_HELD_BYTES in all and MAX_ORPHAN_BYTES for
+/// flights without an authenticated Initial packet. Parity it has no room
+/// for passes on, and the server counts and drops it as one that does not
+/// decode would.
 #[derive(Default)]
 pub struct Decoder {
-    /// First flights by the client's original destination connection ID,
-    /// and once complete, how many of their datagrams were rebuilt.
-    flights: HashMap<Vec<u8>, Result<Flight, usize>>,
+    /// First flights by the client's original destination connection ID.
+    flights: HashMap<Vec<u8>, Entry>,
+    /// When incomplete and complete flights expire, in order.
+    holding: VecDeque<(Instant, Vec<u8>)>,
+    keeping: VecDeque<(Instant, Vec<u8>)>,
+    held_bytes: usize,
+    orphan_bytes: usize,
 
     /// Source datagrams rebuilt so far, and rebuilds that did not
     /// authenticate (none, unless the code or the format is broken).
     pub rebuilt: u64,
     pub failed: u64,
+    /// Parity datagrams passed on unheld for lack of room, and dropped when
+    /// their flight expired incomplete.
+    pub unheld: u64,
+    pub expired: u64,
 }
 
 impl Decoder {
@@ -419,12 +495,27 @@ impl Decoder {
     /// connection ID is `dcid`.
     pub fn rebuilt_for(&self, dcid: &[u8]) -> usize {
         match self.flights.get(dcid) {
-            Some(Err(n)) => *n,
+            Some(Entry { state: Err(n), .. }) => *n,
             _ => 0,
         }
     }
 
+    /// Bytes of datagrams held, and of those, parity held for flights
+    /// without an authenticated Initial packet.
+    pub fn held(&self) -> (usize, usize) {
+        (self.held_bytes, self.orphan_bytes)
+    }
+
+    pub fn flights(&self) -> usize {
+        self.flights.len()
+    }
+
     pub fn on_datagram(&mut self, d: &[u8]) -> Vec<Vec<u8>> {
+        self.on_datagram_at(d, Instant::now())
+    }
+
+    pub fn on_datagram_at(&mut self, d: &[u8], now: Instant) -> Vec<Vec<u8>> {
+        self.expire(now);
         let Some((ty, _, dcid)) = long_header(d) else {
             return vec![d.to_vec()];
         };
@@ -433,66 +524,134 @@ impl Decoder {
             return vec![d.to_vec()];
         }
 
+        let room = MAX_HELD_BYTES - self.held_bytes;
+        let orphan_room = MAX_ORPHAN_BYTES - self.orphan_bytes;
+        if !self.flights.contains_key(dcid) &&
+            (self.flights.len() >= MAX_FLIGHTS ||
+                parity.is_some() && d.len() > orphan_room.min(room))
+        {
+            self.unheld += parity.is_some() as u64;
+            return vec![d.to_vec()];
+        }
         let entry = self.flights.entry(dcid.to_vec()).or_insert_with(|| {
-            Ok(Flight {
-                keys: InitialKeys::client(dcid),
-                sources: Default::default(),
-                parity: Vec::new(),
-                h: None,
-            })
+            self.holding.push_back((now + HOLD, dcid.to_vec()));
+            Entry {
+                state: Ok(Flight {
+                    keys: None,
+                    sources: Default::default(),
+                    parity: Vec::new(),
+                    h: None,
+                    vouched: false,
+                }),
+                deadline: now + HOLD,
+            }
         });
-        let Ok(flight) = entry.as_mut() else {
+        let Ok(flight) = entry.state.as_mut() else {
             // Complete.
             return vec![d.to_vec()];
         };
+        let before = flight.bytes();
 
         let mut out = Vec::new();
+        let mut done = None;
         if let Some((_, h)) = parity {
-            if flight.h.is_some_and(|known| known != h) {
+            if flight.h.is_some_and(|known| known != h) ||
+                flight.parity.len() >= MAX_PARITY ||
+                d.len() > room ||
+                !flight.vouched && d.len() > orphan_room
+            {
+                self.unheld += 1;
                 return vec![d.to_vec()];
             }
             flight.h = Some(h);
-            // A first flight that complies with RFC 9002's initial window
-            // has at most 10 datagrams: hold no more than MAX_PARITY.
-            if flight.parity.len() >= MAX_PARITY {
-                return vec![d.to_vec()];
-            }
             flight.parity.push(d.to_vec());
         } else {
             out.push(d.to_vec());
-            let pn = read_initial(d, &flight.keys).map(|ini| ini.pn as usize);
+            let keys: &InitialKeys =
+                flight.keys.get_or_insert_with(|| InitialKeys::client(dcid));
+            let pn = read_initial(d, keys)
+                .filter(|ini| {
+                    let pn_len = (ini.first & 0x03) as usize + 1;
+                    keys.opens(
+                        d,
+                        ini.pn_offset,
+                        pn_len,
+                        ini.pn,
+                        ini.length as usize,
+                    )
+                })
+                .map(|ini| ini.pn as usize);
             match pn {
-                Some(pn) if pn < flight.h.unwrap_or(MAX_SOURCES) =>
-                    flight.sources[pn] = Some(d.to_vec()),
+                Some(pn) if pn < flight.h.unwrap_or(MAX_SOURCES) => {
+                    flight.vouched = true;
+                    if d.len() <= room {
+                        flight.sources[pn] = Some(d.to_vec());
+                    }
+                },
 
                 // Not from the first flight (a retransmission): decoding no
                 // longer matters.
-                _ => {
+                Some(_) => {
                     out.append(&mut flight.parity);
-                    *entry = Err(0);
-                    return out;
+                    done = Some(0);
                 },
+
+                // Does not authenticate, so quiche drops it too.
+                None => return out,
             }
         }
 
-        let Some(h) = flight.h else {
-            return out;
-        };
-        let missing: Vec<usize> =
-            (0..h).filter(|&i| flight.sources[i].is_none()).collect();
-        if missing.len() > flight.parity.len() {
-            return out;
+        if let (None, Some(h)) = (done, flight.h) {
+            let missing: Vec<usize> =
+                (0..h).filter(|&i| flight.sources[i].is_none()).collect();
+            if missing.len() <= flight.parity.len() {
+                if flight.keys.is_none() {
+                    flight.keys = Some(InitialKeys::client(dcid));
+                }
+                let rebuilt = rebuild(flight, h, &missing);
+                let n = rebuilt.len();
+                self.rebuilt += n as u64;
+                self.failed += (missing.len() - n) as u64;
+                let mut held = std::mem::take(&mut flight.parity);
+                held.splice(..n, rebuilt);
+                out.append(&mut held);
+                done = Some(n);
+            }
         }
 
-        let rebuilt = rebuild(flight, h, &missing);
-        let n = rebuilt.len();
-        self.rebuilt += n as u64;
-        self.failed += (missing.len() - n) as u64;
-        let mut held = std::mem::take(&mut flight.parity);
-        held.splice(..n, rebuilt);
-        out.append(&mut held);
-        *entry = Err(n);
+        let after = if done.is_some() {
+            (0, 0)
+        } else {
+            flight.bytes()
+        };
+        self.held_bytes = self.held_bytes + after.0 - before.0;
+        self.orphan_bytes = self.orphan_bytes + after.1 - before.1;
+        if let Some(n) = done {
+            entry.state = Err(n);
+            entry.deadline = now + KEEP;
+            self.keeping.push_back((entry.deadline, dcid.to_vec()));
+        }
         out
+    }
+
+    /// Forgets the flights whose time is up, dropping what they hold.
+    fn expire(&mut self, now: Instant) {
+        for queue in [&mut self.holding, &mut self.keeping] {
+            while queue.front().is_some_and(|(t, _)| *t <= now) {
+                let (t, dcid) = queue.pop_front().unwrap();
+                if !self.flights.get(&dcid).is_some_and(|e| e.deadline == t) {
+                    continue;
+                }
+                if let Some(Entry { state: Ok(f), .. }) =
+                    self.flights.remove(&dcid)
+                {
+                    let (held, orphan) = f.bytes();
+                    self.held_bytes -= held;
+                    self.orphan_bytes -= orphan;
+                    self.expired += f.parity.len() as u64;
+                }
+            }
+        }
     }
 }
 
@@ -507,6 +666,9 @@ fn rebuild(flight: &Flight, h: usize, missing: &[usize]) -> Vec<Vec<u8>> {
     let (_, ids_end, _) = long_header(&parity[0]).unwrap();
     let len = parity[0].len();
     let hl = ids_end + 3;
+    if len < hl + 20 {
+        return Vec::new();
+    }
 
     // Each parity symbol less the sources that arrived.
     let mut rhs: Vec<Vec<u8>> = Vec::with_capacity(m);
@@ -537,8 +699,13 @@ fn rebuild(flight: &Flight, h: usize, missing: &[usize]) -> Vec<Vec<u8>> {
                 mul_add(&mut payload, r, a_inv[t][k]);
             }
             s.extend_from_slice(&payload);
-            restore_header(&mut s, hl, missing[t] as u64, &flight.keys)
-                .then_some(s)
+            restore_header(
+                &mut s,
+                hl,
+                missing[t] as u64,
+                flight.keys.as_ref().unwrap(),
+            )
+            .then_some(s)
         })
         .collect()
 }
@@ -704,6 +871,24 @@ mod tests {
     }
 
     #[test]
+    fn passes_a_client_handshake_ack() {
+        // A client's Handshake packet after the handshake: its protected
+        // packet number byte can look like a parity marker (one time in 64),
+        // but it is shorter than a parity datagram.
+        for rest in 1..60 {
+            let mut d = vec![0xe0, 0, 0, 0, 1, 20];
+            d.extend_from_slice(&[7; 20]);
+            d.push(20);
+            d.extend_from_slice(&[9; 20]);
+            d.extend_from_slice(&(0x4000u16 | rest).to_be_bytes());
+            d.push(META_MAGIC);
+            d.extend_from_slice(&vec![0x55; rest as usize - 1]);
+            let mut dec = Decoder::new();
+            assert_eq!(dec.on_datagram(&d), vec![d.clone()], "{rest}");
+        }
+    }
+
+    #[test]
     fn passes_everything_else() {
         let mut dec = Decoder::new();
         let short = vec![0x40; 50];
@@ -836,7 +1021,7 @@ mod tests {
                 flight.push(encode(&sources, j).unwrap());
             }
             let lost = h.min(parity);
-            let mut median = |skip: usize| {
+            let median = |skip: usize| {
                 let mut v: Vec<f64> = (0..N)
                     .map(|_| {
                         let t = Instant::now();
@@ -861,5 +1046,132 @@ mod tests {
                  rebuilt {worst:.1} us (median of {N})"
             );
         }
+    }
+
+    /// The parity datagram `p` for another, random destination connection
+    /// ID of the same length: what a flood of forged parity looks like.
+    fn forged(p: &[u8]) -> Vec<u8> {
+        let mut f = p.to_vec();
+        let len = f[5] as usize;
+        boring::rand::rand_bytes(&mut f[6..6 + len]).unwrap();
+        f
+    }
+
+    #[test]
+    fn holds_within_bounds_and_expires() {
+        let sources = client_hello(0);
+        let p: Vec<Vec<u8>> =
+            (0..2).map(|j| encode(&sources, j).unwrap()).collect();
+        let t0 = Instant::now();
+
+        // Parity ahead of its Initial is held, as an orphan, then dropped
+        // when the flight expires.
+        let mut dec = Decoder::new();
+        assert!(dec.on_datagram_at(&p[0], t0).is_empty());
+        assert_eq!(dec.held(), (1200, 1200));
+        dec.on_datagram_at(&[0x40; 50], t0 + HOLD);
+        assert_eq!((dec.held(), dec.flights(), dec.expired), ((0, 0), 0, 1));
+
+        // An Initial that authenticates vouches for the flight: its parity
+        // no longer counts as an orphan. (Three source datagrams, so that
+        // one parity and one source do not yet decode.)
+        let three = client_hello(1200);
+        let q: Vec<Vec<u8>> =
+            (0..2).map(|j| encode(&three, j).unwrap()).collect();
+        let mut dec = Decoder::new();
+        dec.on_datagram_at(&q[0], t0);
+        assert_eq!(dec.held(), (1200, 1200));
+        dec.on_datagram_at(&three[0], t0);
+        assert_eq!(dec.held(), (2400, 0));
+        // One that does not authenticate is passed on, not held.
+        let mut bad = three[1].clone();
+        let last = bad.len() - 1;
+        bad[last] ^= 1;
+        assert_eq!(dec.on_datagram_at(&bad, t0), vec![bad.clone()]);
+        assert_eq!(dec.held(), (2400, 0));
+        // Decoded: nothing held; the flight is remembered for KEEP.
+        assert_eq!(dec.on_datagram_at(&q[1], t0).len(), 2);
+        assert_eq!((dec.held(), dec.rebuilt), ((0, 0), 2));
+        dec.on_datagram_at(&[0x40; 50], t0 + KEEP);
+        assert_eq!(dec.flights(), 0);
+
+        // Forged parity fills the orphan pool and no more; an honest flight
+        // whose Initial arrives first still decodes.
+        let mut dec = Decoder::new();
+        for _ in 0..10_000 {
+            dec.on_datagram_at(&forged(&p[0]), t0);
+        }
+        assert!(dec.held().1 <= MAX_ORPHAN_BYTES);
+        assert!(dec.unheld > 9_000);
+        dec.on_datagram_at(&sources[0], t0);
+        // The parity datagram comes out as the rebuilt second datagram.
+        assert_eq!(dec.on_datagram_at(&p[0], t0), vec![sources[1].clone()]);
+        assert_eq!(dec.rebuilt, 1);
+    }
+
+    /// A flood of forged parity for random connection IDs: the decoder's
+    /// cost per datagram and what it holds, and whether honest flights
+    /// still decode, with their parity behind or ahead of their Initial.
+    /// cargo test --release decoder_flood -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn decoder_flood() {
+        const N: usize = 2_000_000;
+        // Forged datagrams per second: 9.6 Gbit/s of 1,200-byte datagrams.
+        const RATE: u64 = 1_000_000;
+        let sources = client_hello(0);
+        let p: Vec<Vec<u8>> =
+            (0..2).map(|j| encode(&sources, j).unwrap()).collect();
+        // Each forged datagram with a connection ID of its own.
+        let mut flood = p[0].clone();
+        let cid_end = 6 + flood[5] as usize;
+        // Honest flights, each with its own connection ID, that lost their
+        // second ClientHello datagram: the first datagram and one parity.
+        let honest: Vec<(Vec<u8>, Vec<u8>)> = (0..N / 10_000)
+            .map(|_| {
+                let s = client_hello(0);
+                let p0 = encode(&s, 0).unwrap();
+                (s[0].clone(), p0)
+            })
+            .collect();
+
+        let t0 = Instant::now();
+        let mut dec = Decoder::new();
+        let mut max_held = (0, 0);
+        let mut max_flights = 0;
+        let (mut behind, mut ahead) = ((0, 0), (0, 0));
+        let start = Instant::now();
+        for i in 0..N {
+            let now = t0 + Duration::from_nanos(i as u64 * 1_000_000_000 / RATE);
+            flood[cid_end - 8..cid_end]
+                .copy_from_slice(&(i as u64).to_be_bytes());
+            dec.on_datagram_at(&flood, now);
+            if i % 10_000 == 0 {
+                max_held = max_held.max(dec.held());
+                max_flights = max_flights.max(dec.flights());
+                let (s0, p0) = &honest[i / 10_000];
+                let rebuilt = dec.rebuilt;
+                // Parity behind the Initial, then ahead of it.
+                if i % 20_000 == 0 {
+                    dec.on_datagram_at(s0, now);
+                    dec.on_datagram_at(p0, now);
+                    behind.1 += 1;
+                    behind.0 += (dec.rebuilt > rebuilt) as u32;
+                } else {
+                    dec.on_datagram_at(p0, now);
+                    dec.on_datagram_at(s0, now);
+                    ahead.1 += 1;
+                    ahead.0 += (dec.rebuilt > rebuilt) as u32;
+                }
+            }
+        }
+        let ns = start.elapsed().as_nanos() as f64 / N as f64;
+        println!(
+            "{N} forged parity datagrams at {RATE}/s: {ns:.0} ns each; held at \
+             most {} bytes ({} without an Initial), {max_flights} flights; \
+             honest flights decoded: parity behind the Initial {}/{}, ahead \
+             {}/{}",
+            max_held.0, max_held.1, behind.0, behind.1, ahead.0, ahead.1
+        );
     }
 }

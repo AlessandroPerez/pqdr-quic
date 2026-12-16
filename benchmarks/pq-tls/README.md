@@ -303,6 +303,23 @@ strategies deal with them; everything else stays at quiche's defaults:
   ms, ML-DSA-44, -65 and -87 took 2.05, 2.05 and 2.07 round trips (`strict`
   2.05, 3.06, 3.07; classical 1.02); with `retry`, every suite took one
   more round trip than with `lax` (5 runs each).
+- **Each limit costs a round trip of its own** (`window-only`, WebPKI
+  chains, longhaul, no loss, 1 KB, 100 runs per cell; none of the 2,500
+  runs failed). `iw30` is factor 3 with a 30-packet window and no fill,
+  `token-iw30` a validated address with a 30-packet window. Median
+  handshake in round trips of the path:
+
+  | Suite | strict | token | iw30 | token-iw30 | padded-3 |
+  |---|---|---|---|---|---|
+  | L1-classical | 1 | 1 | 1 | 1 | 1 |
+  | L1-pq-kex | 1 | 1 | 1 | 1 | 1 |
+  | L1-pq | 2 | 2 | 2 | 1 | 1 |
+  | L3-pq | 3 | 2 | 2 | 1 | 1 |
+  | L5-pq | 3 | 2 | 2 | 1 | 1 |
+
+  The larger window alone left two round trips at every ML-DSA level, as
+  the token alone did; only both together, or the fill with the larger
+  window (`padded-3`), gave one.
 - Smallest values that work, WebPKI chains, 50 ms without loss, with every
   other limit relaxed: amplification L1-pq 8, L3-pq 11, L5-pq 14 (L1-pq-sig
   16); window L1-pq and L1-pq-sig 14, L3-pq 19, L5-pq 25. These are what
@@ -668,6 +685,9 @@ cd benchmarks/pq-tls
 ./run.py first-flight-parity-paths               # about 3 hours
 ./run.py parity-interop                          # about an hour
 (cd harness && cargo test --release decoder_timing -- --ignored --nocapture)
+(cd harness && cargo test --release decoder_flood -- --ignored --nocapture)
+./run.py window-only                             # about half an hour
+./run.py parity-spare                            # about 4 hours
 work/ngtcp2/build.sh                             # ngtcp2's server
 ./run.py ngtcp2 ngtcp2-loss                      # about 2 hours
 ./model.py cells && ./model.py validate          # the round-trip model
@@ -1926,10 +1946,60 @@ rate):
 with `cargo test --release decoder_timing -- --ignored --nocapture`):
 median of 2,000 runs over real quiche ClientHellos, key derivation and
 packet authentication included. Encoding one parity datagram took
-8.3-9.7 µs; a decoder pass over a first flight that lost nothing,
-6.8-8.2 µs; rebuilding two lost datagrams, 17.0-18.1 µs; three,
-27.1-27.6 µs. That is 1-3% of a PQ handshake's server CPU (850-1,267 µs,
-[Server CPU per handshake](#server-cpu-per-handshake)).
+8.5-10.0 µs; a decoder pass over a first flight that lost nothing,
+12.0-17.3 µs; rebuilding two lost datagrams, 17.0-20.0 µs; three,
+27.3-28.2 µs. That is 1-3% of a PQ handshake's server CPU (850-1,267 µs,
+[Server CPU per handshake](#server-cpu-per-handshake)). (Before the
+decoder's state was bounded, a pass without loss took 6.8-8.2 µs: it now
+authenticates every ClientHello datagram it sees, to know which
+connection IDs a real Initial vouches for.)
+
+#### The decoder's state, and a flood of forged parity
+
+The decoder holds parity only while a ClientHello is incomplete, within
+these bounds (`harness/src/parity.rs`):
+
+- at most 16 datagrams per connection ID;
+- 2 s for an incomplete ClientHello (`HOLD`), after which its datagrams
+  are dropped; a completed one is remembered for 30 s (`KEEP`), so that
+  late parity is passed on, not held again;
+- 16 MiB held in all (`MAX_HELD_BYTES`), 65,536 connection IDs;
+- 1 MiB (`MAX_ORPHAN_BYTES`) for parity that no authenticated Initial
+  vouches for: parity that arrives before its ClientHello, or forged
+  parity. Once this pool is full, such parity is passed on unheld, as to
+  a server without a decoder.
+
+An Initial is vouched for only if it authenticates with the Initial keys
+of its connection ID, which a spoofer can compute but must then spend a
+real ClientHello datagram on (counted toward the amplification budget
+like any other).
+
+Test `decoder_flood` (ignored; `cargo test --release decoder_flood --
+--ignored --nocapture`) sends 2 million forged parity datagrams, each for
+a new connection ID, at a simulated million per second, with 200 honest
+flights among them, each a two-datagram ClientHello that lost its second
+datagram and one parity datagram. The decoder spent 142 ns per
+forged datagram, held at most 1,166,400 bytes (1,047,600 of them without
+an Initial) in 1,072 flights, and rebuilt all 100 honest ClientHellos
+whose Initial arrived before their parity. The 100 whose parity arrived
+first found the orphan pool full and were passed on: such a client then
+does as against a server without a decoder (two round trips, above).
+
+A client's own Handshake packets, once it has the server's reply, are no
+parity: they are addressed to the connection ID the server chose, which
+`pq-server` keeps from the decoder, and they are shorter than 1,200 bytes,
+which the decoder requires of parity (a parity datagram is as long as a
+ClientHello datagram). The first run of `parity-spare` (16 December 2026)
+had neither check. About one in 64 of a client's Handshake-only datagrams
+has a protected packet-number byte that reads as the parity marker, and
+one in four of those as a one-datagram ClientHello: the decoder then
+sliced past the end of a datagram of about 70 bytes and the server
+panicked. That happened in 5 of its 54 cells, and every later run of the
+cell failed (861 of 16,200 runs). The run was discarded and repeated
+with both checks (test `passes_a_client_handshake_ack`). None of the
+earlier experiments with the decoder (`first-flight-parity`,
+`first-flight-parity-paths`, `parity-interop`; 22,200 runs with it) had
+a failure of this kind.
 
 #### Servers without a decoder, and parity that overtakes the ClientHello
 
@@ -1963,8 +2033,7 @@ path (lte / longhaul):
   alone, before the ClientHello's own datagrams arrived, in all 600 runs;
   one round trip, as in order. A rebuilt packet must authenticate with the
   Initial keys, so this is no more than an Initial would cause. The
-  decoder holds at most 16 parity datagrams per connection ID; it does
-  not expire them.
+  decoder's state is bounded (above).
 
 ### Another QUIC stack: ngtcp2's server
 

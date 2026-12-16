@@ -194,8 +194,20 @@ fn main() {
 
             // The decoder hands back what quiche should receive: this
             // datagram, nothing yet, or held datagrams with lost ones rebuilt.
-            let mut decoded =
-                decoder.as_mut().map(|d| d.on_datagram(&buf[..len]));
+            // It sees only what is not addressed to a connection ID this
+            // server chose, so never a client's genuine Handshake packets.
+            let ours = quiche::Header::from_slice(
+                &mut buf[..len],
+                quiche::MAX_CONN_ID_LEN,
+            )
+            .is_ok_and(|hdr| {
+                clients.contains_key(&hdr.dcid) &&
+                    !by_original_dcid.contains_key(&hdr.dcid)
+            });
+            let mut decoded = decoder
+                .as_mut()
+                .filter(|_| !ours)
+                .map(|d| d.on_datagram(&buf[..len]));
             let count = decoded.as_ref().map_or(1, Vec::len);
 
             'dgram: for i in 0..count {

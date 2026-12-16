@@ -154,6 +154,7 @@ LOSS_MODELS = {
     # arguments per direction.
     "bern10-up": (10, {"up": ["loss", "10%"], "down": []}),
     "bern5-up": (5, {"up": ["loss", "5%"], "down": []}),
+    "bern1-up": (1, {"up": ["loss", "1%"], "down": []}),
 }
 
 # Bottleneck queue -> (kind, size in bandwidth-delay products of each
@@ -267,6 +268,10 @@ STRATEGIES = {
     # limit (a factor no flight reaches); the token's few dozen bytes would
     # ride in the client's padded Initial.
     "token": {"amp": 1000},
+    # Each of the two levers alone, to complete the grid: the window of
+    # lax and padded at factor 3 without padding, and with a token.
+    "iw30": {"cwnd": 30},
+    "token-iw30": {"amp": 1000, "cwnd": 30},
     # A first contact validated with a stateless Retry (RFC 9000, section
     # 8.1.2), which quiche supports: one more round trip, then no
     # amplification limit; the same window as lax and padded.
@@ -305,6 +310,13 @@ FIRST_FLIGHT = {
                  "min_copies": 2},
     "keyshares-parity-3": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
                            "key_shares": "all"},
+    # parity-3 with one and two datagrams more than the flight needs
+    # ("spare"): a lost datagram then still leaves the server budget for its
+    # whole flight.
+    "parity-3-s1": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
+                    "min_copies": 2, "spare": 1},
+    "parity-3-s2": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
+                    "min_copies": 2, "spare": 2},
     "parity-3-first": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
                        "min_copies": 2, "order": "fill-first"},
     "parity-3-nodec": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
@@ -630,6 +642,27 @@ EXPERIMENTS = {
         "knobs": ["parity-3", "parity-3-first", "parity-3-nodec",
                   "parity-3-nodec-first", "ngtcp2-padded-3",
                   "ngtcp2-parity-3", "ngtcp2-parity-3-first"],
+        "chain": "webpki",
+    },
+    # A first flight sized exactly loses budget with any datagram: one or
+    # two spare datagrams against none, under uplink loss from 1 to 10%.
+    "parity-spare": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["bern1-up", "bern5-up", "bern10-up"],
+        "sizes": {"1KB": 300},
+        "knobs": ["parity-3", "parity-3-s1", "parity-3-s2"],
+        "chain": "webpki",
+    },
+    # The window without the padding (factor 3), and with a token, on the
+    # WebPKI chains and the path of Table II: which lever removes which
+    # round trip.
+    "window-only": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "token", "iw30", "token-iw30", "padded-3"],
         "chain": "webpki",
     },
     # Does ngtcp2's server stall under loss as quiche's does (stall,
@@ -1088,8 +1121,11 @@ class Bench:
             "--early-data", "on" if knobs["resume"] == "0rtt" else "off",
         ] + knob_args(knobs)
 
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL)
+        log = subprocess.DEVNULL
+        if self.args.server_log:
+            log = open(pathlib.Path(self.args.server_log) /
+                       f"server-{port}-{suite}.log", "ab")
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=log)
         self.servers.append(proc)
         return proc
 
@@ -1280,7 +1316,8 @@ class Bench:
             for name in knob_names:
                 knobs = {**DEFAULT_KNOBS, **profiles[name]}
                 if knobs["pad"] == "auto":
-                    knobs["pad"] = auto_pad(SUITES[suite][2], knobs["amp"])
+                    knobs["pad"] = (auto_pad(SUITES[suite][2], knobs["amp"]) +
+                                    knobs.pop("spare", 0))
                 # Padding is the client's; "hint" is resolved below.
                 self.start_server(port, suite, {**knobs, "pad": 0})
                 configs.append((port, suite, name, knobs))
@@ -1580,6 +1617,9 @@ def main():
     p.add_argument("--bin-dir",
                    default=str(HERE / "harness" / "target" / "release"))
     p.add_argument("--base-port", type=int, default=4500)
+    p.add_argument("--server-log",
+                   help="directory for the quiche servers' stderr "
+                        "(default: discarded)")
     p.add_argument("--seed", type=int, default=1)
     args = p.parse_args()
 
