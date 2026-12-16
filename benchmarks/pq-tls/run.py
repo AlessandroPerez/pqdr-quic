@@ -323,6 +323,18 @@ FIRST_FLIGHT = {
     # default): what the fill achieves at a server that keeps its window.
     "copies-3-iw10": {"pad": "auto", "pad_with": "copies", "min_copies": 2},
     "parity-3-iw10": {"pad": "auto", "pad_with": "parity", "min_copies": 2},
+    # The pessimistic fill: every first flight filled with copies to the
+    # client's own initial window (RFC 9002, section 7.2: 10 datagrams of
+    # 1,200 bytes), whatever the server, enough at factor 3 for any flight
+    # up to 36 KB; at the server's default window (copies-10, a server and a
+    # client within RFC 9000 and RFC 9002), and at a 30-packet window.
+    "copies-10": {"pad": 10, "pad_with": "copies", "min_copies": 2},
+    "copies-10-iw30": {"cwnd": 30, "pad": 10, "pad_with": "copies",
+                       "min_copies": 2},
+    # The same room filled with parity, for a server that decodes it: what
+    # the erasure code costs against copies in time and CPU.
+    "parity-10-iw30": {"cwnd": 30, "pad": 10, "pad_with": "parity",
+                       "min_copies": 2},
     "parity-3-nodec": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
                        "min_copies": 2, "decoder": "off"},
     "parity-3-nodec-first": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
@@ -586,6 +598,32 @@ EXPERIMENTS = {
         "knobs": ["strict", "lax", "padded", "padded-3", "copies-3",
                   "keyshares-3"],
         "chain": "webpki",
+    },
+    # The pessimistic fill (copies-10) against servers that need no fill
+    # (classical signatures, with and without ML-KEM): what it costs them,
+    # and what it gives ML-DSA servers with and without a larger window.
+    "pessimistic": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100, "35KB": 100},
+        "knobs": ["strict", "copies-10", "iw30", "copies-10-iw30",
+                  "parity-10-iw30"],
+        "chain": "webpki",
+    },
+    # What each fill costs in CPU at the client (sending, and encoding
+    # parity) and at the server (receiving, discarding, and decoding
+    # parity), against no fill, on the zero-delay link, client and server
+    # pinned to a core each, as in "cpu".
+    "pessimistic-cpu": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lan"],
+        "loss": ["none"],
+        "sizes": {"1KB": 300},
+        "knobs": ["strict", "iw30", "padded-3", "copies-3", "parity-3",
+                  "copies-10", "copies-10-iw30", "parity-10-iw30"],
+        "chain": "webpki",
+        "pin": {"server": 2, "client": 3},
     },
     # The same under loss: copies against undecryptable padding.
     "first-flight-loss": {

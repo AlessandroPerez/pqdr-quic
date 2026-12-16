@@ -70,6 +70,11 @@ const USAGE: &str = "Usage: pq-client [options] URL
   --early-data on|off  Send the request in 0-RTT when resuming [default: off]
   --mute MS            Send the first flight, then nothing: count what the
                        server sends within MS milliseconds, and exit
+  --alpn LIST          Application protocols to offer, comma-separated
+                       [default: h3]
+  --fill-type handshake|0rtt
+                       Long-header type of the padding and parity datagrams
+                       (not copies) [default: handshake]
   --key-shares LIST    Send key shares for exactly these groups, e.g.
                        X25519MLKEM768:MLKEM1024:X25519 (each must also be in
                        --groups) [default: BoringSSL's choice]";
@@ -231,9 +236,13 @@ fn main() {
     // Verify the server's certificate chain, and its name.
     config.verify_peer(true);
 
-    config
-        .set_application_protos(quiche::h3::APPLICATION_PROTOCOL)
-        .unwrap();
+    // Other servers' examples speak other protocols (`--alpn`); a muted
+    // client never reaches the application.
+    let alpn: Vec<&[u8]> = match args.get("alpn") {
+        Some(list) => list.split(',').map(str::as_bytes).collect(),
+        None => quiche::h3::APPLICATION_PROTOCOL.to_vec(),
+    };
+    config.set_application_protos(&alpn).unwrap();
 
     config.set_max_idle_timeout(args.number("idle-timeout", 10_000));
     // Flow control windows large enough not to limit the transfer.
@@ -307,7 +316,7 @@ fn main() {
         knobs.pacing,
         &mut paced,
         Some(&mut first_flight),
-        knobs.fill_first,
+        knobs.order != Order::ChFirst,
     );
 
     // With a resumed session and early data, the request follows the
@@ -330,9 +339,18 @@ fn main() {
             knobs.pacing,
             &mut paced,
             Some(&mut first_flight),
-            knobs.fill_first,
+            knobs.order != Order::ChFirst,
         );
     }
+
+    let zero_rtt_fill = match args.get("fill-type").unwrap_or("handshake") {
+        "handshake" => false,
+        "0rtt" => true,
+        v => {
+            eprintln!("--fill-type: expected handshake or 0rtt, not {v}");
+            std::process::exit(2);
+        },
+    };
 
     pad(
         &conn,
@@ -342,6 +360,7 @@ fn main() {
         &paced,
         &knobs,
         &first_flight,
+        zero_rtt_fill,
     );
 
     if let Some(ms) = args.get("mute") {
@@ -507,6 +526,7 @@ fn main() {
             &paced,
             &knobs,
             &first_flight,
+            zero_rtt_fill,
         );
 
         // Once the response is complete and the CONNECTION_CLOSE is sent,
@@ -612,8 +632,8 @@ fn flush(
         if let Some(record) = record.as_mut() {
             record.push(out[..write].to_vec());
 
-            // With --order fill-first, pad() sends the first flight after
-            // its padding.
+            // With --order between or fill-first, pad() sends the first
+            // flight around its padding.
             if hold {
                 continue;
             }
@@ -655,36 +675,58 @@ fn flush(
 ///
 /// With `--order fill-first`, flush() has held the first flight's own
 /// datagrams back, and they follow the padding, as if every padding datagram
-/// had overtaken them on the path.
+/// had overtaken them on the path. With `--order between`, only the first
+/// flight's first datagram precedes the padding.
+#[allow(clippy::too_many_arguments)]
 fn pad(
     conn: &quiche::Connection, socket: &mio::net::UdpSocket, to: net::SocketAddr,
     udp: &mut UdpCounts, paced: &Option<Paced>, knobs: &Knobs,
-    first_flight: &[Vec<u8>],
+    first_flight: &[Vec<u8>], zero_rtt_fill: bool,
 ) {
     let n = first_flight.len();
     let target = knobs.pad.max(knobs.min_copies * n);
     let copies = knobs.pad_with == PadWith::Copies || knobs.min_copies > 1;
 
-    // The j-th padding datagram.
+    // The j-th padding datagram. With `--fill-type 0rtt`, padding and
+    // parity carry the 0-RTT long-header type instead of Handshake's (the
+    // same header layout): a server routes 0-RTT packets by the client's
+    // original connection ID, and may buffer them before the connection
+    // exists, which some do not do for Handshake packets.
+    let retype = |mut d: Vec<u8>| {
+        if zero_rtt_fill {
+            d[0] = (d[0] & !0x30) | 0x10;
+        }
+        d
+    };
     let fill = |j: usize| {
         if knobs.pad_with == PadWith::Parity && n > 0 {
-            parity::encode(first_flight, j).unwrap_or_else(|e| {
+            retype(parity::encode(first_flight, j).unwrap_or_else(|e| {
                 eprintln!("parity: {e}");
                 std::process::exit(1);
-            })
+            }))
         } else if copies && n > 0 {
             first_flight[j % n].clone()
         } else {
-            junk_handshake_packet(&conn.destination_id(), &conn.source_id())
+            retype(junk_handshake_packet(
+                &conn.destination_id(),
+                &conn.source_id(),
+            ))
         }
     };
 
-    if knobs.fill_first {
+    if knobs.order != Order::ChFirst {
         if udp.sent_datagrams == 0 && udp.recv_datagrams == 0 {
+            let lead = match knobs.order {
+                Order::Between => n.min(1),
+                _ => 0,
+            };
+            for d in &first_flight[..lead] {
+                send(socket, d, to, udp);
+            }
             for j in 0..target.saturating_sub(n) {
                 send(socket, &fill(j), to, udp);
             }
-            for d in first_flight {
+            for d in &first_flight[lead..] {
                 send(socket, d, to, udp);
             }
         }

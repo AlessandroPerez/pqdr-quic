@@ -446,6 +446,9 @@ the two sets compare directly.
 | `first-flight-parity-paths` | The same on longer paths, at two rates of uplink loss | L1-pq, L5-pq | lte, longhaul | bern5-up, bern10-up | as `first-flight-parity` | 500 | 24,000 |
 | `parity-interop` | Parity at servers without a decoder, and parity that overtakes the ClientHello | L1-pq, L3-pq, L5-pq | lte, longhaul | none | parity-3, parity-3-first, parity-3-nodec, parity-3-nodec-first, ngtcp2-padded-3, ngtcp2-parity-3, ngtcp2-parity-3-first | 100 | 4,200 |
 | `trace` | Do packet traces count the round trips we derive from the duration? And does the fill need the larger window? | the nine of `webpki` | broadband, lte, slow4g, longhaul | none | strict, token, iw30, token-iw30, retry, lax, padded-3, copies-3-iw10, parity-3-iw10; client-side tcpdump (`--pcap`) | 10 (1 KB) | 3,240 |
+| `pessimistic` | The pessimistic fill: every first flight filled to the client's initial window (10 datagrams) with copies, at the server's default window and at 30 packets; parity in the same room | the five of `first-flight` | broadband, lte, slow4g, longhaul | none | strict, copies-10, iw30, copies-10-iw30, parity-10-iw30 | 100 (1 KB, 35 KB) | 20,000 |
+| `pessimistic-cpu` | What each fill costs in CPU at the client (sending, encoding parity) and at the server (receiving, decoding) | the five of `first-flight` | lan | none | strict, iw30, padded-3, copies-3, parity-3, copies-10, copies-10-iw30, parity-10-iw30; client and server pinned to a core each | 300 | 12,000 |
+| `interop-credit` (`interop_credit.py`) | Which of ten QUIC servers count a fill datagram toward the amplification budget, by fill type and arrival order | oversized ECDSA P-256 chain | lan, broadband | none | none, copies, Handshake- and 0-RTT-typed padding and parity; after, between and ahead of the ClientHello | 8 | 2,400 |
 | `ngtcp2` | Does another QUIC stack's server take the same round trips? | the five of `knobs` | broadband, lte, slow4g, longhaul | none | strict (quiche), ngtcp2, ngtcp2-padded-3, ngtcp2-retry | 100 | 8,000 |
 | `ngtcp2-loss` | Does it stall under loss as quiche does? | L1-pq, L3-pq, L5-pq (bare chains) | wan-50ms | bern5, bern10 | strict (quiche), ngtcp2 | 600 | 7,200 |
 
@@ -2223,4 +2226,63 @@ loss:
   handshakes waited about a second, the probe timeout before any RTT
   sample (3 × 333 ms). In the 1.1-1.3 s band: 43 ngtcp2 handshakes
   against 100 and 108 for quiche. Not traced per run.
+
+### Ten QUIC servers: which count the fill
+
+`interop_credit.py` (2,400 runs, none failed; servers built by
+`work/stacks/build.sh`). Each server's example or interop server, at
+its defaults: quiche (this repository's tree, upstream), ngtcp2 1.26.0
+(`osslserver`), quic-go v0.66.0, aioquic 1.9.3 (`work/stacks/aioquic_server.py`),
+quinn 0.11.12, picoquic b561872 (15 December 2026), lsquic v4.13.0, neqo
+v0.37.0, s2n-quic v1.93.0 (`s2n-quic-qns`) and tquic v1.6.0. The client
+offers X25519MLKEM768 and ECDSA P-256, sends its two-datagram ClientHello
+and one 1,200-byte fill datagram (`--pad 3`), then stays silent
+(`--mute 4000`) and counts what the server sends. The chain is ECDSA with
+a 36,000-byte private extension in the leaf, so that every stack can
+serve a flight larger than its budget; aioquic gets a 12,500-byte one,
+since its crypto buffer caps a server's handshake flight at 16,384 bytes
+(`CRYPTO_BUFFER_SIZE`), which no ML-DSA WebPKI flight fits. A credited
+fill datagram adds 3 x 1,200 bytes to what the server sends.
+
+Servers that counted the fill datagram, of ten (zero-delay link /
+broadband; padding and parity behaved alike in every cell):
+
+| Fill | After the ClientHello | Between its datagrams | Ahead of it |
+|---|---|---|---|
+| Copies | 9 / 9 | 9 / 9 | - |
+| Handshake-typed | 7 / 8 | 6 / 7 | 1 / 0 |
+| 0-RTT-typed | 9 / 9 | 9 / 9 | 3 / 2 |
+
+- **picoquic counted no fill**: it credits a received Initial or 0-RTT
+  packet only after decrypting it (`packet.c`, `initial_data_received`),
+  and duplicates not at all, though RFC 9000 section 8.1 requires counting
+  datagrams whose packets are all discarded. It also sends a packet only
+  if a full-size one fits the budget, so it sent 6.3 KB of its 7.2 KB.
+- **quinn never counted Handshake-typed filler**: its endpoint routes
+  packets by the client's original connection ID only if they are Initial
+  or 0-RTT (`quinn-proto/src/endpoint.rs`).
+- **quic-go counted Handshake-typed filler only on broadband**, where the
+  connection was registered before the filler arrived; it queues 0-RTT
+  packets for unknown connections and counted a queued one twice (2.0
+  datagrams credited for 1 sent).
+- **neqo stalls on Handshake-typed filler between the ClientHello's
+  datagrams**: its server discards the Initial keys on receiving a
+  Handshake packet for the connection, before decrypting it
+  (`neqo-transport/src/connection/mod.rs`, in `preprocess_packet`), so the
+  rest of the ClientHello cannot be decrypted. It sent one 62-byte
+  acknowledgement and nothing more (RFC 9001 section 4.9.1 discards
+  Initial keys once a Handshake packet is successfully processed).
+- **lsquic answers filler ahead of the ClientHello with a Retry on
+  broadband**: its mini connection, ticked before any ClientHello
+  arrived, asks for one (`lsquic_mini_conn_ietf.c`); on the zero-delay
+  link the whole flight arrived before the tick, and it counted the fill.
+- **Ahead of the ClientHello**, 0-RTT-typed filler was counted by servers
+  that buffer 0-RTT packets (tquic, quic-go, and lsquic on the zero-delay
+  link); Handshake-typed filler only by lsquic, on the zero-delay link.
+- quiche and tquic sent about 1.1 KB more than three times the ClientHello
+  on broadband (8,328 and 8,340 bytes), with or without fill.
+
+The 0-RTT type carries the same header layout as the Handshake type, and
+a client that does not offer early data sends no genuine 0-RTT packets,
+so a decoder can tell parity apart as before.
 

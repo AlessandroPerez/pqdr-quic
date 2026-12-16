@@ -192,6 +192,10 @@ fn main() {
                 },
             };
 
+            // A connection's handshake CPU starts with the datagram that
+            // creates it, before the parity decoder (if any) has read it.
+            let recv_cpu = cpu_ns();
+
             // The decoder hands back what quiche should receive: this
             // datagram, nothing yet, or held datagrams with lost ones rebuilt.
             // It sees only what is not addressed to a connection ID this
@@ -283,7 +287,7 @@ fn main() {
                         (random_cid(), None)
                     };
 
-                    let cpu_start = cpu_ns();
+                    let cpu_start = recv_cpu;
                     let conn = quiche::accept(
                         &scid,
                         odcid.as_ref(),

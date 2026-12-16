@@ -133,9 +133,9 @@ pub struct Knobs {
     /// times (1: once), as copies counted in `pad`.
     pub min_copies: usize,
 
-    /// Client only: send the padding datagrams before the first flight's own,
-    /// as if every one of them overtook the ClientHello on the path.
-    pub fill_first: bool,
+    /// Client only: where the padding datagrams go among the first flight's
+    /// own.
+    pub order: Order,
 
     /// Server only: with `pad_with` parity, decode it (otherwise the parity
     /// datagrams reach quiche as they arrive, as at a server without a
@@ -166,9 +166,10 @@ pub const KNOB_USAGE: &str =
                        ClientHello datagram from them [default: junk]
   --min-copies N       Client: send each first-flight datagram at least N
                        times, padding with copies [default: 1]
-  --order ch-first|fill-first
+  --order ch-first|between|fill-first
                        Client: send the padding after the first flight's
-                       own datagrams, or before them [default: ch-first]
+                       own datagrams, after its first datagram only, or
+                       before them [default: ch-first]
   --decoder on|off     Server, with --pad-with parity: decode it
                        [default: on]
   --cc NAME            Congestion control: cubic, reno, bbr2_gcongestion
@@ -203,12 +204,14 @@ impl Knobs {
                 },
             },
             min_copies: args.number("min-copies", 1),
-            fill_first: match args.get("order").unwrap_or("ch-first") {
-                "ch-first" => false,
-                "fill-first" => true,
+            order: match args.get("order").unwrap_or("ch-first") {
+                "ch-first" => Order::ChFirst,
+                "between" => Order::Between,
+                "fill-first" => Order::FillFirst,
                 v => {
                     eprintln!(
-                        "--order: expected ch-first or fill-first, not {v}"
+                        "--order: expected ch-first, between or fill-first, \
+                         not {v}"
                     );
                     std::process::exit(2);
                 },
@@ -246,6 +249,22 @@ impl Knobs {
             std::process::exit(2);
         });
     }
+}
+
+/// Where the client's padding datagrams go among its first flight's own.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    /// After them all.
+    ChFirst,
+
+    /// After the first, before the rest: as if the padding overtook the
+    /// ClientHello's later datagrams, which reach the server after it has
+    /// the connection but before it has Handshake keys.
+    Between,
+
+    /// Before them all, as if every padding datagram overtook the
+    /// ClientHello on the path.
+    FillFirst,
 }
 
 /// What the client pads its first flight with.

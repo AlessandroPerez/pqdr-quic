@@ -10,6 +10,12 @@ work/*
 !work/ngtcp2/
 work/ngtcp2/*
 !work/ngtcp2/build.sh
+# Other stacks' build script and aioquic's minimal server (their sources,
+# builds, binaries and certificates stay ignored).
+!work/stacks/
+work/stacks/*
+!work/stacks/build.sh
+!work/stacks/aioquic_server.py
 work/livelock/harness/target/
 # The stall's qlog traces (the repository ignores qlog files).
 !work/livelock/trace-*/**/*.sqlog
