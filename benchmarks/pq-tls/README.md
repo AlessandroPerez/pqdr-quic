@@ -1698,6 +1698,119 @@ Datagrams in the client's first flight and median handshake on longhaul
   growth; L1-pq-mtc strict and L3-pq padded-3 on lte, the uncharged
   acknowledgement).
 
+### The pessimistic fill: gains, time and CPU
+
+`pessimistic` (WebPKI chains, four paths, no loss, 100 runs per cell; none
+of the 20,000 failed). `copies-10` fills every first flight to ten
+datagrams, the client's initial window, with copies of the ClientHello,
+whatever the server; `copies-10-iw30` and `parity-10-iw30` add a 30-packet
+server window. Median handshake (ms), 1 KB response:
+
+| Path | Suite | strict | copies-10 | iw30 | copies-10-iw30 | parity-10-iw30 |
+|---|---|---|---|---|---|---|
+| broadband | L1-classical | 32 | 32 | 32 | 32 | 32 |
+| broadband | L1-pq-kex | 32 | 32 | 32 | 32 | 32 |
+| broadband | L1-pq | 64 | 64 | 64 | 34 | 34 |
+| broadband | L3-pq | 94 | 65 | 65 | 35 | 35 |
+| broadband | L5-pq | 96 | 66 | 67 | 37 | 37 |
+| lte | L1-classical | 73 | 73 | 73 | 73 | 73 |
+| lte | L1-pq-kex | 75 | 75 | 75 | 75 | 75 |
+| lte | L1-pq | 153 | 149 | 153 | 86 | 86 |
+| lte | L3-pq | 217 | 154 | 157 | 91 | 90 |
+| lte | L5-pq | 224 | 160 | 164 | 97 | 97 |
+| slow4g | L1-classical | 175 | 175 | 175 | 175 | 175 |
+| slow4g | L1-pq-kex | 194 | 194 | 194 | 194 | 194 |
+| slow4g | L1-pq | 407 | 382 | 407 | 274 | 274 |
+| slow4g | L3-pq | 507 | 415 | 439 | 306 | 306 |
+| slow4g | L5-pq | 555 | 463 | 485 | 352 | 352 |
+| longhaul | L1-classical | 201 | 201 | 201 | 201 | 201 |
+| longhaul | L1-pq-kex | 202 | 202 | 202 | 202 | 202 |
+| longhaul | L1-pq | 403 | 403 | 403 | 203 | 203 |
+| longhaul | L3-pq | 603 | 404 | 404 | 204 | 204 |
+| longhaul | L5-pq | 605 | 405 | 405 | 206 | 206 |
+
+Median TTLB (ms), 35 KB response:
+
+| Path | Suite | strict | copies-10 | iw30 | copies-10-iw30 | parity-10-iw30 |
+|---|---|---|---|---|---|---|
+| broadband | L1-classical | 95 | 95 | 66 | 66 | 66 |
+| broadband | L1-pq-kex | 96 | 96 | 66 | 66 | 66 |
+| broadband | L1-pq | 127 | 127 | 98 | 68 | 68 |
+| broadband | L3-pq | 157 | 127 | 99 | 69 | 69 |
+| broadband | L5-pq | 158 | 128 | 100 | 70 | 70 |
+| lte | L1-classical | 231 | 231 | 169 | 169 | 169 |
+| lte | L1-pq-kex | 233 | 233 | 171 | 171 | 171 |
+| lte | L1-pq | 309 | 304 | 249 | 182 | 182 |
+| lte | L3-pq | 371 | 307 | 253 | 187 | 187 |
+| lte | L5-pq | 375 | 310 | 260 | 193 | 193 |
+| slow4g | L1-classical | 618 | 618 | 528 | 528 | 528 |
+| slow4g | L1-pq-kex | 644 | 644 | 555 | 555 | 555 |
+| slow4g | L1-pq | 830 | 797 | 752 | 619 | 619 |
+| slow4g | L3-pq | 914 | 815 | 784 | 651 | 651 |
+| slow4g | L5-pq | 941 | 837 | 830 | 697 | 697 |
+| longhaul | L1-classical | 604 | 604 | 405 | 405 | 405 |
+| longhaul | L1-pq-kex | 604 | 604 | 405 | 405 | 405 |
+| longhaul | L1-pq | 806 | 805 | 607 | 407 | 407 |
+| longhaul | L3-pq | 1006 | 806 | 608 | 408 | 408 |
+| longhaul | L5-pq | 1006 | 807 | 609 | 409 | 409 |
+
+- **At the default server window the fill saves ML-DSA-65 and -87 a round
+  trip** (29, 63 and 200 ms of TTFB on broadband, lte and longhaul; 92 ms
+  on slow4g, whose downlink paces the flight). ML-DSA-44's 18.5 KB flight
+  exceeds quiche's 13,500-byte window and keeps two round trips.
+- **With a 30-packet window every level takes one.**
+- **The fill costs no time where it is not needed**: at classical and
+  ML-KEM-only servers, handshake, TTFB and TTLB stayed within 0.1 ms of
+  strict on every path, for both sizes (bootstrap 95% intervals of the
+  differences in medians within 0.1 ms). On slow4g the fill's 12 KB take
+  128 ms of the uplink, inside the 150 ms round trip.
+- **Parity in the same room costs no time either**: `parity-10-iw30`'s
+  TTFB and TTLB were within 0.1 ms of `copies-10-iw30`'s in all 40 cells.
+
+`pessimistic-cpu` (lan, 1 KB, client and server pinned to a core each,
+300 runs per cell; none of the 12,000 failed). Median CPU per handshake
+(µs), server, counted from the first datagram's arrival, so the decoder's
+work is included:
+
+| Strategy | L1-classical | L1-pq-kex | L1-pq | L3-pq | L5-pq |
+|---|---|---|---|---|---|
+| strict | 328 | 448 | 870 | 1206 | 1362 |
+| iw30 | 330 | 449 | 888 | 1114 | 1268 |
+| padded-3 | 330 | 448 | 892 | 1154 | 1338 |
+| copies-3 | 353 | 480 | 920 | 1150 | 1382 |
+| parity-3 | 376 | 514 | 950 | 1136 | 1408 |
+| copies-10 | 457 | 568 | 1014 | 1288 | 1431 |
+| copies-10-iw30 | 456 | 567 | 952 | 1182 | 1344 |
+| parity-10-iw30 | 496 | 602 | 1036 | 1228 | 1406 |
+
+Client, counted from before the connection is created, so encoding parity
+is included:
+
+| Strategy | L1-classical | L1-pq-kex | L1-pq | L3-pq | L5-pq |
+|---|---|---|---|---|---|
+| strict | 672 | 816 | 1253 | 1757 | 2006 |
+| iw30 | 664 | 753 | 1256 | 1736 | 2054 |
+| padded-3 | 661 | 763 | 1240 | 1570 | 2092 |
+| copies-3 | 666 | 762 | 1230 | 1612 | 2038 |
+| parity-3 | 697 | 771 | 1281 | 1769 | 2099 |
+| copies-10 | 653 | 800 | 1216 | 1754 | 1978 |
+| copies-10-iw30 | 713 | 792 | 1241 | 1718 | 2070 |
+| parity-10-iw30 | 744 | 846 | 1284 | 1778 | 2108 |
+
+- **The server pays 14-15 µs per fill datagram**, to receive and
+  discard it (9 and 8 of them after a classical and a hybrid ClientHello): the pessimistic fill adds 129 µs to a classical handshake
+  (+39%), 120 with ML-KEM only (+27%), 144 for ML-DSA-44 (+17%), 82 for
+  ML-DSA-65 (+7%) and 69 for ML-DSA-87 (+5%). An announced size spares
+  servers that need less.
+- **Parity costs the server 35-84 µs more than copies** in the same room
+  (decoding a whole first flight takes 12-17 µs in a warm loop, 17-28 when
+  it rebuilds two or three datagrams).
+- **At the client no fill stands out from the noise.** Encoding takes
+  8.7-10.1 µs per parity datagram (`cargo test --release decoder_timing --
+  --ignored`), sent after the ClientHello, so about 70 µs for the eight of
+  `parity-10-iw30`; the client's medians vary by 40-190 µs across the
+  strategies without parity (L3-pq: 1,570 to 1,757 µs), which is larger.
+
 ### Larger handshake datagrams (patched quiche)
 
 `hs-datagram`, on the branch `pq-quic-fixes` (patched quiche, see
@@ -2240,8 +2353,9 @@ and one 1,200-byte fill datagram (`--pad 3`), then stays silent
 (`--mute 4000`) and counts what the server sends. The chain is ECDSA with
 a 36,000-byte private extension in the leaf, so that every stack can
 serve a flight larger than its budget; aioquic gets a 12,500-byte one,
-since its crypto buffer caps a server's handshake flight at 16,384 bytes
-(`CRYPTO_BUFFER_SIZE`), which no ML-DSA WebPKI flight fits. A credited
+since its crypto buffer caps a server's handshake messages at 16,384 bytes
+(`CRYPTO_BUFFER_SIZE`), too few for the ML-DSA-65 and -87 WebPKI chains
+(ML-DSA-44's, about 16.2 KB of messages, is borderline; not tested). A credited
 fill datagram adds 3 x 1,200 bytes to what the server sends.
 
 Servers that counted the fill datagram, of ten (zero-delay link /
