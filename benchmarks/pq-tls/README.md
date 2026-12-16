@@ -2035,6 +2035,52 @@ path (lte / longhaul):
   Initial keys, so this is no more than an Initial would cause. The
   decoder's state is bounded (above).
 
+#### Spare datagrams against uplink loss
+
+`parity-spare` (WebPKI chains, lte and longhaul, loss on the uplink only,
+1 KB responses, 300 runs per cell; 1 of the 16,200 runs failed, an
+isolated timeout): `parity-3` fills the first flight exactly to the
+server's flight divided by three (6, 7 and 10 datagrams for L1-pq, L3-pq
+and L5-pq), `parity-3-s1` and `parity-3-s2` with one and two datagrams
+more. A lost datagram still costs its 3,600 bytes of budget, so the share
+of handshakes that took one round trip [95% Wilson interval]:
+
+| network | loss_model | suite | parity-3 | parity-3-s1 | parity-3-s2 |
+|---|---|---|---|---|---|
+| lte | bern1-up | L1-pq | 92.3% [88.8, 94.8] | 99.3% [97.6, 99.8] | 100.0% [98.7, 100.0] |
+| lte | bern1-up | L3-pq | 91.3% [87.6, 94.0] | 99.3% [97.6, 99.8] | 100.0% [98.7, 100.0] |
+| lte | bern1-up | L5-pq | 91.3% [87.6, 94.0] | 99.3% [97.6, 99.8] | 100.0% [98.7, 100.0] |
+| lte | bern5-up | L1-pq | 74.3% [69.1, 78.9] | 97.3% [94.8, 98.6] | 99.7% [98.1, 99.9] |
+| lte | bern5-up | L3-pq | 70.7% [65.3, 75.5] | 92.7% [89.1, 95.1] | 99.3% [97.6, 99.8] |
+| lte | bern5-up | L5-pq | 60.0% [54.4, 65.4] | 87.0% [82.7, 90.3] | 98.3% [96.2, 99.3] |
+| lte | bern10-up | L1-pq | 58.0% [52.3, 63.4] | 87.0% [82.7, 90.3] | 95.3% [92.3, 97.2] |
+| lte | bern10-up | L3-pq | 50.3% [44.7, 56.0] | 79.3% [74.4, 83.5] | 94.3% [91.1, 96.4] |
+| lte | bern10-up | L5-pq | 35.3% [30.1, 40.9] | 67.3% [61.8, 72.4] | 87.7% [83.5, 90.9] |
+| longhaul | bern1-up | L1-pq | 94.7% [91.5, 96.7] | 99.7% [98.1, 99.9] | 100.0% [98.7, 100.0] |
+| longhaul | bern1-up | L3-pq | 91.3% [87.6, 94.0] | 99.7% [98.1, 99.9] | 100.0% [98.7, 100.0] |
+| longhaul | bern1-up | L5-pq | 89.7% [85.7, 92.6] | 100.0% [98.7, 100.0] | 100.0% [98.7, 100.0] |
+| longhaul | bern5-up | L1-pq | 72.0% [66.7, 76.8] | 93.7% [90.3, 95.9] | 99.3% [97.6, 99.8] |
+| longhaul | bern5-up | L3-pq | 68.0% [62.5, 73.0] | 96.3% [93.6, 97.9] | 98.7% [96.6, 99.5] |
+| longhaul | bern5-up | L5-pq | 66.0% [60.5, 71.1] | 89.3% [85.3, 92.3] | 99.7% [98.1, 99.9] |
+| longhaul | bern10-up | L1-pq | 52.7% [47.0, 58.2], 1 failed | 84.7% [80.2, 88.3] | 97.0% [94.4, 98.4] |
+| longhaul | bern10-up | L3-pq | 46.0% [40.4, 51.7] | 80.7% [75.8, 84.7] | 95.7% [92.7, 97.5] |
+| longhaul | bern10-up | L5-pq | 36.7% [31.4, 42.3] | 68.7% [63.2, 73.7] | 87.0% [82.7, 90.3] |
+
+Pooled over the two paths (600 runs per cell), against the binomial
+probability that at most k of the n + k datagrams are lost:
+
+| Uplink loss | exact (k = 0) | one spare | two spare |
+|---|---|---|---|
+| 1% | 90.5-93.5% (model 90.4-94.1) | 99.5-99.7% (99.5-99.8) | 100% (100) |
+| 5% | 63.0-73.2% (59.9-73.5) | 88.2-95.5% (89.8-95.6) | 99.0-99.5% (98.0-99.4) |
+| 10% | 36.0-55.3% (34.9-53.1) | 68.0-85.8% (69.7-85.0) | 87.3-96.2% (88.9-96.2) |
+
+Every pooled cell's 95% Wilson interval contains the model's value (per
+path, 2 of 54 do not, as about 3 would by chance). For L5-pq at factor 3 the
+exact fill, 10 datagrams of 1,200 bytes, is already the client's whole
+initial window (RFC 9002, section 7.2), so a spare datagram there exceeds
+it.
+
 ### Another QUIC stack: ngtcp2's server
 
 `ngtcp2` (WebPKI chains, 1 KB, no loss, 100 runs per cell; none of the
