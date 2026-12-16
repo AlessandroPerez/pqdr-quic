@@ -1174,4 +1174,114 @@ mod tests {
             max_held.0, max_held.1, behind.0, behind.1, ahead.0, ahead.1
         );
     }
+    /// A flood of spoofed flights that vouch for their parity with valid
+    /// Initial packets, which anyone can make, since Initial keys follow
+    /// from the connection ID: each a ClientHello's first datagram and
+    /// forged parity that claims MAX_SOURCES datagrams, so that the decoder
+    /// holds as much as it can before it tries to decode. Per rate, the
+    /// decoder's cost per datagram, what it holds, and the share of honest
+    /// flights (second datagram lost, parity behind the Initial) that it
+    /// still rebuilds once the flood has run for HOLD.
+    /// cargo test --release decoder_vouched_flood -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn decoder_vouched_flood() {
+        // One configuration for every ClientHello: building a TLS context
+        // per connection would dominate the setup.
+        let tls = crate::tls_context("X25519MLKEM768", "mldsa44");
+        let mut config = quiche::Config::with_boring_ssl_ctx_builder(
+            quiche::PROTOCOL_VERSION,
+            tls,
+        )
+        .unwrap();
+        config
+            .set_application_protos(quiche::h3::APPLICATION_PROTOCOL)
+            .unwrap();
+        let addr = "127.0.0.1:4433".parse().unwrap();
+        let mut hello = || {
+            let scid = crate::random_cid();
+            let mut conn = quiche::connect(
+                Some("localhost"),
+                &scid,
+                addr,
+                addr,
+                &mut config,
+            )
+            .unwrap();
+            let mut out = vec![0; 1350];
+            let mut dgrams = Vec::new();
+            while let Ok((len, _)) = conn.send(&mut out) {
+                dgrams.push(out[..len].to_vec());
+            }
+            dgrams
+        };
+
+        const SECONDS: u64 = 4;
+        // Honest flights per second.
+        const HONEST: u64 = 100;
+        for rate in [1_000u64, 2_000, 4_000, 6_000, 10_000] {
+            // Spoofed flights: an Initial and MAX_SOURCES - 2 parity
+            // datagrams with its connection ID, one short of what the
+            // decoder needs to try to decode (and drop) it.
+            let n = (rate * SECONDS) as usize;
+            let spoofed: Vec<Vec<Vec<u8>>> = (0..n)
+                .map(|_| {
+                    let s = hello();
+                    let mut flight = vec![s[0].clone()];
+                    for j in 0..MAX_SOURCES - 2 {
+                        let mut p = encode(&s, j).unwrap();
+                        let (_, ids_end, _) = long_header(&p).unwrap();
+                        p[ids_end + 2] = META_MAGIC | (MAX_SOURCES - 1) as u8;
+                        boring::rand::rand_bytes(&mut p[ids_end + 3..]).unwrap();
+                        flight.push(p);
+                    }
+                    flight
+                })
+                .collect();
+            let honest: Vec<(Vec<u8>, Vec<u8>)> = (0..HONEST * SECONDS)
+                .map(|_| {
+                    let s = hello();
+                    let p0 = encode(&s, 0).unwrap();
+                    (s[0].clone(), p0)
+                })
+                .collect();
+
+            let t0 = Instant::now();
+            let mut dec = Decoder::new();
+            let mut max_held = (0, 0);
+            let mut decoded = (0u32, 0u32);
+            let mut datagrams = 0u64;
+            let start = Instant::now();
+            let per_honest = n / honest.len();
+            for (i, flight) in spoofed.iter().enumerate() {
+                let now =
+                    t0 + Duration::from_nanos(i as u64 * 1_000_000_000 / rate);
+                for d in flight {
+                    dec.on_datagram_at(d, now);
+                    datagrams += 1;
+                }
+                max_held = max_held.max(dec.held());
+                if i % per_honest == 0 {
+                    let (s0, p0) = &honest[i / per_honest];
+                    let rebuilt = dec.rebuilt;
+                    dec.on_datagram_at(s0, now);
+                    dec.on_datagram_at(p0, now);
+                    datagrams += 2;
+                    // After the first HOLD, the flood is in its steady state.
+                    if now >= t0 + HOLD {
+                        decoded.1 += 1;
+                        decoded.0 += (dec.rebuilt > rebuilt) as u32;
+                    }
+                }
+            }
+            let ns = start.elapsed().as_nanos() as f64 / datagrams as f64;
+            let mbit = (rate * (MAX_SOURCES as u64 - 1) * 1200 * 8) as f64 / 1e6;
+            println!(
+                "{rate} spoofed flights/s ({mbit:.0} Mbit/s): {ns:.0} ns per \
+                 datagram; held at most {} bytes ({} without an Initial); \
+                 honest flights rebuilt {}/{}",
+                max_held.0, max_held.1, decoded.0, decoded.1
+            );
+        }
+    }
 }

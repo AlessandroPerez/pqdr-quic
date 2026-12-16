@@ -21,3 +21,5 @@ results/*.csv
 # Pin the dependency versions (the repository ignores Cargo.lock files).
 !harness/Cargo.lock
 !work/livelock/harness/Cargo.lock
+# Packet traces are kept compressed (.pcap.xz).
+results/trace-pcap/*.pcap

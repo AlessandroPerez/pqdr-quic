@@ -319,6 +319,10 @@ FIRST_FLIGHT = {
                     "min_copies": 2, "spare": 2},
     "parity-3-first": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
                        "min_copies": 2, "order": "fill-first"},
+    # copies-3 and parity-3 at RFC 9002's window of 10 packets (quiche's
+    # default): what the fill achieves at a server that keeps its window.
+    "copies-3-iw10": {"pad": "auto", "pad_with": "copies", "min_copies": 2},
+    "parity-3-iw10": {"pad": "auto", "pad_with": "parity", "min_copies": 2},
     "parity-3-nodec": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
                        "min_copies": 2, "decoder": "off"},
     "parity-3-nodec-first": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
@@ -667,6 +671,17 @@ EXPERIMENTS = {
     },
     # Does ngtcp2's server stall under loss as quiche's does (stall,
     # stall-fix)? The same cells as stall-fix.
+    # Round trips counted from packet traces (--pcap), to check the ones
+    # derived from durations, plus the fill at the default window.
+    "trace": {
+        "suites": GRID_SUITES,
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 10},
+        "knobs": ["strict", "token", "iw30", "token-iw30", "retry", "lax",
+                  "padded-3", "copies-3-iw10", "parity-3-iw10"],
+        "chain": "webpki",
+    },
     "ngtcp2-loss": {
         "suites": ["L1-pq", "L3-pq", "L5-pq"],
         "networks": ["wan-50ms"],
@@ -830,6 +845,7 @@ CSV_FIELDS = [
     "rep",
     "ok",
     "error",
+    "port",
 ] + TIMING_FIELDS
 
 
@@ -1296,6 +1312,37 @@ class Bench:
                             f"not {SIGALGS[cert]}")
         return timing, ""
 
+    def start_capture(self, experiment, network, loss_model, bottleneck,
+                      competing):
+        """With --pcap, a tcpdump of the client's interface (UDP headers
+        and the first bytes of QUIC) for the measured runs of one phase.
+        Datagrams from the server are captured as they arrive; the client's
+        after its netem qdisc, half a round trip after they were sent."""
+        if not self.args.pcap or isinstance(self.net, Loopback):
+            return None
+        name = "-".join(str(x) for x in (experiment, network, loss_model,
+                                         bottleneck, competing))
+        out = open(pathlib.Path(self.args.pcap) / f"{name}.pcap", "wb")
+        proc = subprocess.Popen(
+            ["sudo", "-n", "ip", "netns", "exec", self.net.CLI, "tcpdump",
+             "-i", self.net.CLI_IF, "-n", "-U", "-s", "96", "-w", "-",
+             "udp"],
+            stdout=out, stderr=subprocess.PIPE, text=True)
+        line = proc.stderr.readline()
+        if "listening" not in line:
+            sys.exit(f"tcpdump did not start: {line.strip()}")
+        return proc, out
+
+    def stop_capture(self, capture):
+        if capture is None:
+            return
+        proc, out = capture
+        time.sleep(1.0)
+        subprocess.run(["sudo", "-n", "pkill", "-INT", "-f",
+                        f"tcpdump -i {self.net.CLI_IF}"], check=False)
+        proc.wait(timeout=10)
+        out.close()
+
     def run_phase(self, writer, experiment, network, loss_model, suites,
                   sizes, knob_names, bottleneck="deep", competing=0,
                   stats=None):
@@ -1338,6 +1385,9 @@ class Bench:
                     break
             else:
                 sys.exit(f"warm-up request to {suite} failed: {error}")
+
+        capture = self.start_capture(experiment, network, loss_model,
+                                     bottleneck, competing)
 
         flows = [self.net.competing_flow() for _ in range(competing)]
         if flows:
@@ -1384,6 +1434,7 @@ class Bench:
                     "rep": rep,
                     "ok": int(not error),
                     "error": error,
+                    "port": port,
                 }
                 for field in TIMING_FIELDS:
                     value = (timing or {}).get(field)
@@ -1405,6 +1456,8 @@ class Bench:
                 "bottleneck": bottleneck, "competing": competing,
                 "qdisc": self.net.qdisc_stats()}) + "\n")
             stats.flush()
+
+        self.stop_capture(capture)
 
         for flow in flows:
             for proc in flow:
@@ -1620,6 +1673,9 @@ def main():
     p.add_argument("--server-log",
                    help="directory for the quiche servers' stderr "
                         "(default: discarded)")
+    p.add_argument("--pcap",
+                   help="directory for a packet capture per phase, taken at "
+                        "the client's interface (default: none)")
     p.add_argument("--seed", type=int, default=1)
     args = p.parse_args()
 

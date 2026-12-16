@@ -445,6 +445,7 @@ the two sets compare directly.
 | `first-flight-parity` | Parity datagrams of an erasure code instead of copies | L1-pq, L5-pq | broadband | bern10-up, bern5, ge3 | copies, parity, copies-3, parity-3, keyshares-3, keyshares-parity-3 | 500 | 18,000 |
 | `first-flight-parity-paths` | The same on longer paths, at two rates of uplink loss | L1-pq, L5-pq | lte, longhaul | bern5-up, bern10-up | as `first-flight-parity` | 500 | 24,000 |
 | `parity-interop` | Parity at servers without a decoder, and parity that overtakes the ClientHello | L1-pq, L3-pq, L5-pq | lte, longhaul | none | parity-3, parity-3-first, parity-3-nodec, parity-3-nodec-first, ngtcp2-padded-3, ngtcp2-parity-3, ngtcp2-parity-3-first | 100 | 4,200 |
+| `trace` | Do packet traces count the round trips we derive from the duration? And does the fill need the larger window? | the nine of `webpki` | broadband, lte, slow4g, longhaul | none | strict, token, iw30, token-iw30, retry, lax, padded-3, copies-3-iw10, parity-3-iw10; client-side tcpdump (`--pcap`) | 10 (1 KB) | 3,240 |
 | `ngtcp2` | Does another QUIC stack's server take the same round trips? | the five of `knobs` | broadband, lte, slow4g, longhaul | none | strict (quiche), ngtcp2, ngtcp2-padded-3, ngtcp2-retry | 100 | 8,000 |
 | `ngtcp2-loss` | Does it stall under loss as quiche does? | L1-pq, L3-pq, L5-pq (bare chains) | wan-50ms | bern5, bern10 | strict (quiche), ngtcp2 | 600 | 7,200 |
 
@@ -476,6 +477,8 @@ the two sets compare directly.
   server without the decoder (`-nodec`) or at ngtcp2's, and with every
   parity datagram sent before the ClientHello's own (`-first`), the worst
   case of reordering on the path (`parity-interop`).
+- `copies-3-iw10`, `parity-3-iw10`: `copies-3` and `parity-3` at
+  quiche's default window of 10 packets (`trace`).
 
 **Another QUIC stack.** The same client (quiche) against ngtcp2's
 example server, `osslserver` from ngtcp2 1.26.0, unmodified, with
@@ -687,6 +690,10 @@ cd benchmarks/pq-tls
 (cd harness && cargo test --release decoder_timing -- --ignored --nocapture)
 (cd harness && cargo test --release decoder_flood -- --ignored --nocapture)
 ./run.py window-only                             # about half an hour
+./run.py trace --pcap results/trace-pcap         # about an hour
+./trace_rtts.py results/trace.csv results/trace-pcap/  # traced round trips
+                                                 # (unxz -k results/trace-pcap/*.pcap.xz)
+(cd harness && cargo test --release decoder_vouched_flood -- --ignored --nocapture)
 ./run.py parity-spare                            # about 4 hours
 work/ngtcp2/build.sh                             # ngtcp2's server
 ./run.py ngtcp2 ngtcp2-loss                      # about 2 hours
@@ -945,6 +952,23 @@ Handshake medians in round trips, `webpki` (WebPKI chains), longhaul (200 ms,
   strict** (`webpki-baselines`: +33 ms on broadband, +74 ms on lte, against Ed25519).
   token brings it back to 1. RSA-2048, ECDSA P-256 and Ed25519 fit in 1
   under strict.
+
+### Round trips in packet traces
+
+`trace` (3,240 runs) captured every datagram at the client with tcpdump
+and `trace_rtts.py` counted the round trips as waves of server datagrams
+(gaps of more than a third of the RTT) before the handshake completed. On
+broadband, LTE and long-haul they agree with the round trips derived from
+the duration (`analyze_issues.round_trips`) in every run (2,430). On
+slow4g they agree in 790 of 810: under `strict`, ML-DSA-65 and -87
+(20 runs) show three waves, as the model predicts, where the derivation
+counts two, since sending the flight at 1.6 Mbit/s takes most of a round
+trip and the derivation subtracts it.
+
+At quiche's default window of 10 packets, filling the first flight to the
+factor of 3 (`copies-3-iw10`, `parity-3-iw10`) took two round trips for
+every ML-DSA suite on every path (720 runs), as `token` does: the window
+then limits the flight.
 
 ### A model of the round trips
 
@@ -2000,6 +2024,32 @@ with both checks (test `passes_a_client_handshake_ack`). None of the
 earlier experiments with the decoder (`first-flight-parity`,
 `first-flight-parity-paths`, `parity-interop`; 22,200 runs with it) had
 a failure of this kind.
+
+A spoofer can also vouch: Initial keys follow from the connection ID,
+so it can send a valid Initial with forged parity behind it. The decoder
+tries to decode a flight as soon as it holds as many parity datagrams as
+the ClientHello lacks, and drops it when the rebuilt packet does not
+authenticate (no subset search: the client's retransmission completes the
+ClientHello, as without a decoder). A spoofed flight therefore holds at
+most H − 1 ≤ 3 datagrams. Test `decoder_vouched_flood` (ignored) sends,
+over 4 s of simulated time, spoofed flights of a real ClientHello Initial
+and two forged parity datagrams claiming four sources, each for a new
+connection ID, with 200 honest flights among them (the first datagram of a
+two-datagram ClientHello and its one parity datagram):
+
+| Spoofed flights/s | Spoofed traffic | ns per datagram | Held at most | Honest flights rebuilt |
+|---|---|---|---|---|
+| 1,000 | 29 Mbit/s | 4,822 | 7.2 MB | 200/200 |
+| 2,000 | 58 Mbit/s | 4,684 | 14.4 MB | 200/200 |
+| 4,000 | 115 Mbit/s | 4,323 | 16.8 MB (the cap) | 0/200 |
+| 6,000 | 173 Mbit/s | 4,165 | 16.8 MB | 0/200 |
+| 10,000 | 288 Mbit/s | 3,972 | 16.8 MB | 0/200 |
+
+Each vouched datagram costs microseconds, not the 142 ns of an orphan,
+because the decoder authenticates the Initial. Once the pool is full,
+honest parity is passed on as padding. A spoofer at that rate also opens
+a server connection per Initial, the load at which a server should answer
+with Retry instead (`cpu`).
 
 #### Servers without a decoder, and parity that overtakes the ClientHello
 

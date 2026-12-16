@@ -1,0 +1,23 @@
+trace: 3240 runs (webpki chains)
+  trace broadband: 200/810 runs, 0 failed, 1 min left
+  trace broadband: 400/810 runs, 0 failed, 1 min left
+  trace broadband: 600/810 runs, 0 failed, 0 min left
+  trace broadband: 800/810 runs, 0 failed, 0 min left
+  trace broadband: 810/810 runs, 0 failed, 0 min left
+  trace lte: 200/810 runs, 0 failed, 2 min left
+  trace lte: 400/810 runs, 0 failed, 1 min left
+  trace lte: 600/810 runs, 0 failed, 1 min left
+  trace lte: 800/810 runs, 0 failed, 0 min left
+  trace lte: 810/810 runs, 0 failed, 0 min left
+  trace slow4g: 200/810 runs, 0 failed, 5 min left
+  trace slow4g: 400/810 runs, 0 failed, 3 min left
+  trace slow4g: 600/810 runs, 0 failed, 2 min left
+  trace slow4g: 800/810 runs, 0 failed, 0 min left
+  trace slow4g: 810/810 runs, 0 failed, 0 min left
+  trace longhaul: 200/810 runs, 0 failed, 5 min left
+  trace longhaul: 400/810 runs, 0 failed, 3 min left
+  trace longhaul: 600/810 runs, 0 failed, 2 min left
+  trace longhaul: 800/810 runs, 0 failed, 0 min left
+  trace longhaul: 810/810 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/trace.csv
+exit 0
