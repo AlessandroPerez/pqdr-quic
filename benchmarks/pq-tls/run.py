@@ -60,6 +60,7 @@ SIGALGS = {
     # Merkle Tree Certificate-sized: the leaf alone, with an inclusion proof
     # in place of the CA's signature and no SCTs (see gen_certs.sh).
     "mldsa44-mtc": "mldsa44",
+    "mldsa65-mtc": "mldsa65",
     "mldsa87-mtc": "mldsa87",
 }
 
@@ -87,6 +88,7 @@ SUITES = {
     "L5-pq": (5, "MLKEM1024", "mldsa87"),
     "L1-pq-mixed": (1, "X25519MLKEM768", "mldsa44-mixed"),
     "L1-pq-mtc": (1, "X25519MLKEM768", "mldsa44-mtc"),
+    "L3-pq-mtc": (3, "X25519MLKEM768", "mldsa65-mtc"),
     "L5-pq-mtc": (5, "MLKEM1024", "mldsa87-mtc"),
 }
 
@@ -209,7 +211,10 @@ DEFAULT_KNOBS = {"amp": 3, "cwnd": 10, "payload": 1350, "irtt": 333,
                  "order": "ch-first",
                  # "off": a quiche server that does not decode parity
                  # (its datagrams reach quiche as they arrive).
-                 "decoder": "on"}
+                 "decoder": "on",
+                 # The long-header type of padding and parity datagrams:
+                 # "handshake" or "0rtt".
+                 "fill_type": "handshake"}
 
 # ngtcp2's example server, built by work/ngtcp2/build.sh (README, "Another
 # QUIC stack").
@@ -335,6 +340,46 @@ FIRST_FLIGHT = {
     # the erasure code costs against copies in time and CPU.
     "parity-10-iw30": {"cwnd": 30, "pad": 10, "pad_with": "parity",
                        "min_copies": 2},
+    # The fill within RFC 9000 as well: the ClientHello's Initial packets
+    # again, each under a packet number of its own ("renumbered"; copies
+    # repeat packet numbers, which section 12.3 forbids a sender), to the
+    # client's initial window at the server's default window and at 30
+    # packets, and to the table at factor 3; and Initial packets that hold
+    # a PING and PADDING ("pings"), the padding RFC 9000 itself describes.
+    "renum-10": {"pad": 10, "pad_with": "renumbered"},
+    "renum-10-iw30": {"cwnd": 30, "pad": 10, "pad_with": "renumbered"},
+    "renum-3": {"cwnd": 30, "pad": "auto", "pad_with": "renumbered",
+                "min_copies": 2},
+    "keyshares-renum-3": {"cwnd": 30, "pad": "auto",
+                          "pad_with": "renumbered", "key_shares": "all"},
+    "pings-10": {"pad": 10, "pad_with": "pings"},
+    "pings-10-iw30": {"cwnd": 30, "pad": 10, "pad_with": "pings"},
+    # Initial packets of PADDING frames only: valid packets that are not
+    # ack-eliciting, so that the server counts them and owes no
+    # acknowledgement (renumbered copies and PINGs are each acknowledged,
+    # by quiche in a padded datagram).
+    "pads-10": {"pad": 10, "pad_with": "padding"},
+    "pads-10-iw30": {"cwnd": 30, "pad": 10, "pad_with": "padding"},
+    # Parity with the 0-RTT long-header type, which more servers count than
+    # the Handshake type (interop_credit.py): at a server that decodes, at
+    # the default window and at 30 packets, and at one that does not.
+    "parity0-10": {"pad": 10, "pad_with": "parity", "fill_type": "0rtt"},
+    "parity0-10-iw30": {"cwnd": 30, "pad": 10, "pad_with": "parity",
+                        "fill_type": "0rtt"},
+    "parity0-3": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
+                  "min_copies": 2, "fill_type": "0rtt"},
+    "keyshares-parity0-3": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
+                            "key_shares": "all", "fill_type": "0rtt"},
+    "parity0-3-first": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
+                        "min_copies": 2, "fill_type": "0rtt",
+                        "order": "fill-first"},
+    "parity0-3-nodec": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
+                        "min_copies": 2, "fill_type": "0rtt",
+                        "decoder": "off"},
+    "parity0-3-nodec-first": {"cwnd": 30, "pad": "auto",
+                              "pad_with": "parity", "min_copies": 2,
+                              "fill_type": "0rtt", "decoder": "off",
+                              "order": "fill-first"},
     "parity-3-nodec": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
                        "min_copies": 2, "decoder": "off"},
     "parity-3-nodec-first": {"cwnd": 30, "pad": "auto", "pad_with": "parity",
@@ -378,6 +423,15 @@ OTHER_STACKS = {
     "ngtcp2-parity-3-first": {"server": "ngtcp2", "pad": "auto",
                               "pad_with": "parity", "min_copies": 2,
                               "order": "fill-first"},
+    "ngtcp2-renum-10": {"server": "ngtcp2", "pad": 10,
+                        "pad_with": "renumbered"},
+    "ngtcp2-pads-10": {"server": "ngtcp2", "pad": 10, "pad_with": "padding"},
+    "ngtcp2-parity0-3": {"server": "ngtcp2", "pad": "auto",
+                         "pad_with": "parity", "min_copies": 2,
+                         "fill_type": "0rtt"},
+    "ngtcp2-parity0-3-first": {"server": "ngtcp2", "pad": "auto",
+                               "pad_with": "parity", "min_copies": 2,
+                               "fill_type": "0rtt", "order": "fill-first"},
 }
 
 
@@ -588,6 +642,19 @@ EXPERIMENTS = {
         "mute_ms": 11_000,
         "server_idle_ms": 10_000,
     },
+    # The same for the fills made of valid Initial packets, which the
+    # server also acknowledges.
+    "fill-reflection": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lan"],
+        "loss": ["none"],
+        "sizes": {"1KB": 5},
+        "knobs": ["strict", "copies-10", "renum-10", "pings-10",
+                  "renum-10-iw30", "ngtcp2", "ngtcp2-renum-10"],
+        "chain": "webpki",
+        "mute_ms": 11_000,
+        "server_idle_ms": 10_000,
+    },
     # The first-flight strategies that keep RFC 9000's 3x limit or pad with
     # copies, against strict, lax and padded, without loss.
     "first-flight": {
@@ -624,6 +691,141 @@ EXPERIMENTS = {
                   "copies-10", "copies-10-iw30", "parity-10-iw30"],
         "chain": "webpki",
         "pin": {"server": 2, "client": 3},
+    },
+    # The fill within RFC 9000 section 12.3 too (renum-10: renumbered
+    # copies; pings-10: valid padding packets) against the byte-identical
+    # copies of "pessimistic", at the default window and at 30 packets.
+    "fill": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100, "35KB": 100},
+        "knobs": ["strict", "copies-10", "renum-10", "pings-10", "iw30",
+                  "renum-10-iw30", "parity0-10-iw30"],
+        "chain": "webpki",
+    },
+    # The same fill at servers that keep their window, over the chains a
+    # private PKI or Merkle Tree Certificates would send: bare chains
+    # (fill-bare) and MTC-sized leaves and a mixed chain (fill-small).
+    "fill-bare": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "renum-10", "iw30", "renum-10-iw30", "ngtcp2",
+                  "ngtcp2-renum-10"],
+    },
+    "fill-small": {
+        "suites": ["L1-pq-mtc", "L3-pq-mtc", "L5-pq-mtc", "L1-pq-mixed"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "renum-10", "renum-10-iw30", "ngtcp2",
+                  "ngtcp2-renum-10"],
+        "chain": "webpki",
+    },
+    "fill-ngtcp2": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["ngtcp2", "ngtcp2-renum-10"],
+        "chain": "webpki",
+    },
+    # The pessimistic fill under loss, on the uplink only and both ways: a
+    # lost fill datagram costs budget, and ML-DSA-87's flight needs all ten.
+    "fill-loss": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["bern1-up", "bern5-up", "bern5"],
+        "sizes": {"1KB": 300},
+        "knobs": ["strict", "renum-10", "iw30", "renum-10-iw30",
+                  "pings-10-iw30", "parity0-10-iw30"],
+        "chain": "webpki",
+    },
+    # CPU of the fills, as "pessimistic-cpu".
+    "fill-cpu": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lan"],
+        "loss": ["none"],
+        "sizes": {"1KB": 300},
+        "knobs": ["strict", "iw30", "copies-10", "renum-10", "pings-10",
+                  "copies-10-iw30", "renum-10-iw30", "pings-10-iw30",
+                  "parity0-10-iw30", "parity-10-iw30"],
+        "chain": "webpki",
+        "pin": {"server": 2, "client": 3},
+    },
+    # A three-datagram ClientHello in the room an announced size leaves (six
+    # datagrams for ML-DSA-44): renumbered copies against parity with the
+    # 0-RTT type, with loss on the uplink only, enough runs for the tail.
+    "parity-tail": {
+        "suites": ["L1-pq"],
+        "networks": ["broadband", "lte", "longhaul"],
+        "loss": ["bern5-up", "bern10-up"],
+        "sizes": {"1KB": 2000},
+        "knobs": ["keyshares-renum-3", "keyshares-parity0-3"],
+        "chain": "webpki",
+    },
+    # 0-RTT-typed parity at servers that do not decode it, behind and ahead
+    # of the ClientHello (as "parity-interop" for the Handshake type).
+    "parity0-interop": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["parity0-3", "parity0-3-first", "parity0-3-nodec",
+                  "parity0-3-nodec-first", "ngtcp2-padded-3",
+                  "ngtcp2-parity0-3", "ngtcp2-parity0-3-first"],
+        "chain": "webpki",
+    },
+    # The fill of padding-only Initial packets, which elicit no
+    # acknowledgement: its time against renumbered copies (WebPKI and bare
+    # chains, both servers), its CPU, what a silent client receives, and
+    # what it leaves unrepaired under loss.
+    "fill-pads": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "renum-10", "pads-10", "renum-10-iw30",
+                  "pads-10-iw30", "ngtcp2-renum-10", "ngtcp2-pads-10"],
+        "chain": "webpki",
+    },
+    "fill-pads-bare": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "renum-10", "pads-10", "ngtcp2-pads-10"],
+    },
+    "fill-pads-cpu": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lan"],
+        "loss": ["none"],
+        "sizes": {"1KB": 300},
+        "knobs": ["strict", "copies-10", "renum-10", "pads-10",
+                  "renum-10-iw30", "pads-10-iw30"],
+        "chain": "webpki",
+        "pin": {"server": 2, "client": 3},
+    },
+    "fill-pads-reflection": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lan"],
+        "loss": ["none"],
+        "sizes": {"1KB": 5},
+        "knobs": ["strict", "renum-10", "pads-10", "pads-10-iw30",
+                  "ngtcp2-pads-10"],
+        "chain": "webpki",
+        "mute_ms": 11_000,
+        "server_idle_ms": 10_000,
+    },
+    "fill-pads-loss": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["bern5-up", "bern5"],
+        "sizes": {"1KB": 300},
+        "knobs": ["renum-10", "pads-10", "renum-10-iw30", "pads-10-iw30"],
+        "chain": "webpki",
     },
     # The same under loss: copies against undecryptable padding.
     "first-flight-loss": {
@@ -878,6 +1080,7 @@ CSV_FIELDS = [
     "server",
     "order",
     "decoder",
+    "fill_type",
     "size",
     "size_bytes",
     "rep",
@@ -1099,6 +1302,7 @@ def knob_args(knobs):
         "--compress", knobs["compress"],
         "--order", knobs["order"],
         "--decoder", knobs["decoder"],
+        "--fill-type", knobs["fill_type"],
     ]
 
 

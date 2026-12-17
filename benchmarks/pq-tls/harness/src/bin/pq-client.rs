@@ -72,6 +72,10 @@ const USAGE: &str = "Usage: pq-client [options] URL
                        server sends within MS milliseconds, and exit
   --alpn LIST          Application protocols to offer, comma-separated
                        [default: h3]
+  --handshake-only on|off
+                       Close the connection once the handshake completes,
+                       without a request: for servers that speak another
+                       application protocol [default: off]
   --fill-type handshake|0rtt
                        Long-header type of the padding and parity datagrams
                        (not copies) [default: handshake]
@@ -343,6 +347,17 @@ fn main() {
         );
     }
 
+    let handshake_only = args.get("handshake-only") == Some("on");
+
+    // Whether the fill is Initial packets with packet numbers of their own,
+    // made beside quiche.
+    let own_packets = knobs.pad > 0 &&
+        matches!(
+            knobs.pad_with,
+            PadWith::Renumbered | PadWith::Pings | PadWith::Padding
+        );
+    let original_dcid = conn.destination_id().to_vec();
+
     let zero_rtt_fill = match args.get("fill-type").unwrap_or("handshake") {
         "handshake" => false,
         "0rtt" => true,
@@ -389,6 +404,8 @@ fn main() {
         return;
     }
 
+    let mut closing = false;
+
     loop {
         let mut timeout = match (conn.timeout(), paced.as_ref().map(Paced::wait))
         {
@@ -434,6 +451,26 @@ fn main() {
                 from,
             };
 
+            // The server acknowledges the fill's Initial packets, which
+            // quiche did not send: it must not see those acknowledgements.
+            // It also acknowledges them late, in Initial packets that
+            // arrive after quiche has discarded its Initial keys and that
+            // may be coalesced with a Handshake packet. quiche drops the
+            // rest of a datagram after a packet it has no keys for, where
+            // RFC 9000, Section 12.2 has it process the remaining packets:
+            // hand it the packets one at a time.
+            if own_packets {
+                parity::hide_fill_acks(&mut buf[..len], &original_dcid);
+
+                let mut off = 0;
+                while off < len {
+                    let end = off + parity::first_packet_len(&buf[off..len]);
+                    let _ = conn.recv(&mut buf[off..end], recv_info);
+                    off = end;
+                }
+                continue;
+            }
+
             if conn.recv(&mut buf[..len], recv_info).is_err() {
                 continue 'read;
             }
@@ -456,7 +493,12 @@ fn main() {
             break;
         }
 
-        if conn.is_established() && http3_conn.is_none() {
+        if handshake_only {
+            if conn.is_established() {
+                conn.close(true, 0x100, b"done").ok();
+                closing = true;
+            }
+        } else if conn.is_established() && http3_conn.is_none() {
             http3_conn = Some(
                 quiche::h3::Connection::with_transport(&mut conn, &h3_config)
                     .unwrap(),
@@ -518,6 +560,13 @@ fn main() {
             None,
             false,
         );
+
+        // With --handshake-only, the close has left: no need to wait out
+        // the closing period.
+        if closing {
+            break;
+        }
+
         pad(
             &conn,
             &socket,
@@ -704,6 +753,13 @@ fn pad(
                 eprintln!("parity: {e}");
                 std::process::exit(1);
             }))
+        } else if n > 0 &&
+            matches!(
+                knobs.pad_with,
+                PadWith::Renumbered | PadWith::Pings | PadWith::Padding
+            )
+        {
+            renumbered(&first_flight[j % n], j, knobs.pad_with)
         } else if copies && n > 0 {
             first_flight[j % n].clone()
         } else {
@@ -739,6 +795,22 @@ fn pad(
     {
         send(socket, &fill(udp.sent_datagrams - n), to, udp);
     }
+}
+
+/// The j-th fill datagram as an Initial packet with a packet number of its
+/// own: first-flight datagram `d` again (`--pad-with renumbered`), a PING
+/// and PADDING (`pings`), or PADDING only (`padding`).
+fn renumbered(d: &[u8], j: usize, with: PadWith) -> Vec<u8> {
+    let pn = parity::FILL_PACKET_NUMBER + j as u64;
+    let made = match with {
+        PadWith::Pings => parity::ping(d, pn),
+        PadWith::Padding => parity::padding(d, pn),
+        _ => parity::renumber(d, pn),
+    };
+    made.unwrap_or_else(|e| {
+        eprintln!("fill: {e}");
+        std::process::exit(1);
+    })
 }
 
 /// Sends nothing more, and counts what arrives until `ms` after `start`.

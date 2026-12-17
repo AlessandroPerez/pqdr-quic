@@ -158,12 +158,16 @@ pub const KNOB_USAGE: &str =
   --pacing on|off      Send packets when quiche's pacer asks [default: on]
   --pad DATAGRAMS      Client: pad the first flight to this many 1200-byte
                        datagrams [default: 0, none]
-  --pad-with junk|copies|parity
+  --pad-with junk|copies|renumbered|pings|padding|parity
                        Client: pad with undecryptable Handshake packets,
-                       with copies of the first flight's datagrams, or with
-                       parity datagrams of an erasure code over them
-                       (parity.rs). Server, with parity: rebuild a lost
-                       ClientHello datagram from them [default: junk]
+                       with byte-identical copies of the first flight's
+                       datagrams, with its Initial packets again under new
+                       packet numbers, with Initial packets that hold a
+                       PING and PADDING or PADDING only, or with parity
+                       datagrams of an erasure code over the first flight
+                       (parity.rs).
+                       Server, with parity: rebuild a lost ClientHello
+                       datagram from them [default: junk]
   --min-copies N       Client: send each first-flight datagram at least N
                        times, padding with copies [default: 1]
   --order ch-first|between|fill-first
@@ -196,9 +200,13 @@ impl Knobs {
                 "junk" => PadWith::Junk,
                 "copies" => PadWith::Copies,
                 "parity" => PadWith::Parity,
+                "renumbered" => PadWith::Renumbered,
+                "pings" => PadWith::Pings,
+                "padding" => PadWith::Padding,
                 v => {
                     eprintln!(
-                        "--pad-with: expected junk, copies or parity, not {v}"
+                        "--pad-with: expected junk, copies, renumbered, \
+                         pings, padding or parity, not {v}"
                     );
                     std::process::exit(2);
                 },
@@ -282,6 +290,21 @@ pub enum PadWith {
     /// the first flight's datagrams give the H of the ClientHello; to one
     /// that does not, they are padding.
     Parity,
+
+    /// The first flight's Initial packets again, each under a new packet
+    /// number (parity.rs, `renumber`): what a retransmission of the
+    /// ClientHello looks like, sent at once. Unlike `Copies`, no packet
+    /// number is used twice (RFC 9000, section 12.3).
+    Renumbered,
+
+    /// Initial packets with new packet numbers that hold a PING frame and
+    /// PADDING (parity.rs, `ping`): padding that is valid QUIC.
+    Pings,
+
+    /// Initial packets with new packet numbers that hold PADDING frames only
+    /// (parity.rs, `padding`): valid packets that are not ack-eliciting, so
+    /// that the server owes no acknowledgement for them.
+    Padding,
 }
 
 /// Packets due within this much time are sent right away: the event loop's

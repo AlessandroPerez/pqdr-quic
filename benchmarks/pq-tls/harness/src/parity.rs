@@ -200,9 +200,19 @@ struct InitialKeys {
 
 impl InitialKeys {
     fn client(dcid: &[u8]) -> InitialKeys {
+        InitialKeys::derive(dcid, "client in")
+    }
+
+    /// The server's Initial keys for the client's first destination
+    /// connection ID.
+    fn server(dcid: &[u8]) -> InitialKeys {
+        InitialKeys::derive(dcid, "server in")
+    }
+
+    fn derive(dcid: &[u8], label: &str) -> InitialKeys {
         let initial = boring::hash::hmac_sha256(&INITIAL_SALT_V1, dcid)
             .expect("HMAC failed");
-        let client = expand_label(&initial, "client in", 32);
+        let client = expand_label(&initial, label, 32);
         InitialKeys {
             key: expand_label(&client, "quic key", 16).try_into().unwrap(),
             iv: expand_label(&client, "quic iv", 12).try_into().unwrap(),
@@ -253,6 +263,75 @@ impl InitialKeys {
     }
 }
 
+impl InitialKeys {
+    /// The nonce of packet number `pn` (RFC 9001, section 5.3).
+    fn nonce(&self, pn: u64) -> [u8; 12] {
+        let mut nonce = self.iv;
+        for (k, b) in pn.to_be_bytes().iter().enumerate() {
+            nonce[4 + k] ^= b;
+        }
+        nonce
+    }
+
+    /// The frames of the Initial packet of `length` bytes after `pn_offset`
+    /// in `d` (header protection applied), if it authenticates.
+    fn open(
+        &self, d: &[u8], pn_offset: usize, pn_len: usize, pn: u64, length: usize,
+    ) -> Option<Vec<u8>> {
+        if length < pn_len + 16 || pn_offset + length > d.len() {
+            return None;
+        }
+        let mask = self.mask(&d[pn_offset + 4..pn_offset + 20]);
+        let mut aad = d[..pn_offset + pn_len].to_vec();
+        aad[0] ^= mask[0] & 0x0f;
+        for k in 0..pn_len {
+            aad[pn_offset + k] ^= mask[1 + k];
+        }
+        let end = pn_offset + length;
+        boring::symm::decrypt_aead(
+            boring::symm::Cipher::aes_128_gcm(),
+            &self.key,
+            Some(&self.nonce(pn)),
+            &aad,
+            &d[pn_offset + pn_len..end - 16],
+            &d[end - 16..end],
+        )
+        .ok()
+    }
+
+    /// Writes into `d` the Initial packet with packet number `pn` (of
+    /// `pn_len` bytes at `pn_offset`) and `frames`, protected: `d` already
+    /// holds its header up to the packet number, whose first byte is
+    /// `first`, unprotected.
+    fn seal(
+        &self, d: &mut [u8], first: u8, pn_offset: usize, pn_len: usize, pn: u64,
+        frames: &[u8],
+    ) {
+        d[0] = first;
+        for k in 0..pn_len {
+            d[pn_offset + k] = (pn >> (8 * (pn_len - 1 - k))) as u8;
+        }
+        let mut tag = [0; 16];
+        let ciphertext = boring::symm::encrypt_aead(
+            boring::symm::Cipher::aes_128_gcm(),
+            &self.key,
+            Some(&self.nonce(pn)),
+            &d[..pn_offset + pn_len],
+            frames,
+            &mut tag,
+        )
+        .expect("AES-GCM failed");
+        let body = pn_offset + pn_len;
+        d[body..body + frames.len()].copy_from_slice(&ciphertext);
+        d[body + frames.len()..body + frames.len() + 16].copy_from_slice(&tag);
+        let mask = self.mask(&d[pn_offset + 4..pn_offset + 20]);
+        d[0] ^= mask[0] & 0x0f;
+        for k in 0..pn_len {
+            d[pn_offset + k] ^= mask[1 + k];
+        }
+    }
+}
+
 /// The client's Initial header protection key for a destination connection
 /// ID.
 pub fn client_initial_hp_key(dcid: &[u8]) -> [u8; 16] {
@@ -281,6 +360,30 @@ fn long_header(d: &[u8]) -> Option<(u8, usize, &[u8])> {
     let scid_len = *d.get(6 + dcid_len)? as usize;
     let ids_end = 7 + dcid_len + scid_len;
     (d.len() >= ids_end).then_some(((d[0] >> 4) & 0x3, ids_end, dcid))
+}
+
+/// The length of the first QUIC packet in `d`: a long-header packet ends
+/// where its Length field says, anything else takes the rest of the
+/// datagram.
+pub fn first_packet_len(d: &[u8]) -> usize {
+    let end = || {
+        let (ty, ids_end, _) = long_header(d)?;
+        if u32::from_be_bytes(d[1..5].try_into().ok()?) == 0 || ty == 3 {
+            // Version Negotiation and Retry have no Length field.
+            return None;
+        }
+        let mut off = ids_end;
+        if ty == 0 {
+            let (token_len, n) = varint(d, off)?;
+            off += n + token_len as usize;
+        }
+        let (length, n) = varint(d, off)?;
+        Some(off + n + length as usize)
+    };
+    match end() {
+        Some(e) if e <= d.len() => e,
+        _ => d.len(),
+    }
 }
 
 /// What a source datagram's header says, its protection removed.
@@ -318,6 +421,202 @@ fn read_initial(d: &[u8], keys: &InitialKeys) -> Option<Initial> {
         first,
         pn,
     })
+}
+
+/// The first packet number of a first flight's renumbered copies and
+/// padding packets (`renumber`, `ping`). A client's own stack would give
+/// them the next numbers; here they are made beside quiche, which numbers
+/// its own later Initial packets (an acknowledgement, a retransmitted
+/// ClientHello) from where the ClientHello ended and knows nothing of
+/// these, so they start beyond any number it reaches before it discards its
+/// Initial keys. RFC 9000 lets a sender skip packet numbers (section 12.3).
+pub const FILL_PACKET_NUMBER: u64 = 16;
+
+/// The Initial packet in ClientHello datagram `d`, again, under packet
+/// number `pn`: the same frames (its part of the ClientHello) in a new
+/// packet, as a retransmission carries them, and unlike a byte-identical
+/// copy, which repeats the packet number (RFC 9000, section 12.3: "MUST
+/// NOT"). `frames`: what the new packet carries instead (as long).
+fn repacket(
+    d: &[u8], pn: u64, frames: impl FnOnce(Vec<u8>) -> Vec<u8>,
+) -> Result<Vec<u8>, String> {
+    let (_, _, dcid) = long_header(d).ok_or("not a long-header packet")?;
+    let keys = InitialKeys::client(dcid);
+    let ini = read_initial(d, &keys).ok_or("not an Initial packet")?;
+    let pn_len = (ini.first & 0x03) as usize + 1;
+    if pn >> (8 * pn_len - 1) != 0 {
+        return Err(format!("packet number {pn} needs more than {pn_len} bytes"));
+    }
+    let old = keys
+        .open(d, ini.pn_offset, pn_len, ini.pn, ini.length as usize)
+        .ok_or("the Initial packet does not authenticate")?;
+    let len = old.len();
+    let new = frames(old);
+    assert_eq!(new.len(), len);
+    let mut out = d.to_vec();
+    keys.seal(&mut out, ini.first, ini.pn_offset, pn_len, pn, &new);
+    Ok(out)
+}
+
+/// ClientHello datagram `d` as a new Initial packet with packet number `pn`
+/// and the same CRYPTO data.
+pub fn renumber(d: &[u8], pn: u64) -> Result<Vec<u8>, String> {
+    repacket(d, pn, |frames| frames)
+}
+
+/// A datagram as long as ClientHello datagram `d` whose Initial packet, with
+/// packet number `pn`, holds a PING frame and PADDING: padding that is a
+/// valid packet (RFC 9000, section 8.1: "A client that sends padded
+/// datagrams allows the server to send more data").
+pub fn ping(d: &[u8], pn: u64) -> Result<Vec<u8>, String> {
+    repacket(d, pn, |mut frames| {
+        frames.fill(0);
+        frames[0] = 0x01;
+        frames
+    })
+}
+
+/// The same without the PING: an Initial packet of PADDING frames only. It is
+/// a valid packet that is not ack-eliciting, so that a server counts it and
+/// owes no acknowledgement for it (RFC 9000, section 13.2.1).
+pub fn padding(d: &[u8], pn: u64) -> Result<Vec<u8>, String> {
+    repacket(d, pn, |mut frames| {
+        frames.fill(0);
+        frames
+    })
+}
+
+fn put_varint(out: &mut Vec<u8>, v: u64) {
+    match v {
+        0..=0x3f => out.push(v as u8),
+        0x40..=0x3fff =>
+            out.extend_from_slice(&(0x4000 | v as u16).to_be_bytes()),
+        0x4000..=0x3fff_ffff =>
+            out.extend_from_slice(&(0x8000_0000 | v as u32).to_be_bytes()),
+        _ => out.extend_from_slice(&(0xc000_0000_0000_0000 | v).to_be_bytes()),
+    }
+}
+
+/// The frames of a server's Initial packet with every acknowledgement of a
+/// packet number from FILL_PACKET_NUMBER on removed, and PADDING in its
+/// place; `None` if there is none, or a frame it does not know.
+fn without_fill_acks(frames: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(frames.len());
+    let mut changed = false;
+    let mut at = 0;
+    while at < frames.len() {
+        let start = at;
+        let ty = frames[at];
+        at += 1;
+        match ty {
+            // PADDING, PING.
+            0x00 | 0x01 => (),
+
+            // ACK, with ECN counts or without.
+            0x02 | 0x03 => {
+                let mut field = || {
+                    let (v, len) = varint(frames, at)?;
+                    at += len;
+                    Some(v)
+                };
+                let largest = field()?;
+                let delay = field()?;
+                let count = field()?;
+                let first = field()?;
+                // Acknowledged ranges, inclusive, highest first.
+                let mut ranges = vec![(largest.checked_sub(first)?, largest)];
+                for _ in 0..count {
+                    let gap = field()?;
+                    let len = field()?;
+                    let high = ranges.last()?.0.checked_sub(gap + 2)?;
+                    ranges.push((high.checked_sub(len)?, high));
+                }
+                let ecn = if ty == 0x03 {
+                    Some([field()?, field()?, field()?])
+                } else {
+                    None
+                };
+
+                let kept: Vec<(u64, u64)> = ranges
+                    .iter()
+                    .filter(|r| r.0 < FILL_PACKET_NUMBER)
+                    .map(|r| (r.0, r.1.min(FILL_PACKET_NUMBER - 1)))
+                    .collect();
+                if kept == ranges {
+                    out.extend_from_slice(&frames[start..at]);
+                    continue;
+                }
+                changed = true;
+                if let Some(&(low, high)) = kept.first() {
+                    out.push(ty);
+                    put_varint(&mut out, high);
+                    put_varint(&mut out, delay);
+                    put_varint(&mut out, kept.len() as u64 - 1);
+                    put_varint(&mut out, high - low);
+                    let mut above = low;
+                    for &(low, high) in &kept[1..] {
+                        put_varint(&mut out, above - high - 2);
+                        put_varint(&mut out, high - low);
+                        above = low;
+                    }
+                    for v in ecn.iter().flatten() {
+                        put_varint(&mut out, *v);
+                    }
+                }
+                continue;
+            },
+
+            // CRYPTO.
+            0x06 => {
+                let (_, len) = varint(frames, at)?;
+                at += len;
+                let (data, len) = varint(frames, at)?;
+                at = at.checked_add(len + data as usize)?;
+            },
+
+            // CONNECTION_CLOSE (transport).
+            0x1c => {
+                for _ in 0..2 {
+                    at += varint(frames, at)?.1;
+                }
+                let (reason, len) = varint(frames, at)?;
+                at = at.checked_add(len + reason as usize)?;
+            },
+
+            _ => return None,
+        }
+        out.extend_from_slice(frames.get(start..at)?);
+    }
+    if !changed {
+        return None;
+    }
+    // A shorter ACK frame leaves room: PADDING keeps the packet's length.
+    out.resize(frames.len(), 0);
+    Some(out)
+}
+
+/// For a client that sent renumbered copies or padding packets beside
+/// quiche (`renumber`, `ping`): removes, from the server's Initial packet at
+/// the start of datagram `d`, the acknowledgements of those packets, which
+/// quiche did not send itself and would treat as a protocol violation (RFC
+/// 9000, section 13.1). `dcid`: the client's first destination connection
+/// ID. Leaves anything else untouched.
+pub fn hide_fill_acks(d: &mut [u8], dcid: &[u8]) -> bool {
+    let keys = InitialKeys::server(dcid);
+    let Some(ini) = read_initial(d, &keys) else {
+        return false;
+    };
+    let pn_len = (ini.first & 0x03) as usize + 1;
+    let length = ini.length as usize;
+    // The server's first packets: their numbers fit their encoding.
+    let Some(frames) = keys.open(d, ini.pn_offset, pn_len, ini.pn, length) else {
+        return false;
+    };
+    let Some(frames) = without_fill_acks(&frames) else {
+        return false;
+    };
+    keys.seal(d, ini.first, ini.pn_offset, pn_len, ini.pn, &frames);
+    true
 }
 
 /// Parity datagram `j` of a first flight whose ClientHello datagrams are
@@ -387,7 +686,7 @@ fn read_parity(d: &[u8]) -> Option<(usize, usize)> {
     let meta = *d.get(ids_end + length_len)?;
     let fits = ids_end + length_len + length as usize == d.len();
     let long_enough = d.len() >= MIN_DATAGRAM;
-    (ty == 2 &&
+    ((ty == 2 || ty == 1) &&
         length_len == 2 &&
         fits &&
         long_enough &&
@@ -519,7 +818,16 @@ impl Decoder {
         let Some((ty, _, dcid)) = long_header(d) else {
             return vec![d.to_vec()];
         };
-        let parity = if ty == 2 { read_parity(d) } else { None };
+        // Parity has the Handshake type or, with `--fill-type 0rtt`, the
+        // 0-RTT type. A genuine 0-RTT packet that looks like parity (one in
+        // 64 full-size ones) is held like it, and passes on unchanged when
+        // the flight completes: no rebuilt packet authenticates without the
+        // parity that was meant.
+        let parity = if ty == 2 || ty == 1 {
+            read_parity(d)
+        } else {
+            None
+        };
         if ty != 0 && parity.is_none() {
             return vec![d.to_vec()];
         }
@@ -986,6 +1294,104 @@ mod tests {
 
         // A server that does not decode: the ClientHello is incomplete.
         assert!(server_reply(&lost, false) < 1_500);
+
+        // Parity with the 0-RTT type decodes alike.
+        let retyped: Vec<Vec<u8>> = lost
+            .iter()
+            .map(|d| {
+                let mut d = d.clone();
+                if d[0] & 0x30 == 0x20 {
+                    d[0] = (d[0] & !0x30) | 0x10;
+                }
+                d
+            })
+            .collect();
+        assert_ne!(retyped, lost);
+        assert_eq!(server_reply(&retyped, true), full - 3 * 1200);
+    }
+
+    /// Renumbered copies are packets of their own: quiche assembles the
+    /// ClientHello from whichever arrive, in any order, and counts each.
+    #[test]
+    fn quiche_answers_renumbered_copies() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../work/certs-webpki/mldsa44");
+        if !dir.exists() {
+            eprintln!("skipped: no {} (gen_certs.sh)", dir.display());
+            return;
+        }
+        let sources = client_hello(0);
+        let copy = |j: usize| {
+            renumber(&sources[j % 2], FILL_PACKET_NUMBER + j as u64).unwrap()
+        };
+        assert_ne!(copy(0), sources[0]);
+        assert_eq!(copy(0).len(), sources[0].len());
+        // A copy cannot take a packet number its length field cannot hold.
+        assert!(renumber(&sources[0], 200).is_err());
+
+        let whole = vec![sources[0].clone(), sources[1].clone(), copy(0)];
+        let full = server_reply(&whole, false);
+        assert!(full > 9_000, "{full}");
+        // An original lost, or both, and the copies out of order: the same
+        // reply for the same bytes.
+        let lost = vec![sources[1].clone(), copy(0), copy(1)];
+        assert_eq!(server_reply(&lost, false), full);
+        let only = vec![copy(3), copy(1), copy(0)];
+        assert_eq!(server_reply(&only, false), full);
+        // A byte-identical copy is counted too, but replaces nothing new.
+        let dup = vec![sources[0].clone(), sources[0].clone(), copy(1)];
+        assert_eq!(server_reply(&dup, false), full);
+
+        // A padding packet is counted and carries nothing.
+        let pad = ping(&sources[0], FILL_PACKET_NUMBER).unwrap();
+        assert_eq!(pad.len(), sources[0].len());
+        let padded = vec![sources[0].clone(), sources[1].clone(), pad.clone()];
+        assert_eq!(server_reply(&padded, false), full);
+        assert!(server_reply(&[sources[0].clone(), pad], false) < 1_500);
+
+        // So is one of PADDING frames only.
+        let pad = padding(&sources[0], FILL_PACKET_NUMBER).unwrap();
+        assert_eq!(pad.len(), sources[0].len());
+        let padded = vec![sources[0].clone(), sources[1].clone(), pad];
+        assert_eq!(server_reply(&padded, false), full);
+    }
+
+    #[test]
+    fn fill_acks_are_hidden() {
+        // ACK of 16-19 and 0-1, delay 5, then a CRYPTO frame of 3 bytes.
+        let frames = [0x02, 19, 5, 1, 3, 13, 1, 0x06, 0, 3, 7, 8, 9, 0, 0];
+        let kept = without_fill_acks(&frames).unwrap();
+        assert_eq!(kept, [0x02, 1, 5, 0, 1, 0x06, 0, 3, 7, 8, 9, 0, 0, 0, 0]);
+        // Only fill packets acknowledged: no ACK frame is left.
+        let only = [0x02, 17, 5, 0, 1, 0x01];
+        assert_eq!(without_fill_acks(&only).unwrap(), [0x01, 0, 0, 0, 0, 0]);
+        // A range that straddles the boundary is cut; ECN counts stay.
+        let across = [0x03, 17, 0, 0, 17, 1, 2, 3];
+        assert_eq!(without_fill_acks(&across).unwrap(), [
+            0x03, 15, 0, 0, 15, 1, 2, 3
+        ]);
+        // Nothing to hide, and a frame it does not know.
+        assert!(without_fill_acks(&[0x02, 1, 5, 0, 1]).is_none());
+        assert!(without_fill_acks(&[0x02, 17, 5, 0, 1, 0x08]).is_none());
+
+        // In a packet: the datagram changes only if it had such an ACK, and
+        // still authenticates.
+        let dcid = [7u8; 8];
+        let keys = InitialKeys::server(&dcid);
+        let mut d = vec![0xc0, 0, 0, 0, 1, 0, 0, 0, 0x40, 0x40];
+        let pn_offset = d.len();
+        d.resize(pn_offset + 0x40 + 30, 0);
+        let mut body = frames.to_vec();
+        body.resize(0x40 - 1 - 16, 0);
+        keys.seal(&mut d, 0xc0, pn_offset, 1, 2, &body);
+        let tail = d[pn_offset + 0x40..].to_vec();
+        assert!(hide_fill_acks(&mut d, &dcid));
+        assert_eq!(d[pn_offset + 0x40..], tail[..]);
+        let ini = read_initial(&d, &keys).unwrap();
+        let opened = keys.open(&d, ini.pn_offset, 1, ini.pn, 0x40).unwrap();
+        assert_eq!(opened[..5], [0x02, 1, 5, 0, 1]);
+        assert_eq!(ini.pn, 2);
+        assert!(!hide_fill_acks(&mut d, &dcid));
     }
 
     /// The decoder's cost on a server: encoding a parity datagram (client),

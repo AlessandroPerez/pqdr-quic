@@ -1,0 +1,65 @@
+diff -ru harness/src/bin/pq-client.rs work/livelock/harness-fill/src/bin/pq-client.rs
+--- harness/src/bin/pq-client.rs	2026-12-17 14:19:44.112054479 +0100
++++ work/livelock/harness-fill/src/bin/pq-client.rs	2026-12-17 23:05:45.611264990 +0100
+@@ -295,6 +295,16 @@
+         quiche::connect(url.domain(), &scid, local_addr, peer_addr, &mut config)
+             .unwrap();
+ 
++    if let Ok(dir) = std::env::var("QLOGDIR") {
++        let f = std::fs::File::create(format!("{dir}/client.sqlog")).unwrap();
++        conn.set_qlog_with_level(
++            Box::new(f),
++            "client".into(),
++            "client".into(),
++            quiche::QlogLevel::Extra,
++        );
++    }
++
+     if let Some(path) = args.get("session-in") {
+         let session = std::fs::read(path).expect("cannot read session");
+         conn.set_session(&session).expect("cannot resume session");
+diff -ru harness/src/bin/pq-server.rs work/livelock/harness-fill/src/bin/pq-server.rs
+--- harness/src/bin/pq-server.rs	2026-12-16 15:05:59.009608466 +0100
++++ work/livelock/harness-fill/src/bin/pq-server.rs	2026-12-17 23:05:45.610870667 +0100
+@@ -288,7 +288,7 @@
+                     };
+ 
+                     let cpu_start = recv_cpu;
+-                    let conn = quiche::accept(
++                    let mut conn = quiche::accept(
+                         &scid,
+                         odcid.as_ref(),
+                         local_addr,
+@@ -297,6 +297,21 @@
+                     )
+                     .unwrap();
+ 
++                    if let Ok(dir) = std::env::var("QLOGDIR") {
++                        let name: String =
++                            dcid.iter().map(|b| format!("{b:02x}")).collect();
++                        let f = std::fs::File::create(format!(
++                            "{dir}/server-{name}.sqlog"
++                        ))
++                        .unwrap();
++                        conn.set_qlog_with_level(
++                            Box::new(f),
++                            "server".into(),
++                            "server".into(),
++                            quiche::QlogLevel::Extra,
++                        );
++                    }
++
+                     by_original_dcid.insert(dcid.clone(), scid.clone());
+                     clients.insert(scid.clone(), Client {
+                         conn,
+--- harness/Cargo.toml	2026-12-04 10:39:37.293374256 +0100
++++ work/livelock/harness-fill/Cargo.toml	2026-12-17 23:05:35.677008842 +0100
+@@ -13,7 +13,7 @@
+ [dependencies]
+ # Upstream quiche, unmodified. Its default feature uses BoringSSL through the
+ # `boring` crate, the version of which (5.x) also has ML-KEM and ML-DSA.
+-quiche = { path = "../../../quiche" }
++quiche = { path = "/home/dev/pqdr-quic/quiche", features = ["qlog"] }
+ boring = "5"
+ # The raw BoringSSL API, for crypto-speed's timings of the primitives (the
+ # same library `boring` links).

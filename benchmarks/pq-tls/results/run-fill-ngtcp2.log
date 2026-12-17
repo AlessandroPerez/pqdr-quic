@@ -1,0 +1,23 @@
+fill-ngtcp2: 4000 runs (webpki chains)
+  fill-ngtcp2 broadband: 200/1000 runs, 0 failed, 1 min left
+  fill-ngtcp2 broadband: 400/1000 runs, 0 failed, 1 min left
+  fill-ngtcp2 broadband: 600/1000 runs, 0 failed, 1 min left
+  fill-ngtcp2 broadband: 800/1000 runs, 0 failed, 0 min left
+  fill-ngtcp2 broadband: 1000/1000 runs, 0 failed, 0 min left
+  fill-ngtcp2 lte: 200/1000 runs, 0 failed, 3 min left
+  fill-ngtcp2 lte: 400/1000 runs, 0 failed, 2 min left
+  fill-ngtcp2 lte: 600/1000 runs, 0 failed, 2 min left
+  fill-ngtcp2 lte: 800/1000 runs, 0 failed, 1 min left
+  fill-ngtcp2 lte: 1000/1000 runs, 0 failed, 0 min left
+  fill-ngtcp2 slow4g: 200/1000 runs, 0 failed, 7 min left
+  fill-ngtcp2 slow4g: 400/1000 runs, 0 failed, 5 min left
+  fill-ngtcp2 slow4g: 600/1000 runs, 0 failed, 4 min left
+  fill-ngtcp2 slow4g: 800/1000 runs, 0 failed, 2 min left
+  fill-ngtcp2 slow4g: 1000/1000 runs, 0 failed, 0 min left
+  fill-ngtcp2 longhaul: 200/1000 runs, 0 failed, 8 min left
+  fill-ngtcp2 longhaul: 400/1000 runs, 0 failed, 6 min left
+  fill-ngtcp2 longhaul: 600/1000 runs, 0 failed, 4 min left
+  fill-ngtcp2 longhaul: 800/1000 runs, 0 failed, 2 min left
+  fill-ngtcp2 longhaul: 1000/1000 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/fill-ngtcp2.csv
+exit 0

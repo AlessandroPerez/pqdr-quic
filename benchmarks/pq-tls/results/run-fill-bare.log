@@ -1,0 +1,39 @@
+fill-bare: 7200 runs (bare chains)
+  fill-bare broadband: 200/1800 runs, 0 failed, 3 min left
+  fill-bare broadband: 400/1800 runs, 0 failed, 3 min left
+  fill-bare broadband: 600/1800 runs, 0 failed, 2 min left
+  fill-bare broadband: 800/1800 runs, 0 failed, 2 min left
+  fill-bare broadband: 1000/1800 runs, 0 failed, 1 min left
+  fill-bare broadband: 1200/1800 runs, 0 failed, 1 min left
+  fill-bare broadband: 1400/1800 runs, 0 failed, 1 min left
+  fill-bare broadband: 1600/1800 runs, 0 failed, 0 min left
+  fill-bare broadband: 1800/1800 runs, 0 failed, 0 min left
+  fill-bare lte: 200/1800 runs, 0 failed, 6 min left
+  fill-bare lte: 400/1800 runs, 0 failed, 5 min left
+  fill-bare lte: 600/1800 runs, 0 failed, 5 min left
+  fill-bare lte: 800/1800 runs, 0 failed, 4 min left
+  fill-bare lte: 1000/1800 runs, 0 failed, 3 min left
+  fill-bare lte: 1200/1800 runs, 0 failed, 2 min left
+  fill-bare lte: 1400/1800 runs, 0 failed, 2 min left
+  fill-bare lte: 1600/1800 runs, 0 failed, 1 min left
+  fill-bare lte: 1800/1800 runs, 0 failed, 0 min left
+  fill-bare slow4g: 200/1800 runs, 0 failed, 15 min left
+  fill-bare slow4g: 400/1800 runs, 0 failed, 13 min left
+  fill-bare slow4g: 600/1800 runs, 0 failed, 11 min left
+  fill-bare slow4g: 800/1800 runs, 0 failed, 9 min left
+  fill-bare slow4g: 1000/1800 runs, 0 failed, 7 min left
+  fill-bare slow4g: 1200/1800 runs, 0 failed, 6 min left
+  fill-bare slow4g: 1400/1800 runs, 0 failed, 4 min left
+  fill-bare slow4g: 1600/1800 runs, 0 failed, 2 min left
+  fill-bare slow4g: 1800/1800 runs, 0 failed, 0 min left
+  fill-bare longhaul: 200/1800 runs, 0 failed, 16 min left
+  fill-bare longhaul: 400/1800 runs, 0 failed, 14 min left
+  fill-bare longhaul: 600/1800 runs, 0 failed, 12 min left
+  fill-bare longhaul: 800/1800 runs, 0 failed, 10 min left
+  fill-bare longhaul: 1000/1800 runs, 0 failed, 8 min left
+  fill-bare longhaul: 1200/1800 runs, 0 failed, 6 min left
+  fill-bare longhaul: 1400/1800 runs, 0 failed, 4 min left
+  fill-bare longhaul: 1600/1800 runs, 0 failed, 2 min left
+  fill-bare longhaul: 1800/1800 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/fill-bare.csv
+exit 0
