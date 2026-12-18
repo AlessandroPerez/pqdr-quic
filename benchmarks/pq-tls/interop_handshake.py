@@ -18,6 +18,8 @@ extension in the leaf makes the flight as large as a post-quantum one):
           under the RFCs' defaults, two once the budget covers it. Not for
           aioquic, whose server cannot send more than 16,384 bytes of
           handshake messages.
+  xl      about 33.5 KB, like an ML-DSA-87 WebPKI chain's (--chains xl):
+          one round trip needs a window that covers it. Not for aioquic.
 
 Fills, each to ten datagrams with the ClientHello's two:
 
@@ -60,7 +62,7 @@ CERTS = ic.CERTS
 FILL_TO = 10
 
 # Chain -> bytes of the leaf's private extension.
-CHAINS = {"small": 7_500, "large": 21_000}
+CHAINS = {"small": 7_500, "large": 21_000, "xl": 29_900}
 
 ORDERS = ("ch-first", "between", "fill-first")
 CONFIGS = [(None, None)] + [
@@ -211,7 +213,7 @@ def main():
             for stack in args.stacks.split(","):
                 for chain in args.chains.split(","):
                     port += 1
-                    if stack == "aioquic" and chain == "large":
+                    if stack == "aioquic" and chain != "small":
                         continue
                     run_cell(net, network, rtt, stack, chain, port, args,
                              rng, writer, f, log_dir)

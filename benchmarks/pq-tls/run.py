@@ -178,6 +178,9 @@ BOTTLENECKS = {
 # (0: none). "retry": whether the server validates new clients with a Retry.
 DEFAULT_KNOBS = {"amp": 3, "cwnd": 10, "payload": 1350, "irtt": 333,
                  "pacing": "on", "pad": 0, "retry": "off",
+                 # Server: release response data as a window of this many
+                 # packets in slow start would (0: quiche's window alone).
+                 "app_cwnd": 0,
                  # What the padding is: undecryptable datagrams ("junk") or
                  # copies of the first flight's; each first-flight datagram
                  # sent at least min_copies times.
@@ -290,6 +293,14 @@ STRATEGIES = {
 # included.
 FIRST_FLIGHT = {
     "padded-3": {"cwnd": 30, "pad": "auto"},
+    # The 30-packet window for the handshake flight alone: the server's
+    # application releases the response as a 10-packet window in slow
+    # start would (pq-server --app-window), since quiche has one initial
+    # window for both.
+    "padded-3-app10": {"cwnd": 30, "pad": "auto", "app_cwnd": 10},
+    "renum-pads-10-iw30-app10": {"cwnd": 30, "pad": 10,
+                                 "pad_with": "renumbered+padding",
+                                 "app_cwnd": 10},
     "copies": {"amp": 6, "cwnd": 30, "pad": "auto", "pad_with": "copies",
                "min_copies": 2},
     "copies-3": {"cwnd": 30, "pad": "auto", "pad_with": "copies",
@@ -1035,6 +1046,20 @@ EXPERIMENTS = {
     # "bottleneck" its buffers held two, so its queues held twice the bytes
     # named. The AQMs were not affected (CAKE splits such buffers, fq_codel
     # drops by delay), nor the cells without the flow.
+    # The 30-packet window for the handshake flight alone (app10), against
+    # the same window for everything and quiche's default, behind the
+    # drop-tail queues that dropped the response's tail in "bottleneck".
+    "bottleneck-app": {
+        "suites": ["L1-classical", "L1-pq", "L5-pq"],
+        "networks": ["lte", "slow4g"],
+        "loss": ["none"],
+        "sizes": {"35KB": 80},
+        "knobs": ["strict", "padded-3", "padded-3-app10",
+                  "renum-pads-10-iw30", "renum-pads-10-iw30-app10"],
+        "chain": "webpki",
+        "bottlenecks": ["bdp1", "bdp05"],
+        "competing": [0],
+    },
     "bottleneck-competing": {
         "suites": ["L1-classical", "L1-pq", "L5-pq"],
         "networks": ["lte", "slow4g"],
@@ -1128,6 +1153,7 @@ CSV_FIELDS = [
     "order",
     "decoder",
     "fill_type",
+    "app_cwnd",
     "size",
     "size_bytes",
     "rep",
@@ -1424,6 +1450,7 @@ class Bench:
             "--sigalgs", SIGALGS[cert],
             "--idle-timeout", str(self.server_idle_ms),
             "--early-data", "on" if knobs["resume"] == "0rtt" else "off",
+            "--app-window", str(knobs["app_cwnd"]),
         ] + knob_args(knobs)
 
         log = subprocess.DEVNULL

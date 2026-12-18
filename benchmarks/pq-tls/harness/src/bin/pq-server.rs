@@ -53,7 +53,11 @@ const USAGE: &str = "Usage: pq-server [options]
   --idle-timeout MS    Idle timeout [default: 30000]
   --compress ALG       Compress the certificate chain for clients that offer
                        it: none, brotli, zlib [default: none]
-  --early-data on|off  Accept 0-RTT from resuming clients [default: off]";
+  --early-data on|off  Accept 0-RTT from resuming clients [default: off]
+  --app-window PKTS    Release response data as a window of PKTS packets in
+                       slow start would, whatever quiche's own window, which
+                       then serves the handshake flight alone [default: 0,
+                       off]";
 
 struct PartialResponse {
     headers: Option<Vec<quiche::h3::Header>>,
@@ -63,8 +67,37 @@ struct PartialResponse {
     written: usize,
 }
 
+/// With `--app-window`: how much response data a connection may write, as
+/// a congestion window of `bytes` in slow start would allow. quiche has one
+/// initial window for the handshake flight and for application data; this
+/// emulates, in the application, a larger one for the handshake alone.
+struct AppWindow {
+    /// The window's initial size.
+    bytes: u64,
+
+    /// quiche's count of acknowledged bytes when the first response began.
+    base: Option<u64>,
+
+    /// Response body bytes written so far.
+    written: u64,
+}
+
+impl AppWindow {
+    /// The body bytes that may be written now: the window, grown by the
+    /// bytes acknowledged, less the bytes in flight (written and not yet
+    /// acknowledged).
+    fn room(&mut self, conn: &quiche::Connection) -> usize {
+        let acked = conn.stats().acked_bytes;
+        let acked = acked - *self.base.get_or_insert(acked);
+
+        (self.bytes + 2 * acked).saturating_sub(self.written) as usize
+    }
+}
+
 struct Client {
     conn: quiche::Connection,
+
+    app_window: Option<AppWindow>,
 
     http3_conn: Option<quiche::h3::Connection>,
 
@@ -88,6 +121,9 @@ fn main() {
     let knobs = Knobs::from_args(&args);
 
     let listen = args.get("listen").unwrap_or("127.0.0.1:4433");
+    let app_window: u64 = args
+        .get("app-window")
+        .map_or(0, |v| v.parse().expect("--app-window: a number of packets"));
     let root = args.required("root").to_string();
 
     let mut buf = [0; 65535];
@@ -302,6 +338,11 @@ fn main() {
                         conn,
                         http3_conn: None,
                         partial_responses: HashMap::new(),
+                        app_window: (app_window > 0).then(|| AppWindow {
+                            bytes: app_window * knobs.payload as u64,
+                            base: None,
+                            written: 0,
+                        }),
                         original_dcid: dcid,
                         paced: None,
                         cpu_start,
@@ -359,6 +400,7 @@ fn main() {
                                     stream_id,
                                     &list,
                                     &mut client.partial_responses,
+                                    &mut client.app_window,
                                     &root,
                                     (client.cpu_start, client.hs_cpu_us),
                                     decoder.as_ref().map(|d| {
@@ -435,8 +477,9 @@ fn send(socket: &mio::net::UdpSocket, buf: &[u8], to: net::SocketAddr) {
 fn handle_request(
     conn: &mut quiche::Connection, http3_conn: &mut quiche::h3::Connection,
     stream_id: u64, headers: &[quiche::h3::Header],
-    partial_responses: &mut HashMap<u64, PartialResponse>, root: &str,
-    cpu: (u64, Option<u64>), rebuilt: Option<usize>,
+    partial_responses: &mut HashMap<u64, PartialResponse>,
+    app_window: &mut Option<AppWindow>, root: &str, cpu: (u64, Option<u64>),
+    rebuilt: Option<usize>,
 ) {
     conn.stream_shutdown(stream_id, quiche::Shutdown::Read, 0)
         .ok();
@@ -483,13 +526,21 @@ fn handle_request(
         Err(_) => return,
     }
 
-    let written = match http3_conn.send_body(conn, stream_id, &body, true) {
+    let room = app_window.as_mut().map_or(body.len(), |w| w.room(conn));
+    let now = &body[..room.min(body.len())];
+    let fin = now.len() == body.len();
+
+    let written = match http3_conn.send_body(conn, stream_id, now, fin) {
         Ok(v) => v,
 
         Err(quiche::h3::Error::Done) => 0,
 
         Err(_) => return,
     };
+
+    if let Some(w) = app_window {
+        w.written += written as u64;
+    }
 
     if written < body.len() {
         let response = PartialResponse {
@@ -575,8 +626,18 @@ fn handle_writable(client: &mut Client, stream_id: u64) {
     resp.headers = None;
 
     let body = &resp.body[resp.written..];
+    let room = client
+        .app_window
+        .as_mut()
+        .map_or(body.len(), |w| w.room(conn));
+    let now = &body[..room.min(body.len())];
+    let fin = now.len() == body.len();
 
-    let written = match http3_conn.send_body(conn, stream_id, body, true) {
+    if now.is_empty() && !body.is_empty() {
+        return;
+    }
+
+    let written = match http3_conn.send_body(conn, stream_id, now, fin) {
         Ok(v) => v,
 
         Err(quiche::h3::Error::Done) => 0,
@@ -588,6 +649,10 @@ fn handle_writable(client: &mut Client, stream_id: u64) {
     };
 
     resp.written += written;
+
+    if let Some(w) = client.app_window.as_mut() {
+        w.written += written as u64;
+    }
 
     if resp.written == resp.body.len() {
         client.partial_responses.remove(&stream_id);

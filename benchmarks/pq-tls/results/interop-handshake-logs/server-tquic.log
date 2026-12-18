@@ -88,3 +88,23 @@
 [2026-12-18T08:21:24.216Z INFO  tquic_server] SERVER listen on 10.99.0.1:4453
 [2026-12-18T08:24:09.559Z INFO  tquic_server] SERVER listen on 10.99.0.1:4452
 [2026-12-18T08:24:17.386Z INFO  tquic_server] SERVER listen on 10.99.0.1:4453
+[2026-12-18T12:00:10.734Z INFO  tquic_server] SERVER listen on 10.99.0.1:4443
+[2026-12-18T12:03:39.876Z INFO  tquic_server] SERVER listen on 10.99.0.1:4443
+[2026-12-18T12:03:51.975Z INFO  tquic::connection] SERVER-e5e4fa732ff2e842 handshake timeout
+[2026-12-18T12:03:52.424Z INFO  tquic::connection] SERVER-c25f764c2ab9d5d9 handshake timeout
+[2026-12-18T12:03:52.708Z INFO  tquic::connection] SERVER-2f4b6fea12a30d3a handshake timeout
+[2026-12-18T12:03:52.992Z INFO  tquic::connection] SERVER-1b82bfeb86f7a2b6 handshake timeout
+[2026-12-18T12:03:53.276Z INFO  tquic::connection] SERVER-5f3329d7d264c477 handshake timeout
+[2026-12-18T12:03:53.560Z INFO  tquic::connection] SERVER-a880fe5ed00f6ccc handshake timeout
+[2026-12-18T12:03:53.843Z INFO  tquic::connection] SERVER-1cd2a73a8f104df7 handshake timeout
+[2026-12-18T12:03:54.129Z INFO  tquic::connection] SERVER-0a5ca16ee6d64ff6 handshake timeout
+[2026-12-18T12:03:54.413Z INFO  tquic::connection] SERVER-bed2e3aeef65c341 handshake timeout
+[2026-12-18T12:03:54.697Z INFO  tquic::connection] SERVER-eb1dc74f68ebeeae handshake timeout
+[2026-12-18T12:03:54.981Z INFO  tquic::connection] SERVER-02b0ca9eab3d3c45 handshake timeout
+[2026-12-18T12:03:55.429Z INFO  tquic::connection] SERVER-fb9b2cab92de8025 handshake timeout
+[2026-12-18T12:03:55.713Z INFO  tquic::connection] SERVER-050f96f5cc6e98ed handshake timeout
+[2026-12-18T12:03:55.999Z INFO  tquic::connection] SERVER-15c6244ba2dfcc11 handshake timeout
+[2026-12-18T12:03:56.283Z INFO  tquic::connection] SERVER-c7e3c06ac80a3d0c handshake timeout
+[2026-12-18T12:03:56.731Z INFO  tquic::connection] SERVER-9f69bd2bba4b458b handshake timeout
+[2026-12-18T12:03:57.015Z INFO  tquic::connection] SERVER-2295d233669c6c85 handshake timeout
+[2026-12-18T12:03:57.299Z INFO  tquic::connection] SERVER-a32c17ca0e24792d handshake timeout

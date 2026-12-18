@@ -1,0 +1,217 @@
+broadband quiche tree 504c2e09 xl: done
+broadband ngtcp2 v1.26.0 xl: done
+broadband quic-go v0.66.0 xl: done
+broadband quinn quinn-0.11.12 xl: done
+broadband picoquic v2026.12.15.b561872 xl: done
+broadband lsquic v4.13.0 xl: done
+broadband neqo v0.37.0 xl: done
+broadband s2n-quic v1.93.0 xl: done
+broadband tquic v1.6.0 xl: done
+longhaul quiche tree 504c2e09 xl: done
+longhaul ngtcp2 v1.26.0 xl: done
+longhaul quic-go v0.66.0 xl: done
+longhaul quinn quinn-0.11.12 xl: done
+longhaul picoquic v2026.12.15.b561872 xl: done
+longhaul lsquic v4.13.0 xl: done
+longhaul neqo v0.37.0 xl: done
+longhaul s2n-quic v1.93.0 xl: done
+longhaul tquic v1.6.0 xl: done
+broadband lsquic xl
+    none                    5/ 5    65.4 ms = 2.18 RTT, flight  32945 B, 0 PTOs
+    padding     between     5/ 5    39.1 ms = 1.30 RTT, flight  32771 B, 0 PTOs
+    padding     ch-first    5/ 5    36.1 ms = 1.20 RTT, flight  33264 B, 0 PTOs
+    padding     fill-first  5/ 5    66.0 ms = 2.20 RTT, flight  32949 B, 0 PTOs
+    renumbered  between     5/ 5    36.1 ms = 1.20 RTT, flight  33204 B, 0 PTOs
+    renumbered  ch-first    5/ 5    36.1 ms = 1.20 RTT, flight  33264 B, 0 PTOs
+    renumbered  fill-first  5/ 5    36.2 ms = 1.21 RTT, flight  33253 B, 0 PTOs
+    renumbered+padding between     5/ 5    36.1 ms = 1.20 RTT, flight  33204 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5    36.1 ms = 1.20 RTT, flight  33265 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5    36.1 ms = 1.20 RTT, flight  33253 B, 0 PTOs
+broadband neqo xl
+    none                    5/ 5   100.4 ms = 3.35 RTT, flight  34048 B, 0 PTOs
+    padding     between     5/ 5    98.8 ms = 3.29 RTT, flight  34050 B, 0 PTOs
+    padding     ch-first    5/ 5    96.4 ms = 3.21 RTT, flight  34048 B, 0 PTOs
+    padding     fill-first  5/ 5    99.1 ms = 3.30 RTT, flight  34053 B, 0 PTOs
+    renumbered  between     5/ 5   100.7 ms = 3.36 RTT, flight  36955 B, 0 PTOs
+    renumbered  ch-first    5/ 5   100.4 ms = 3.35 RTT, flight  36955 B, 0 PTOs
+    renumbered  fill-first  5/ 5   100.9 ms = 3.36 RTT, flight  36945 B, 0 PTOs
+    renumbered+padding between     5/ 5   101.3 ms = 3.38 RTT, flight  36572 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5    98.9 ms = 3.30 RTT, flight  36571 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5    99.4 ms = 3.31 RTT, flight  36572 B, 0 PTOs
+broadband ngtcp2 xl
+    none                    5/ 5    97.1 ms = 3.24 RTT, flight  34800 B, 0 PTOs
+    padding     between     5/ 5    78.3 ms = 2.61 RTT, flight  34875 B, 0 PTOs
+    padding     ch-first    5/ 5    73.3 ms = 2.44 RTT, flight  34800 B, 0 PTOs
+    padding     fill-first  5/ 5   101.7 ms = 3.39 RTT, flight  34800 B, 0 PTOs
+    renumbered  between     5/ 5    74.9 ms = 2.50 RTT, flight  36537 B, 0 PTOs
+    renumbered  ch-first    5/ 5    74.3 ms = 2.48 RTT, flight  35262 B, 0 PTOs
+    renumbered  fill-first  5/ 5    74.2 ms = 2.47 RTT, flight  35254 B, 0 PTOs
+    renumbered+padding between     5/ 5    74.8 ms = 2.49 RTT, flight  36152 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5    73.3 ms = 2.44 RTT, flight  34877 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5    72.1 ms = 2.40 RTT, flight  36077 B, 0 PTOs
+broadband picoquic xl
+    none                    5/ 5    96.2 ms = 3.21 RTT, flight  33982 B, 0 PTOs
+    padding     between     5/ 5    69.8 ms = 2.33 RTT, flight  34275 B, 0 PTOs
+    padding     ch-first    5/ 5    65.7 ms = 2.19 RTT, flight  44242 B, 0 PTOs
+    padding     fill-first  5/ 5    69.8 ms = 2.33 RTT, flight  34277 B, 0 PTOs
+    renumbered  between     5/ 5    66.7 ms = 2.22 RTT, flight  41814 B, 0 PTOs
+    renumbered  ch-first    5/ 5    65.7 ms = 2.19 RTT, flight  44242 B, 0 PTOs
+    renumbered  fill-first  5/ 5    65.7 ms = 2.19 RTT, flight  44237 B, 0 PTOs
+    renumbered+padding between     5/ 5    66.7 ms = 2.22 RTT, flight  41816 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5    65.7 ms = 2.19 RTT, flight  44242 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5    65.8 ms = 2.19 RTT, flight  44237 B, 0 PTOs
+broadband quic-go xl
+    none                    5/ 5    69.6 ms = 2.32 RTT, flight  33816 B, 0 PTOs
+    padding     between     5/ 5    39.6 ms = 1.32 RTT, flight  33819 B, 0 PTOs
+    padding     ch-first    5/ 5    36.1 ms = 1.20 RTT, flight  33821 B, 0 PTOs
+    padding     fill-first  5/ 5    39.7 ms = 1.32 RTT, flight  33815 B, 0 PTOs
+    renumbered  between     5/ 5    36.2 ms = 1.21 RTT, flight  34293 B, 0 PTOs
+    renumbered  ch-first    5/ 5    36.2 ms = 1.21 RTT, flight  34285 B, 0 PTOs
+    renumbered  fill-first  5/ 5    36.2 ms = 1.21 RTT, flight  34278 B, 0 PTOs
+    renumbered+padding between     5/ 5    36.1 ms = 1.20 RTT, flight  33937 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5    36.1 ms = 1.20 RTT, flight  33929 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5    36.2 ms = 1.21 RTT, flight  33937 B, 0 PTOs
+broadband quiche xl
+    none                    5/ 5    94.8 ms = 3.16 RTT, flight  35887 B, 0 PTOs
+    padding     between     5/ 5    69.5 ms = 2.32 RTT, flight  35525 B, 0 PTOs
+    padding     ch-first    5/ 5    65.6 ms = 2.19 RTT, flight  35522 B, 0 PTOs
+    padding     fill-first  5/ 5    69.6 ms = 2.32 RTT, flight  35597 B, 0 PTOs
+    renumbered  between     5/ 5    66.0 ms = 2.20 RTT, flight  44070 B, 0 PTOs
+    renumbered  ch-first    5/ 5    65.6 ms = 2.19 RTT, flight  42941 B, 0 PTOs
+    renumbered  fill-first  5/ 5    65.6 ms = 2.19 RTT, flight  42938 B, 0 PTOs
+    renumbered+padding between     5/ 5    66.1 ms = 2.20 RTT, flight  37995 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5    65.5 ms = 2.18 RTT, flight  35741 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5    65.6 ms = 2.19 RTT, flight  37921 B, 0 PTOs
+broadband quinn xl
+    none                    5/ 5    96.3 ms = 3.21 RTT, flight  33009 B, 0 PTOs
+    padding     between     5/ 5    99.7 ms = 3.32 RTT, flight  33011 B, 0 PTOs
+    padding     ch-first    5/ 5    95.3 ms = 3.18 RTT, flight  33013 B, 0 PTOs
+    padding     fill-first  5/ 5    99.7 ms = 3.32 RTT, flight  33017 B, 0 PTOs
+    renumbered  between     5/ 5    76.6 ms = 2.55 RTT, flight  33510 B, 0 PTOs
+    renumbered  ch-first    5/ 5    66.4 ms = 2.21 RTT, flight  33502 B, 0 PTOs
+    renumbered  fill-first  5/ 5    66.5 ms = 2.22 RTT, flight  33493 B, 0 PTOs
+    renumbered+padding between     5/ 5    80.3 ms = 2.68 RTT, flight  33141 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5    78.2 ms = 2.61 RTT, flight  33135 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5    79.1 ms = 2.64 RTT, flight  33133 B, 0 PTOs
+broadband s2n-quic xl
+    none                    5/ 5   100.9 ms = 3.36 RTT, flight  35262 B, 0 PTOs
+    padding     between     5/ 5    87.5 ms = 2.92 RTT, flight  35328 B, 0 PTOs
+    padding     ch-first    5/ 5    83.0 ms = 2.77 RTT, flight  35252 B, 0 PTOs
+    padding     fill-first  5/ 5    87.3 ms = 2.91 RTT, flight  35328 B, 0 PTOs
+    renumbered  between     5/ 5    81.7 ms = 2.72 RTT, flight  44179 B, 0 PTOs
+    renumbered  ch-first    5/ 5    80.2 ms = 2.67 RTT, flight  42929 B, 0 PTOs
+    renumbered  fill-first  5/ 5    80.2 ms = 2.67 RTT, flight  42928 B, 0 PTOs
+    renumbered+padding between     5/ 5    83.7 ms = 2.79 RTT, flight  37833 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5    80.3 ms = 2.68 RTT, flight  35416 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5    83.0 ms = 2.77 RTT, flight  37756 B, 0 PTOs
+broadband tquic xl
+    none                    5/ 5    96.8 ms = 3.23 RTT, flight  33952 B, 0 PTOs
+    padding     between     5/ 5    97.5 ms = 3.25 RTT, flight  33955 B, 0 PTOs
+    padding     ch-first    5/ 5    97.0 ms = 3.23 RTT, flight  33952 B, 0 PTOs
+    padding     fill-first  5/ 5    97.7 ms = 3.26 RTT, flight  33955 B, 0 PTOs
+    renumbered  between     5/ 5    97.6 ms = 3.25 RTT, flight  41277 B, 0 PTOs
+    renumbered  ch-first    5/ 5    97.1 ms = 3.24 RTT, flight  40138 B, 0 PTOs
+    renumbered  fill-first  5/ 5    97.1 ms = 3.24 RTT, flight  40134 B, 0 PTOs
+    renumbered+padding between     5/ 5    97.5 ms = 3.25 RTT, flight  36354 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5    97.0 ms = 3.23 RTT, flight  34076 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5    97.1 ms = 3.24 RTT, flight  35214 B, 0 PTOs
+longhaul lsquic xl
+    none                    5/ 5   404.4 ms = 2.02 RTT, flight  32945 B, 0 PTOs
+    padding     between     5/ 5   205.2 ms = 1.03 RTT, flight  32771 B, 0 PTOs
+    padding     ch-first    5/ 5   204.5 ms = 1.02 RTT, flight  33017 B, 0 PTOs
+    padding     fill-first  5/ 5   405.0 ms = 2.03 RTT, flight  32949 B, 0 PTOs
+    renumbered  between     5/ 5   204.5 ms = 1.02 RTT, flight  33018 B, 0 PTOs
+    renumbered  ch-first    5/ 5   204.5 ms = 1.02 RTT, flight  33016 B, 0 PTOs
+    renumbered  fill-first  5/ 5   204.6 ms = 1.02 RTT, flight  33072 B, 0 PTOs
+    renumbered+padding between     5/ 5   204.5 ms = 1.02 RTT, flight  33018 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5   204.5 ms = 1.02 RTT, flight  33016 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5   204.5 ms = 1.02 RTT, flight  33072 B, 0 PTOs
+longhaul neqo xl
+    none                    5/ 5   631.4 ms = 3.16 RTT, flight  34048 B, 0 PTOs
+    padding     between     5/ 5   491.5 ms = 2.46 RTT, flight  34050 B, 0 PTOs
+    padding     ch-first    5/ 5   491.2 ms = 2.46 RTT, flight  34048 B, 0 PTOs
+    padding     fill-first  5/ 5   492.2 ms = 2.46 RTT, flight  34052 B, 0 PTOs
+    renumbered  between     5/ 5   605.6 ms = 3.03 RTT, flight  36955 B, 0 PTOs
+    renumbered  ch-first    5/ 5   605.6 ms = 3.03 RTT, flight  36955 B, 0 PTOs
+    renumbered  fill-first  5/ 5   605.6 ms = 3.03 RTT, flight  36943 B, 0 PTOs
+    renumbered+padding between     5/ 5   605.7 ms = 3.03 RTT, flight  36571 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5   605.6 ms = 3.03 RTT, flight  36571 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5   605.7 ms = 3.03 RTT, flight  36571 B, 0 PTOs
+longhaul ngtcp2 xl
+    none                    5/ 5   635.1 ms = 3.18 RTT, flight  34800 B, 0 PTOs
+    padding     between     5/ 5   472.3 ms = 2.36 RTT, flight  34875 B, 0 PTOs
+    padding     ch-first    5/ 5   470.7 ms = 2.35 RTT, flight  34875 B, 0 PTOs
+    padding     fill-first  5/ 5   635.8 ms = 3.18 RTT, flight  34800 B, 0 PTOs
+    renumbered  between     5/ 5   470.7 ms = 2.35 RTT, flight  34875 B, 0 PTOs
+    renumbered  ch-first    5/ 5   470.7 ms = 2.35 RTT, flight  34875 B, 0 PTOs
+    renumbered  fill-first  5/ 5   470.8 ms = 2.35 RTT, flight  34875 B, 0 PTOs
+    renumbered+padding between     5/ 5   470.6 ms = 2.35 RTT, flight  34875 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5   470.6 ms = 2.35 RTT, flight  34875 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5   470.7 ms = 2.35 RTT, flight  34875 B, 0 PTOs
+longhaul picoquic xl
+    none                    5/ 5   604.3 ms = 3.02 RTT, flight  33919 B, 0 PTOs
+    padding     between     5/ 5   405.8 ms = 2.03 RTT, flight  33964 B, 0 PTOs
+    padding     ch-first    5/ 5   405.3 ms = 2.03 RTT, flight  37642 B, 0 PTOs
+    padding     fill-first  5/ 5   405.8 ms = 2.03 RTT, flight  33966 B, 0 PTOs
+    renumbered  between     5/ 5   405.4 ms = 2.03 RTT, flight  37705 B, 0 PTOs
+    renumbered  ch-first    5/ 5   405.3 ms = 2.03 RTT, flight  37641 B, 0 PTOs
+    renumbered  fill-first  5/ 5   405.3 ms = 2.03 RTT, flight  37636 B, 0 PTOs
+    renumbered+padding between     5/ 5   405.4 ms = 2.03 RTT, flight  37705 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5   405.3 ms = 2.03 RTT, flight  37640 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5   405.4 ms = 2.03 RTT, flight  37636 B, 0 PTOs
+longhaul quic-go xl
+    none                    5/ 5   437.3 ms = 2.19 RTT, flight  33757 B, 0 PTOs
+    padding     between     5/ 5   205.6 ms = 1.03 RTT, flight  33816 B, 0 PTOs
+    padding     ch-first    5/ 5   205.1 ms = 1.03 RTT, flight  33754 B, 0 PTOs
+    padding     fill-first  5/ 5   205.7 ms = 1.03 RTT, flight  33817 B, 0 PTOs
+    renumbered  between     5/ 5   205.2 ms = 1.03 RTT, flight  34181 B, 0 PTOs
+    renumbered  ch-first    5/ 5   205.0 ms = 1.02 RTT, flight  34231 B, 0 PTOs
+    renumbered  fill-first  5/ 5   205.0 ms = 1.03 RTT, flight  34222 B, 0 PTOs
+    renumbered+padding between     5/ 5   205.0 ms = 1.02 RTT, flight  33825 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5   204.9 ms = 1.02 RTT, flight  33879 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5   205.9 ms = 1.03 RTT, flight  33880 B, 0 PTOs
+longhaul quiche xl
+    none                    5/ 5   603.9 ms = 3.02 RTT, flight  34614 B, 0 PTOs
+    padding     between     5/ 5   405.0 ms = 2.02 RTT, flight  35670 B, 0 PTOs
+    padding     ch-first    5/ 5   404.3 ms = 2.02 RTT, flight  34470 B, 0 PTOs
+    padding     fill-first  5/ 5   405.0 ms = 2.02 RTT, flight  35743 B, 0 PTOs
+    renumbered  between     5/ 5   404.4 ms = 2.02 RTT, flight  38143 B, 0 PTOs
+    renumbered  ch-first    5/ 5   404.3 ms = 2.02 RTT, flight  38069 B, 0 PTOs
+    renumbered  fill-first  5/ 5   404.4 ms = 2.02 RTT, flight  36940 B, 0 PTOs
+    renumbered+padding between     5/ 5   404.4 ms = 2.02 RTT, flight  36870 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5   404.4 ms = 2.02 RTT, flight  34397 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5   404.3 ms = 2.02 RTT, flight  36940 B, 0 PTOs
+longhaul quinn xl
+    none                    5/ 5   605.3 ms = 3.03 RTT, flight  33019 B, 0 PTOs
+    padding     between     5/ 5   605.4 ms = 3.03 RTT, flight  33015 B, 0 PTOs
+    padding     ch-first    5/ 5   604.7 ms = 3.02 RTT, flight  33014 B, 0 PTOs
+    padding     fill-first  5/ 5   605.4 ms = 3.03 RTT, flight  33017 B, 0 PTOs
+    renumbered  between     5/ 5   478.3 ms = 2.39 RTT, flight  33253 B, 0 PTOs
+    renumbered  ch-first    5/ 5   476.0 ms = 2.38 RTT, flight  33256 B, 0 PTOs
+    renumbered  fill-first  5/ 5   479.3 ms = 2.40 RTT, flight  33189 B, 0 PTOs
+    renumbered+padding between     5/ 5   485.6 ms = 2.43 RTT, flight  33071 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5   604.7 ms = 3.02 RTT, flight  33013 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5   482.4 ms = 2.41 RTT, flight  33132 B, 0 PTOs
+longhaul s2n-quic xl
+    none                    5/ 5   645.9 ms = 3.23 RTT, flight  35261 B, 0 PTOs
+    padding     between     5/ 5   522.3 ms = 2.61 RTT, flight  35328 B, 0 PTOs
+    padding     ch-first    5/ 5   521.0 ms = 2.61 RTT, flight  35252 B, 0 PTOs
+    padding     fill-first  5/ 5   522.3 ms = 2.61 RTT, flight  35328 B, 0 PTOs
+    renumbered  between     5/ 5   506.9 ms = 2.53 RTT, flight  39167 B, 0 PTOs
+    renumbered  ch-first    5/ 5   506.2 ms = 2.53 RTT, flight  37839 B, 0 PTOs
+    renumbered  fill-first  5/ 5   506.2 ms = 2.53 RTT, flight  39090 B, 0 PTOs
+    renumbered+padding between     5/ 5   521.6 ms = 2.61 RTT, flight  36582 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5   506.4 ms = 2.53 RTT, flight  35334 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5   520.2 ms = 2.60 RTT, flight  37755 B, 0 PTOs
+longhaul tquic xl
+    none                    5/ 5   431.2 ms = 2.16 RTT, flight  32752 B, 0 PTOs
+    padding     between     5/ 5   267.2 ms = 1.34 RTT, flight  33954 B, 0 PTOs
+    padding     ch-first    5/ 5   266.8 ms = 1.33 RTT, flight  32755 B, 0 PTOs
+    padding     fill-first  5/ 5   267.3 ms = 1.34 RTT, flight  33955 B, 0 PTOs
+    renumbered  between     5/ 5   266.9 ms = 1.33 RTT, flight  39953 B, 0 PTOs
+    renumbered  ch-first    5/ 5   266.8 ms = 1.33 RTT, flight  38755 B, 0 PTOs
+    renumbered  fill-first  5/ 5   266.7 ms = 1.33 RTT, flight  38751 B, 0 PTOs
+    renumbered+padding between     5/ 5   266.8 ms = 1.33 RTT, flight  35155 B, 0 PTOs
+    renumbered+padding ch-first    5/ 5   266.8 ms = 1.33 RTT, flight  32754 B, 0 PTOs
+    renumbered+padding fill-first  5/ 5   266.9 ms = 1.33 RTT, flight  35153 B, 0 PTOs
+exit 0

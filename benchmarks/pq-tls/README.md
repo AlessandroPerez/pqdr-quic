@@ -438,6 +438,7 @@ the two sets compare directly.
 | `hint` | Padding sized by the client's table or by the server | as `certs` | lte, longhaul | none | strict, padded-3, hinted-3, each with brotli or suppression | 60 | 5,880 |
 | `bottleneck` | Is a 30-packet initial window safe? | L1-classical, L1-pq, L5-pq | lte, slow4g | drop-tail 1 and 0.5 BDP, fq_codel, CAKE; 0 or 1 competing TCP flow | strict, lax, padded-3, copies-3 | 80 (35 KB) | 15,360 |
 | `bottleneck-competing` | The same with the competing flow sending one packet per buffer | L1-classical, L1-pq, L5-pq | lte, slow4g | drop-tail 1 and 0.5 BDP; 1 competing TCP flow | strict, lax, padded-3, copies-3 | 80 (35 KB) | 3,840 |
+| `bottleneck-app` | Is the 30-packet window safe when only the handshake flight may use it? | L1-classical, L1-pq, L5-pq | lte, slow4g | drop-tail 1 and 0.5 BDP; no competing flow | strict, padded-3, padded-3-app10, renum-pads-10-iw30, renum-pads-10-iw30-app10 | 80 (35 KB) | 4,800 |
 | `resume` | How much of the cost survives resumption and 0-RTT? | the five of `knobs` | broadband, lte, slow4g, longhaul | none | strict, strict-resume, strict-0rtt | 100 | 6,000 |
 | `burst` | Does the loss burst length matter? | L1-classical, L1-pq, L5-pq | broadband, lte | 3% in bursts of 2, 6, 10 | strict, padded, copies | 200 (35 KB) | 10,800 |
 | `cc` | CUBIC against BBRv2 | L1-classical, L1-pq, L5-pq | broadband, lte, slow4g, longhaul | none | strict, lax, padded, each with BBRv2 | 100 (35 KB), 40 (1 MB) | 10,080 |
@@ -457,6 +458,7 @@ the two sets compare directly.
 | `fill-cpu` | CPU of each fill, client and server | the five of `first-flight` | lan | none | strict, iw30, copies-10, renum-10, pings-10, and with iw30; parity0-10-iw30, parity-10-iw30; pinned | 300 | 15,000 |
 | `fill-reflection` | What a silent client receives behind each fill | the five of `first-flight` | lan | none | strict, copies-10, renum-10, pings-10, renum-10-iw30, ngtcp2, ngtcp2-renum-10 | 5 | 175 |
 | `interop-handshake` (`interop_handshake.py`) | Do ten QUIC servers complete the handshake behind each fill, in each order of arrival, and in how many round trips? | two ECDSA chains (10.5 and 24.6 KB flights) | broadband, longhaul | none | none, renumbered, pings, padding, renumbered+padding, copies, Handshake- and 0-RTT-typed parity; after, between and ahead of the ClientHello | 5 | 4,370 |
+| `interop-handshake-xl` (`interop_handshake.py --chains xl`) | Does a 33.5 KB flight take one round trip behind the fill at servers with their default windows? | one ECDSA chain (33.5 KB flight), nine servers | broadband, longhaul | none | none, renumbered, padding, renumbered+padding; after, between and ahead of the ClientHello | 5 | 900 |
 | `concurrent` (`concurrent.py`) | What the fill costs when several connections start together | L1-classical, L1-pq-kex, L3-pq | broadband, lte, slow4g | none | strict, renum-10; 1, 3 or 6 clients at once | 30 loads | 5,400 handshakes |
 | `parity0-interop` | `parity-interop` with the 0-RTT type | L1-pq, L3-pq, L5-pq | lte, longhaul | none | parity0-3, -first, -nodec, -nodec-first, ngtcp2-padded-3, ngtcp2-parity0-3, -first | 100 | 4,200 |
 | `parity-tail` | A three-datagram ClientHello in a six-datagram room: one renumbered copy of each datagram against parity | L1-pq | broadband, lte, longhaul | bern5-up, bern10-up | keyshares-renum-3, keyshares-parity0-3 | 2,000 | 24,000 |
@@ -470,6 +472,10 @@ the two sets compare directly.
 - `padded-3`: undecryptable padding datagrams, as many as the offered
   signature algorithm needs at factor 3 (`auto_pad`: 6, 7 and 10 datagrams
   for ML-DSA-44, -65 and -87);
+- `padded-3-app10`, `renum-pads-10-iw30-app10`: the same flights and the
+  same 30-packet window in quiche, with the response released by the
+  application as a 10-packet window would (`--app-window 10`): the larger
+  window for the handshake flight alone;
 - `copies` (factor 6) and `copies-3` (factor 3): copies of the ClientHello's
   own datagrams instead (each at least twice), which the server counts the
   same way and which survive the loss of one;
@@ -887,6 +893,17 @@ operations in the same BoringSSL (see [On lan](#on-lan-the-cryptography)).
     packets sent, lost and retransmitted so far, and its CPU time for the
     handshake and the connection. The client records them with its own
     CPU times.
+  - `--app-window N` (run.py's `app_cwnd`): the server's application
+    releases response data as a congestion window of N packets in slow
+    start would (N packets, plus two bytes for each byte quiche reports
+    acknowledged since the response began, less what it has written),
+    whatever quiche's own window. quiche has one initial window for the
+    handshake flight and for application data; with a 30-packet window in
+    quiche and `--app-window 10`, the 30 packets serve the handshake
+    flight alone, which emulates a handshake-only allowance without
+    changing quiche. An approximation: the count of acknowledged bytes
+    includes headers and the handshake's last acknowledgements, and
+    quiche's own window (larger) still governs retransmissions.
 
 - **crypto-speed** (`harness/src/bin/crypto-speed.rs`) calls BoringSSL
   through `boring-sys`. It times key generation, key agreement or
@@ -1542,8 +1559,49 @@ flow, and lax: `results/issues-report.md`.
   for the connection's first data on slow paths with small drop-tail
   buffers, as larger initial windows are not for TCP. Limiting the larger
   window to the handshake flight would keep the first and avoid the
-  second (not implemented; quiche has one window for both). What the
+  second (emulated below; quiche has one window for both). What the
   bursts cost the competing flow was not recorded.
+
+**The window for the handshake flight alone** (`bottleneck-app`: the
+drop-tail queues without a competing flow, 80 runs per cell, none of
+4,800 failed). `padded-3-app10` and `renum-pads-10-iw30-app10` keep
+quiche's window at 30 packets and have the server's application release
+the response as a 10-packet window in slow start would (`pq-server
+--app-window 10`): an emulation, outside quiche, of a larger window that
+only the handshake flight may use. Median TTFB / TTLB in ms; the two
+fills give the same within 2 ms, and so do the two queues on lte:
+
+| Path, queue | Suite | strict | padded-3 (one window of 30) | padded-3-app10 |
+|---|---|---|---|---|
+| lte, both queues | L1-classical | 145 / 231 | 145 / 169 | 145 / 230 |
+| | L1-pq | 225 / 310 | 158 / 182 | 158 / 243 |
+| | L5-pq | 296 / 375 | 169 / 193 | 169 / 254 |
+| slow4g, 1 BDP (24 / 11) | L1-classical | 348 / 618 | 348 / 1,013 | 348 / 610 |
+| | L1-pq | 572 / 830 | 439 / 1,099 | 439 / 701 |
+| | L5-pq | 720 / 941 | 517 / 1,172 | 517 / 779 |
+| slow4g, 0.5 BDP (12 / 6) | L1-classical | 348 / 659 | 348 / 1,351 | 348 / 774 |
+| | L1-pq | 572 / 886 | 439 / 1,424 | 439 / 865 |
+| | L5-pq | 842 / 1,208 | 575 / 1,565 | 575 / 1,001 |
+
+- **At 1 BDP the split keeps the handshake's gain and the response's
+  safety.** The first byte arrives as with one window of 30 (L5-pq 720 →
+  517 ms), the response then takes what it takes under strict (262 ms
+  after the first byte against 270 for L1-classical), and the downlink
+  queue dropped nothing (0 drops in separate runs of strict and
+  `padded-3-app10`, 6 per response with one window of 30).
+- **At 0.5 BDP it is far better than one window, and for L1-classical
+  worse than strict.** The 12-packet queue dropped 4 packets of each
+  response under the split, against 24 with one window; strict lost 1
+  per L1-classical response and about 8 per L5-pq connection (its
+  handshake flight's later rounds included). L5-pq: TTLB 1,208 → 1,001
+  ms; L1-classical: 659 → 774 ms. The application's count is coarser
+  than a transport's (it grows by every acknowledged byte, the
+  handshake's last ones included), so its second burst is larger than
+  strict's.
+- **On lte the split gives up the response's own gain** (L1-classical
+  TTLB 230 against 169 ms with one window of 30), as intended: the
+  response starts from 10 packets, and only the handshake's round trips
+  are saved (L5-pq 375 → 254 ms).
 
 ### Resumption
 
@@ -2827,6 +2885,39 @@ The `large` chain, round trips on longhaul:
   (4.0 KB, fill after the ClientHello); behind one renumbered copy and
   PADDING, aioquic, picoquic and neqo (7.2, 5.3 and 2.5 KB). tquic's
   flight without a fill is 9.1 or 10.3 KB from run to run.
+
+A 33.5 KB flight, the size of the ML-DSA-87 WebPKI chain's
+(`--chains xl`, `results/interop-handshake-xl.csv`: nine servers, since
+aioquic sends at most 16,384 bytes of handshake messages; the three fills
+of valid packets with a PADDING or renumbered tail, three orders, 5 runs
+per cell, 900 handshakes, all completed). Median handshake in round trips
+on longhaul, without a fill and with it after the ClientHello:
+
+| Server | no fill | renumbered | padding | renumbered+padding |
+|---|---|---|---|---|
+| quiche | 3.02 | 2.02 | 2.02 | 2.02 |
+| ngtcp2 | 3.18 | 2.35 | 2.35 | 2.35 |
+| quic-go | 2.19 | 1.02 | 1.03 | 1.02 |
+| quinn | 3.03 | 2.38 | 3.02 | 3.02 |
+| picoquic | 3.02 | 2.03 | 2.03 | 2.03 |
+| lsquic | 2.02 | 1.02 | 1.02 | 1.02 |
+| neqo | 3.16 | 3.03 | 2.46 | 3.03 |
+| s2n-quic | 3.23 | 2.53 | 2.61 | 2.53 |
+| tquic | 2.16 | 1.33 | 1.33 | 1.33 |
+
+- **quic-go and lsquic carried 33.5 KB in one round trip behind the fill,
+  with their default windows**, in every order (lsquic not behind PADDING
+  ahead of the ClientHello, which it does not count), on broadband too
+  (1.20-1.32 round trips of 30 ms). The one-round-trip result for the
+  largest chain therefore does not rest on quiche's window setting or on
+  how quiche charges its budget: these servers received 32.8-34.3 KB of
+  flight for the 12.0 KB the client sent.
+- tquic went from 2.2 to 1.3 round trips on longhaul, and took 3.2 on
+  broadband with or without the fill.
+- quiche, ngtcp2 and picoquic went from three round trips to two, as
+  their windows allow; quinn only behind renumbered copies ahead of or
+  after the ClientHello (2.4), s2n-quic to 2.5-2.6, neqo to 2.5 behind
+  PADDING only.
 
 #### 0-RTT-typed parity at servers that do not decode, and its tail
 
