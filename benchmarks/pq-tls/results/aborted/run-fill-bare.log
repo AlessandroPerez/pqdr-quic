@@ -1,0 +1,50 @@
+fill-bare: 7200 runs (bare chains)
+  fill-bare broadband: 200/1800 runs, 0 failed, 3 min left
+  fill-bare broadband: 400/1800 runs, 0 failed, 3 min left
+  fill-bare broadband: 600/1800 runs, 0 failed, 2 min left
+  fill-bare broadband: 800/1800 runs, 0 failed, 2 min left
+  fill-bare broadband: 1000/1800 runs, 0 failed, 1 min left
+  fill-bare broadband: 1200/1800 runs, 0 failed, 1 min left
+  fill-bare broadband: 1400/1800 runs, 0 failed, 1 min left
+  fill-bare broadband: 1600/1800 runs, 0 failed, 0 min left
+  fill-bare broadband: 1800/1800 runs, 0 failed, 0 min left
+  fill-bare lte: 200/1800 runs, 0 failed, 6 min left
+  fill-bare lte: 400/1800 runs, 0 failed, 5 min left
+  fill-bare lte: 600/1800 runs, 0 failed, 5 min left
+  fill-bare lte: 800/1800 runs, 0 failed, 4 min left
+  fill-bare lte: 1000/1800 runs, 0 failed, 3 min left
+  fill-bare lte: 1200/1800 runs, 0 failed, 2 min left
+Traceback (most recent call last):
+  File "/home/dev/pqdr-quic/benchmarks/pq-tls/./run.py", line 1872, in <module>
+    main()
+    ~~~~^^
+  File "/home/dev/pqdr-quic/benchmarks/pq-tls/./run.py", line 1868, in main
+    Bench(args).run()
+    ~~~~~~~~~~~~~~~^^
+  File "/home/dev/pqdr-quic/benchmarks/pq-tls/./run.py", line 1729, in run
+    self.run_phase(writer, name, network,
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+                   loss_model, suites, sizes,
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+                   knobs, bottleneck, competing,
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                   stats)
+                   ^^^^^^
+  File "/home/dev/pqdr-quic/benchmarks/pq-tls/./run.py", line 1599, in run_phase
+    timing, error = self.run_client(port, suite, knobs, size)
+                    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/dev/pqdr-quic/benchmarks/pq-tls/./run.py", line 1455, in run_client
+    proc = subprocess.run(cmd, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.PIPE, text=True,
+                          timeout=self.deadline_ms / 1000 + 30)
+  File "/usr/lib/python3.14/subprocess.py", line 557, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1221, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 2153, in _communicate
+    ready = selector.select(timeout)
+  File "/usr/lib/python3.14/selectors.py", line 398, in select
+    fd_event_list = self._selector.poll(timeout)
+KeyboardInterrupt

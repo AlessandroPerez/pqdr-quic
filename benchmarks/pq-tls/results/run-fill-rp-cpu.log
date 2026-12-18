@@ -1,0 +1,33 @@
+fill-rp-cpu: 6000 runs (webpki chains)
+  fill-rp-cpu lan: 200/6000 runs, 0 failed, 2 min left
+  fill-rp-cpu lan: 400/6000 runs, 0 failed, 2 min left
+  fill-rp-cpu lan: 600/6000 runs, 0 failed, 2 min left
+  fill-rp-cpu lan: 800/6000 runs, 0 failed, 2 min left
+  fill-rp-cpu lan: 1000/6000 runs, 0 failed, 2 min left
+  fill-rp-cpu lan: 1200/6000 runs, 0 failed, 2 min left
+  fill-rp-cpu lan: 1400/6000 runs, 0 failed, 2 min left
+  fill-rp-cpu lan: 1600/6000 runs, 0 failed, 2 min left
+  fill-rp-cpu lan: 1800/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 2000/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 2200/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 2400/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 2600/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 2800/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 3000/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 3200/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 3400/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 3600/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 3800/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 4000/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 4200/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 4400/6000 runs, 0 failed, 1 min left
+  fill-rp-cpu lan: 4600/6000 runs, 0 failed, 0 min left
+  fill-rp-cpu lan: 4800/6000 runs, 0 failed, 0 min left
+  fill-rp-cpu lan: 5000/6000 runs, 0 failed, 0 min left
+  fill-rp-cpu lan: 5200/6000 runs, 0 failed, 0 min left
+  fill-rp-cpu lan: 5400/6000 runs, 0 failed, 0 min left
+  fill-rp-cpu lan: 5600/6000 runs, 0 failed, 0 min left
+  fill-rp-cpu lan: 5800/6000 runs, 0 failed, 0 min left
+  fill-rp-cpu lan: 6000/6000 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/fill-rp-cpu.csv
+exit 0

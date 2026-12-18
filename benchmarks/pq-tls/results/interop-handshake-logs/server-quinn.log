@@ -101,3 +101,13 @@ listening on 10.99.0.1:4443
 [2m2026-12-17T15:16:56.344146Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
 [2m2026-12-17T15:16:56.966548Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
 [2m2026-12-17T15:16:57.270443Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+listening on 10.99.0.1:4442
+listening on 10.99.0.1:4443
+listening on 10.99.0.1:4442
+listening on 10.99.0.1:4443
+[2m2026-12-18T02:56:59.482988Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T02:57:00.105183Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+listening on 10.99.0.1:4442
+listening on 10.99.0.1:4443
+listening on 10.99.0.1:4442
+listening on 10.99.0.1:4443

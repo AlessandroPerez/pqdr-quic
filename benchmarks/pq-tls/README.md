@@ -451,6 +451,18 @@ the two sets compare directly.
 | `interop-credit` (`interop_credit.py`) | Which of ten QUIC servers count a fill datagram toward the amplification budget, by fill type and arrival order | oversized ECDSA P-256 chain | lan, broadband | none | none, copies, Handshake- and 0-RTT-typed padding and parity; after, between and ahead of the ClientHello | 8 | 2,400 |
 | `ngtcp2` | Does another QUIC stack's server take the same round trips? | the five of `knobs` | broadband, lte, slow4g, longhaul | none | strict (quiche), ngtcp2, ngtcp2-padded-3, ngtcp2-retry | 100 | 8,000 |
 | `ngtcp2-loss` | Does it stall under loss as quiche does? | L1-pq, L3-pq, L5-pq (bare chains) | wan-50ms | bern5, bern10 | strict (quiche), ngtcp2 | 600 | 7,200 |
+| `fill` | The fill as valid Initial packets against byte-identical copies, at the default window and at 30 packets | the five of `first-flight` | broadband, lte, slow4g, longhaul | none | strict, copies-10, renum-10, pings-10, iw30, renum-10-iw30, parity0-10-iw30 | 50 (1 KB, 35 KB) | 14,000 |
+| `fill-bare`, `fill-small`, `fill-ngtcp2` | The same fill over bare chains, MTC-sized leaves and a mixed chain, at quiche and ngtcp2 | L1-pq, L3-pq, L5-pq (bare); L1-pq-mtc, L3-pq-mtc, L5-pq-mtc, L1-pq-mixed; the five of `first-flight` | broadband, lte, slow4g, longhaul | none | strict, renum-10, iw30, renum-10-iw30, ngtcp2, ngtcp2-renum-10 | 100 | 19,200 |
+| `fill-loss` | The fill under loss, on the uplink and both ways | L1-pq, L3-pq, L5-pq | lte, longhaul | bern1-up, bern5-up, bern5 | strict, renum-10, iw30, renum-10-iw30, pings-10-iw30, parity0-10-iw30 | 300 | 32,400 |
+| `fill-cpu` | CPU of each fill, client and server | the five of `first-flight` | lan | none | strict, iw30, copies-10, renum-10, pings-10, and with iw30; parity0-10-iw30, parity-10-iw30; pinned | 300 | 15,000 |
+| `fill-reflection` | What a silent client receives behind each fill | the five of `first-flight` | lan | none | strict, copies-10, renum-10, pings-10, renum-10-iw30, ngtcp2, ngtcp2-renum-10 | 5 | 175 |
+| `interop-handshake` (`interop_handshake.py`) | Do ten QUIC servers complete the handshake behind each fill, in each order of arrival, and in how many round trips? | two ECDSA chains (10.5 and 24.6 KB flights) | broadband, longhaul | none | none, renumbered, pings, padding, renumbered+padding, copies, Handshake- and 0-RTT-typed parity; after, between and ahead of the ClientHello | 5 | 4,370 |
+| `concurrent` (`concurrent.py`) | What the fill costs when several connections start together | L1-classical, L1-pq-kex, L3-pq | broadband, lte, slow4g | none | strict, renum-10; 1, 3 or 6 clients at once | 30 loads | 5,400 handshakes |
+| `parity0-interop` | `parity-interop` with the 0-RTT type | L1-pq, L3-pq, L5-pq | lte, longhaul | none | parity0-3, -first, -nodec, -nodec-first, ngtcp2-padded-3, ngtcp2-parity0-3, -first | 100 | 4,200 |
+| `parity-tail` | A three-datagram ClientHello in a six-datagram room: one renumbered copy of each datagram against parity | L1-pq | broadband, lte, longhaul | bern5-up, bern10-up | keyshares-renum-3, keyshares-parity0-3 | 2,000 | 24,000 |
+| `fill-pads`, `fill-pads-bare`, `fill-pads-loss`, `fill-pads-cpu`, `fill-pads-reflection` | The fill as PADDING-only Initial packets, which are not ack-eliciting: time, loss, CPU, reflection | as `fill`, `fill-bare`, `fill-loss`, `fill-cpu`, `fill-reflection` | as those | none; bern5-up, bern5 | pads-10, pads-10-iw30, ngtcp2-pads-10 against renum-10, renum-10-iw30 | 100; 300; 300; 5 | 42,325 |
+| `fill-rp`, `fill-rp-loss`, `fill-rp-cpu`, `fill-rp-reflection` | One renumbered copy of the ClientHello, then PADDING-only packets | as `fill-pads` and its companions | as those | none; bern1-up, bern5-up, bern5 | renum-pads-10, renum-pads-10-iw30, ngtcp2-renum-pads-10 | 100; 300; 300; 5 | 34,250 |
+| `fill-bare-trace` (`run.py fill-bare --pcap`) | Why does the fill cost ngtcp2 a few milliseconds, and when does a 12.7 KB flight pass its window? | L1-pq, L3-pq (bare) | lte, longhaul | none | ngtcp2, ngtcp2-renum-10, ngtcp2-pads-10 | 3, with packet traces | 36 |
 
 **First-flight strategies.** All keep RFC 9000's factor of 3 and use a
 30-packet window; they differ in what makes the first flight large enough:
@@ -482,6 +494,19 @@ the two sets compare directly.
   case of reordering on the path (`parity-interop`).
 - `copies-3-iw10`, `parity-3-iw10`: `copies-3` and `parity-3` at
   quiche's default window of 10 packets (`trace`).
+- `renum-10`, `pings-10`, `pads-10`, `renum-pads-10`: the first flight
+  filled to ten datagrams with valid Initial packets, which have packet
+  numbers of their own: the ClientHello's packets sealed again, as a
+  retransmission carries its CRYPTO frames (`--pad-with renumbered`); a
+  PING frame and PADDING (`pings`); PADDING only, which is not
+  ack-eliciting (`padding`); or one renumbered copy of each ClientHello
+  datagram, then PADDING-only packets (`renumbered+padding`). At quiche's
+  default window, with 30 packets (`-iw30`), or at ngtcp2's server
+  (`ngtcp2-` in front).
+- `parity0-...`: the `parity` strategies with the parity datagrams under
+  the long header of a 0-RTT packet instead of a Handshake packet
+  (`--fill-type 0rtt`); `keyshares-renum-3`: `keyshares-3` with
+  renumbered copies.
 
 **Another QUIC stack.** The same client (quiche) against ngtcp2's
 example server, `osslserver` from ngtcp2 1.26.0, unmodified, with
@@ -841,6 +866,23 @@ operations in the same BoringSSL (see [On lan](#on-lan-the-cryptography)).
     `--cc NAME` (quiche's congestion control), `--session-in/--session-out
     FILE` and `--early-data on|off` (resumption and 0-RTT), and `--mute MS`
     (send the first flight, then only count what arrives).
+  - Added for the fills of valid packets: `--pad-with
+    renumbered|pings|padding|renumbered+padding` and `--fill-type
+    handshake|0rtt`. The client builds these Initial packets beside
+    quiche (`harness/src/parity.rs`), sealed with the Initial keys that
+    anyone derives from the client's first destination connection ID, and
+    numbers them from 16 (`FILL_PACKET_NUMBER`), beyond any Initial packet
+    number quiche reaches itself; RFC 9000 section 12.3 lets a sender skip
+    numbers. Two workarounds keep quiche unmodified. A server acknowledges
+    the fill's packets, which quiche did not send and would treat as a
+    protocol violation (RFC 9000 section 13.1), so the client removes those
+    acknowledgement ranges from the server's Initial packets before quiche
+    sees them (`hide_fill_acks`). And quiche drops the rest of a datagram
+    after a packet it has no keys for, where RFC 9000 section 12.2 has it
+    process the remaining packets, so a late Initial acknowledgement
+    coalesced ahead of a Handshake packet would cost that packet: the
+    client hands quiche the packets of a datagram one at a time
+    (`first_packet_len`). A client that implements the fill needs neither.
   - The server adds an `x-pq-server-stats` header to each response: its
     packets sent, lost and retransmitted so far, and its CPU time for the
     handshake and the connection. The client records them with its own
@@ -2400,3 +2442,436 @@ The 0-RTT type carries the same header layout as the Handshake type, and
 a client that does not offer early data sends no genuine 0-RTT packets,
 so a decoder can tell parity apart as before.
 
+
+
+### The fill as valid Initial packets
+
+The fills above are byte-identical copies, which repeat packet numbers
+(RFC 9000 section 12.3 forbids a sender that), or datagrams that are not
+packets. `fill` and the experiments after it fill with valid Initial
+packets, which every server must process, to ten datagrams whatever the
+suite: the ClientHello's packets sealed again under packet numbers of
+their own (`renum-10`), a PING frame and PADDING (`pings-10`), PADDING
+only, which is not ack-eliciting (`pads-10`), or one renumbered copy of
+each ClientHello datagram and PADDING-only packets after it
+(`renum-pads-10`). `fill` (50 runs per cell, 1 KB and 35 KB), `fill-bare`,
+`fill-small` and `fill-ngtcp2` (100 runs per cell, 1 KB) ran 33,200
+handshakes without loss; none failed. Median TTFB (ms), 1 KB, WebPKI
+chains, quiche's server:
+
+| Path | Suite | strict | copies-10 | renum-10 | pings-10 | iw30 | renum-10-iw30 | parity0-10-iw30 |
+|---|---|---|---|---|---|---|---|---|
+| broadband | L1-classical | 63 | 63 | 63 | 63 | 63 | 63 | 63 |
+| broadband | L1-pq-kex | 63 | 63 | 64 | 64 | 63 | 64 | 63 |
+| broadband | L1-pq | 95 | 95 | 95 | 95 | 95 | 65 | 65 |
+| broadband | L3-pq | 125 | 96 | 96 | 96 | 96 | 66 | 66 |
+| broadband | L5-pq | 126 | 97 | 97 | 97 | 97 | 67 | 67 |
+| lte | L1-classical | 145 | 145 | 145 | 145 | 145 | 145 | 145 |
+| lte | L1-pq-kex | 147 | 147 | 147 | 147 | 147 | 147 | 147 |
+| lte | L1-pq | 225 | 221 | 221 | 221 | 225 | 158 | 158 |
+| lte | L3-pq | 289 | 225 | 225 | 225 | 229 | 163 | 162 |
+| lte | L5-pq | 295 | 232 | 232 | 232 | 236 | 170 | 169 |
+| slow4g | L1-classical | 347 | 347 | 347 | 347 | 347 | 347 | 347 |
+| slow4g | L1-pq-kex | 373 | 373 | 373 | 373 | 373 | 373 | 373 |
+| slow4g | L1-pq | 571 | 546 | 546 | 546 | 571 | 441 | 438 |
+| slow4g | L3-pq | 671 | 578 | 579 | 579 | 602 | 472 | 470 |
+| slow4g | L5-pq | 719 | 627 | 627 | 627 | 649 | 520 | 516 |
+| longhaul | L1-classical | 402 | 402 | 402 | 402 | 402 | 402 | 402 |
+| longhaul | L1-pq-kex | 402 | 402 | 403 | 403 | 402 | 403 | 402 |
+| longhaul | L1-pq | 604 | 603 | 604 | 604 | 604 | 404 | 404 |
+| longhaul | L3-pq | 804 | 605 | 605 | 605 | 605 | 405 | 405 |
+| longhaul | L5-pq | 805 | 606 | 606 | 606 | 606 | 406 | 406 |
+
+- **The valid fills take the time of the copies**: median handshake, TTFB
+  and TTLB of `renum-10` within 0.4 ms of `copies-10`'s, and `pings-10`'s
+  within 0.2 ms of `renum-10`'s, in all 40 cells.
+- **At servers that need no fill it costs no time**: classical and
+  ML-KEM-only medians within 0.3 ms of strict on every path and for both
+  sizes.
+- **0-RTT-typed parity** behind a 30-packet window lay within 0.6 ms of
+  `renum-10-iw30`, and was up to 3.7 ms faster for ML-DSA on slow4g,
+  where it draws no acknowledgements.
+- **PADDING and one copy before it take the same time** (`fill-pads`,
+  `fill-pads-bare`, `fill-rp`: 30,800 runs, 100 per cell, none failed):
+  the medians of `pads-10` lay within 0.2 ms of `renum-10`'s in the same
+  run, and those of `renum-pads-10` within 0.1 ms of `pads-10`'s, on all
+  four paths. Behind a 30-packet window on slow4g, `pads-10-iw30` and
+  `renum-pads-10-iw30` were up to 3.7 and 2.3 ms sooner than
+  `renum-10-iw30`, and `ngtcp2-pads-10` up to 8.6 ms sooner than
+  `ngtcp2-renum-10`.
+
+Median handshake in round trips on longhaul, by chain (`S`: the server's
+first flight), at quiche (window 13,500 bytes) and ngtcp2 (12,000):
+
+| Chain | Suite | S (KB) | strict | renum-10 | renum-10-iw30 | ngtcp2 | ngtcp2-renum-10 |
+|---|---|---|---|---|---|---|---|
+| WebPKI | L1-pq | 18.5 | 2 | 2 | 1 | 2 | 2 |
+| WebPKI | L3-pq | 24.6 | 3 | 2 | 1 | 3 | 2 |
+| WebPKI | L5-pq | 33.5 | 3 | 2 | 1 | 3 | 2 |
+| mixed | L1-pq-mixed | 22.6 | 3 | 2 | 1 | 3 | 2 |
+| bare | L1-pq | 12.7 | 2 | 1 | 1 | 2 | 2 |
+| bare | L3-pq | 16.9 | 2 | 2 | 1 | 2 | 2 |
+| bare | L5-pq | 23.0 | 3 | 2 | 1 | 3 | 2 |
+| MTC-sized | L1-pq-mtc | 6.7 | 1 | 1 | 1 | 1 | 1 |
+| MTC-sized | L3-pq-mtc | 8.3 | 2 | 1 | 1 | 2 | 1 |
+| MTC-sized | L5-pq-mtc | 10.9 | 2 | 1 | 1 | 2 | 1 |
+
+With the fill the amplification limit no longer binds, and a flight takes
+one round trip if the server's window covers it. The bare ML-DSA-44
+flight (12.7 KB) straddles ngtcp2's window: one round trip in 58% of
+runs on broadband and 49% on lte with `ngtcp2-renum-10`, 65% and 90%
+with `ngtcp2-pads-10`, and in none on longhaul (see [ngtcp2 behind the
+fill](#ngtcp2-behind-the-fill-in-packet-traces)). The round-trip estimate (duration less
+the time to send the flights at the path's rates) is not valid for a
+filled flight on slow4g, where the fill's 128 ms on the uplink run in
+parallel with the server's flight; compare times there.
+
+#### Under loss
+
+`fill-loss`, `fill-pads-loss` and `fill-rp-loss` (WebPKI chains, lte and
+longhaul, 1 KB, 300 runs per cell and experiment; 63,000 runs, of which
+141, 196 and 109 failed, all with 5% loss in both directions). Cells that
+two experiments share are pooled (600 runs). Share of handshakes at one
+round trip (%), lte / longhaul:
+
+| Loss | Suite | renum-10-iw30 | renum-pads-10-iw30 | pads-10-iw30 | pings-10-iw30 | parity0-10-iw30 |
+|---|---|---|---|---|---|---|
+| 1% uplink | L1-pq | 100.0 / 100.0 | 100.0 / 100.0 | 98.0 / 98.7 | 98.7 / 99.0 | 100.0 / 100.0 |
+| 1% uplink | L3-pq | 100.0 / 100.0 | 100.0 / 100.0 | 99.0 / 98.0 | 98.7 / 98.0 | 100.0 / 100.0 |
+| 1% uplink | L5-pq | 92.3 / 91.3 | 89.3 / 90.7 | 90.7 / 92.0 | 90.0 / 92.0 | 90.7 / 91.7 |
+| 5% uplink | L1-pq | 100.0 / 100.0 | 100.0 / 100.0 | 91.2 / 91.3 | 90.3 / 92.3 | 100.0 / 100.0 |
+| 5% uplink | L3-pq | 99.8 / 100.0 | 99.3 / 99.7 | 90.8 / 88.7 | 92.3 / 90.3 | 100.0 / 100.0 |
+| 5% uplink | L5-pq | 59.7 / 57.5 | 57.0 / 62.3 | 58.5 / 59.8 | 66.7 / 65.0 | 61.3 / 61.7 |
+| 5% both ways | L1-pq | 43.8 / 47.7 | 44.7 / 39.3 | 40.0 / 40.8 | 37.7 / 37.0 | 42.0 / 42.0 |
+| 5% both ways | L3-pq | 31.8 / 35.5 | 36.0 / 31.3 | 31.2 / 29.5 | 34.0 / 27.7 | 36.7 / 31.3 |
+| 5% both ways | L5-pq | 13.3 / 14.0 | 14.0 / 15.7 | 13.2 / 13.8 | 15.3 / 12.0 | 13.3 / 14.0 |
+
+`strict`, `iw30` and the fills at the default window never take one round
+trip for these chains. Handshakes whose TTFB exceeded the cell's median by
+150 ms or more, or that failed (%), on lte: a probe timeout or worse.
+
+| Loss | Suite | strict | iw30 | renum-10 | renum-pads-10 | pads-10 | renum-10-iw30 | renum-pads-10-iw30 | pads-10-iw30 | pings-10-iw30 | parity0-10-iw30 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1% uplink | L1-pq | 4.7 | 3.7 | 0.7 | 0.7 | - | 1.3 | 0.7 | 3.3 | 1.3 | 1.0 |
+| 1% uplink | L3-pq | 2.3 | 3.0 | 1.7 | 1.0 | - | 1.0 | 0.7 | 1.7 | 2.3 | 1.0 |
+| 1% uplink | L5-pq | 3.0 | 4.0 | 1.3 | 1.0 | - | 0.7 | 0.7 | 4.0 | 3.3 | 2.0 |
+| 5% uplink | L1-pq | 14.7 | 13.0 | 6.0 | 6.3 | 17.3 | 4.2 | 4.3 | 12.5 | 15.0 | 1.7 |
+| 5% uplink | L3-pq | 15.0 | 13.7 | 4.7 | 6.0 | 20.0 | 5.0 | 5.0 | 14.2 | 11.7 | 5.0 |
+| 5% uplink | L5-pq | 15.7 | 14.7 | 6.3 | 7.3 | 18.7 | 4.8 | 4.7 | 15.3 | 14.0 | 3.0 |
+| 5% both ways | L1-pq | 19.7 | 22.3 | 16.8 | 18.3 | 23.0 | 18.5 | 15.3 | 24.0 | 21.0 | 20.3 |
+| 5% both ways | L3-pq | 24.3 | 23.7 | 18.5 | 15.3 | 20.0 | 17.2 | 18.7 | 20.8 | 21.7 | 16.3 |
+| 5% both ways | L5-pq | 19.0 | 18.7 | 19.7 | 20.0 | 25.0 | 16.2 | 21.3 | 25.8 | 23.7 | 18.3 |
+
+- **ML-DSA-87's flight needs all ten datagrams** (0.95^10 = 60%); levels 1
+  and 3 have four and three to spare.
+- **A renumbered copy repairs a lost ClientHello datagram; PINGs and
+  PADDING do not.** With 5% uplink loss, `pings-10-iw30` and
+  `pads-10-iw30` kept one round trip in 89-92% of handshakes at levels 1
+  and 3, the share of first flights that keep both ClientHello datagrams
+  (0.95^2 = 90%); `renum-10-iw30` in all but one of 2,400, and
+  `renum-pads-10-iw30`, with a single copy, in 99.3-100%.
+- **The repetition helps an unmodified server too**: at quiche's default
+  window with 5% uplink loss, 15-16% of handshakes were delayed under
+  `strict` and 17-20% behind `pads-10`, against 5-6% behind `renum-10`
+  and 6-7% behind `renum-pads-10`.
+- **The 90th percentile is not a stable summary here.** With 5-6% of
+  handshakes delayed, it sits at the edge of the distribution: `renum-10`'s
+  90th-percentile TTFB for L1-pq and L3-pq on lte was 222 and 226 ms in
+  `fill-loss` and 301 and 305 ms in `fill-pads-loss`. The shares above
+  are the comparison to use.
+- **Stalls**: handshakes that failed or whose TTFB exceeded 5 s, with 5%
+  loss both ways, lte and longhaul pooled. At quiche's default window:
+  `strict` 38 of 1,800 (2.1%), `pads-10` 76 of 1,800 (4.2%),
+  `renum-pads-10` 100 of 1,800 (5.6%), `renum-10` 211 of 3,600 (5.9%).
+  Behind a 30-packet window at levels 1 and 3: `iw30` 3 of 1,200,
+  `renum-10-iw30` 6 of 2,400, `renum-pads-10-iw30` 5 of 1,200,
+  `pads-10-iw30` 7 of 2,400, `pings-10-iw30` and `parity0-10-iw30` 2 of
+  1,200 each (0.2-0.4%); at level 5, 0-2.2%.
+
+The stalls behind the fill are quiche's server stall (see [Stalled
+handshakes](#stalled-handshakes)), which is more frequent when the
+amplification limit does not bind. A trace is kept in
+`work/livelock/trace-fill-stall` (`work/livelock/repro-fill.py`, L1-pq,
+50 ms, 5% loss, `renum-10`; the twelfth run failed). The server's Initial
+packet 0 (CRYPTO 0-1122, the ServerHello's first part) is lost; its
+retransmissions carry CRYPTO 0-1119 and 0-746, three bytes short because
+the ACK frame beside them, now with the fill's range, is longer, and
+bytes 1119-1122 are never sent again; the server then probes the
+Handshake space only, and the client never gets Handshake keys. The
+harness ends such a handshake early: once the client's own Initial
+packet numbers reach 16, where the fill's begin (`FILL_PACKET_NUMBER`),
+the server drops them as duplicates, and the idle timeout closes the
+connection after 10 s ("incomplete ... closed=True") where a stalled
+`strict` run ends at its deadline. A client that builds the fill
+itself numbers its packets consecutively.
+
+#### Bytes on the downlink
+
+Median UDP bytes the client received over the whole connection (KB, 1 KB
+response; `fill`, `fill-ngtcp2`, `fill-pads`, `fill-rp`):
+
+| Path | Suite | strict | renum-10 | pings-10 | pads-10 | renum-pads-10 | ngtcp2 | ngtcp2-renum-10 | ngtcp2-pads-10 | ngtcp2-renum-pads-10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| lte | L1-classical | 3.9 | 14.7 | 14.7 | 3.9 | 5.1 | 6.1 | 8.1 | 6.1 | 7.5 |
+| lte | L1-pq-kex | 6.2 | 15.9 | 15.9 | 6.2 | 8.7 | 7.4 | 10.4 | 7.4 | 9.9 |
+| lte | L1-pq | 21.6 | 29.0 | 29.0 | 21.7 | 21.8 | 22.9 | 23.4 | 22.9 | 23.0 |
+| lte | L3-pq | 27.9 | 35.4 | 35.3 | 28.0 | 28.2 | 28.9 | 29.4 | 28.9 | 28.9 |
+| lte | L5-pq | 37.1 | 44.4 | 44.4 | 37.1 | 37.2 | 38.6 | 39.1 | 38.6 | 38.7 |
+| longhaul | L1-classical | 3.9 | 11.1 | 9.9 | 3.9 | 3.9 | 6.1 | 7.6 | 6.1 | 7.4 |
+| longhaul | L1-pq-kex | 5.0 | 9.8 | 9.8 | 5.0 | 5.0 | 7.4 | 7.6 | 7.4 | 7.4 |
+| longhaul | L1-pq | 20.3 | 20.4 | 20.4 | 20.4 | 20.4 | 23.6 | 23.0 | 23.0 | 23.0 |
+| longhaul | L3-pq | 26.5 | 26.5 | 26.5 | 26.5 | 26.5 | 28.9 | 29.0 | 29.0 | 29.0 |
+| longhaul | L5-pq | 36.1 | 35.6 | 35.6 | 35.6 | 35.6 | 41.0 | 38.6 | 38.6 | 38.6 |
+
+- **quiche answers every ack-eliciting fill packet with a datagram of its
+  own, padded to 1,200 bytes** (`quiche/src/lib.rs`: any datagram with an
+  Initial packet is padded), where RFC 9000 section 14.1 requires that of
+  datagrams with ack-eliciting Initial packets only: 10.8 KB more for a
+  classical handshake, 9.6 KB with ML-KEM only and 7.3 KB with ML-DSA
+  behind `renum-10` or `pings-10`; less on longhaul, where the fill
+  arrives within a millisecond and several packets share an
+  acknowledgement. ngtcp2 sent 0.5-2.9 KB more.
+- **PADDING-only packets elicit no acknowledgement**: behind `pads-10`
+  both servers sent what they send without a fill, within 0.1 KB.
+- **One renumbered copy costs one or two acknowledgements**: at most
+  2.4 KB more at quiche and 2.5 KB at ngtcp2.
+
+#### CPU
+
+`fill-cpu` (lan, 1 KB, client and server pinned to a core each, 300 runs
+per cell; none of the 15,000 failed). Median server CPU per handshake
+(µs):
+
+| Suite | strict | iw30 | copies-10 | renum-10 | pings-10 | copies-10-iw30 | renum-10-iw30 | pings-10-iw30 | parity0-10-iw30 | parity-10-iw30 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| L1-classical | 324 | 326 | 452 | 468 | 464 | 449 | 466 | 463 | 460 | 483 |
+| L1-pq-kex | 440 | 443 | 561 | 573 | 588 | 551 | 572 | 582 | 571 | 591 |
+| L1-pq | 875 | 874 | 998 | 1060 | 1024 | 935 | 962 | 972 | 952 | 983 |
+| L3-pq | 1165 | 1116 | 1206 | 1302 | 1288 | 1114 | 1188 | 1210 | 1144 | 1210 |
+| L5-pq | 1372 | 1270 | 1407 | 1439 | 1466 | 1336 | 1346 | 1396 | 1341 | 1371 |
+
+- **`renum-10` adds 144 µs to a classical handshake** (95% bootstrap
+  interval of the difference of medians +142 to +146; 44%) and 133 µs
+  with ML-KEM only (+132 to +135), 16 µs per fill datagram, which the
+  server decrypts, finds to hold CRYPTO data it has, and acknowledges.
+- **For ML-DSA the cost is 67-186 µs and the levels do not separate**
+  (intervals +103 to +208, +89 to +233 and -39 to +110 at levels 1, 3
+  and 5).
+- **Byte-identical copies cost 12-16 µs less** (discarded before
+  decryption); **0-RTT-typed parity, decoder included, 7 µs less than
+  renumbered copies** for the classical handshake (-8 to -5) and the
+  same with ML-KEM only (-2.5 to +1).
+
+`fill-pads-cpu` (9,000 runs) and `fill-rp-cpu` (6,000), the same setup,
+none failed; the first six columns are one run's, the last four the
+other's, whose `strict` baseline lay 12-14 us higher for the first two
+suites:
+
+| Suite | strict | copies-10 | renum-10 | pads-10 | renum-10-iw30 | pads-10-iw30 | strict | renum-10 | pads-10 | renum-pads-10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| L1-classical | 324 | 446 | 465 | 460 | 466 | 462 | 336 | 482 | 478 | 473 |
+| L1-pq-kex | 437 | 558 | 570 | 582 | 575 | 581 | 451 | 589 | 605 | 593 |
+| L1-pq | 874 | 991 | 1000 | 1028 | 1000 | 962 | 905 | 1046 | 1070 | 1062 |
+| L3-pq | 1183 | 1274 | 1278 | 1292 | 1198 | 1228 | 1138 | 1266 | 1298 | 1286 |
+| L5-pq | 1331 | 1410 | 1432 | 1449 | 1380 | 1334 | 1339 | 1476 | 1485 | 1402 |
+
+`pads-10` cost 136 us over `strict` for the classical handshake (+134 to
++138) and 145 us with ML-KEM only (+143 to +146.5); `renum-pads-10` 137
+(+135 to +139) and 142 (+141 to +145), within 12 us of `renum-10` and
+`pads-10` in the same run. For ML-DSA the intervals overlap.
+
+#### What a silent client receives
+
+`fill-reflection`, `fill-pads-reflection` and `fill-rp-reflection` (lan,
+5 runs per cell, 350 in all, identical to the byte within a cell; the
+client sends its first flight and counts for 11 s). Bytes received over bytes sent:
+
+| Strategy | L1-classical | L1-pq-kex | L1-pq | L3-pq | L5-pq |
+|---|---|---|---|---|---|
+| strict | 3.86 | 3.47 | 3.00 | 3.00 | 3.00 |
+| renum-10, copies-10, pings-10, pads-10, renum-pads-10 | 0.79 | 0.99 | 1.80 | 1.80 | 1.73 |
+| renum-10-iw30, pads-10-iw30, renum-pads-10-iw30 | 0.79 | 0.99 | 2.32 | 2.83 | 3.09 |
+| ngtcp2 | 3.00 | 2.53 | 3.00 | 3.00 | 3.00 |
+| ngtcp2-renum-10 | 0.71 | 0.91 | 1.51 | 1.51 | 1.51 |
+| ngtcp2-pads-10 | 0.60 | 0.91 | 1.51 | 1.51 | 1.51 |
+
+The fill lowers the ratio, since the spoofer sends what it wants
+reflected, and raises the bytes: up to 21.6 KB at the default window and
+37.1 KB behind 30 packets, for 12 KB sent, against 7.2 KB for a
+2.4 KB ClientHello. quiche's ratio above 3 under strict is its padding,
+which it does not charge to the budget.
+
+#### Several connections at once
+
+`concurrent.py` (30 page loads per cell; 5,400 handshakes, none without
+a response). 1, 3 or 6 clients start together, each with a full
+handshake and a 1 KB request to one quiche server at its defaults.
+Median TTFB (ms):
+
+| Path | Suite | Clients | strict | renum-10 |
+|---|---|---|---|---|
+| broadband | L1-classical | 1 | 63 | 63 |
+| broadband | L1-classical | 3 | 63 | 64 |
+| broadband | L1-classical | 6 | 63 | 70 |
+| broadband | L1-pq-kex | 1 | 63 | 63 |
+| broadband | L1-pq-kex | 3 | 65 | 66 |
+| broadband | L1-pq-kex | 6 | 64 | 70 |
+| broadband | L3-pq | 1 | 125 | 96 |
+| broadband | L3-pq | 3 | 127 | 99 |
+| broadband | L3-pq | 6 | 125 | 103 |
+| lte | L1-classical | 1 | 145 | 145 |
+| lte | L1-classical | 3 | 146 | 146 |
+| lte | L1-classical | 6 | 145 | 161 |
+| lte | L1-pq-kex | 1 | 147 | 147 |
+| lte | L1-pq-kex | 3 | 150 | 151 |
+| lte | L1-pq-kex | 6 | 150 | 165 |
+| lte | L3-pq | 1 | 289 | 225 |
+| lte | L3-pq | 3 | 301 | 237 |
+| lte | L3-pq | 6 | 314 | 260 |
+| slow4g | L1-classical | 1 | 347 | 347 |
+| slow4g | L1-classical | 3 | 367 | 595 |
+| slow4g | L1-classical | 6 | 390 | 1015 |
+| slow4g | L1-pq-kex | 1 | 373 | 373 |
+| slow4g | L1-pq-kex | 3 | 407 | 621 |
+| slow4g | L1-pq-kex | 6 | 450 | 1063 |
+| slow4g | L3-pq | 1 | 671 | 578 |
+| slow4g | L3-pq | 3 | 812 | 853 |
+| slow4g | L3-pq | 6 | 1170 | 1363 |
+
+**Alone, the fill costs no time; beside other connections on a slow
+uplink it does.** On slow4g (750 kbit/s up) one fill takes 128 ms to
+send, and each queues ahead of the next connection's ClientHello and
+request: six classical handshakes went from 390 to 1,015 ms, and six
+with ML-DSA-65, which the fill speeds up by 92 ms alone, lost 193 ms. On
+lte and broadband, six classical handshakes lost 16 and 7 ms, and six
+with ML-DSA-65 still gained 54 and 22 ms.
+
+#### Ten servers: full handshakes behind each fill
+
+`interop_handshake.py` (5 runs per cell, broadband and longhaul; 4,370
+handshakes in three batches: 2,850, then 570 each for `padding` and
+`renumbered+padding`, each batch with its own runs without a fill). Full
+handshakes against the ten servers of [Ten QUIC
+servers](#ten-quic-servers-which-count-the-fill), over two ECDSA chains
+sized to a 10.5 KB flight (`small`) and a 24.6 KB one (`large`; not at
+aioquic), behind each fill to ten datagrams and in each order. picoquic
+answers with a Retry once it holds 64 half-open connections, which the
+fifth repetition of the first batch reached; its `rep` 4 of that batch is
+left out (60 rows, 4,310 used). Median handshake in round trips on
+longhaul, `small` chain, fill after / between / ahead of the ClientHello's
+two datagrams:
+
+| Server | none | renumbered | pings | padding | renumbered+padding | copies | 0-RTT-typed | Handshake-typed |
+|---|---|---|---|---|---|---|---|---|
+| quiche | 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 | 1 / 1 / 2 | 1 / 1 / 2 |
+| ngtcp2 | 2 | 1 / 1 / 1 | 1 / 1 / 2 | 1 / 1 / 2 | 1 / 1 / 1 | 1 / 1 | 1 / 1 / 2 | 1 / 1 / 2 |
+| quic-go | 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 | 1 / 1 / 1 | 1 / 1 / 2 |
+| aioquic | 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 | 1 / 1 / 2 | 1 / 1 / 2 |
+| quinn | 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 | 1 / 1 / 2 | 2 / 2 / 2 |
+| picoquic | 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 2 / 2 | 2 / 2 / 2 | 2 / 2 / 2 |
+| lsquic | 2 | 1 / 1 / 1 | 1 / 1 / 2 | 1 / 1 / 2 | 1 / 1 / 1 | 1 / 1 | 1 / 1 / 2 | 1 / 1 / 2 |
+| neqo | 2 | 2 / 2 / 2 | 1.2 / 1.2 / 1.2 | 1.2 / 1.2 / 1.2 | 2 / 2 / 2 | 1.2 / 1.2 | 1.2 / 1.2 / 2 | 1 / fails / 2 |
+| s2n-quic | 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 | 1 / 1 / 2 | 1 / 1 / 2 |
+| tquic | 2 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 | 1 / 1 / 1 | 1 / 1 / 2 |
+
+Median UDP bytes received until the handshake completed (KB), same cells:
+
+| Server | none | renumbered | pings | padding | renumbered+padding | copies | 0-RTT-typed | Handshake-typed |
+|---|---|---|---|---|---|---|---|---|
+| quiche | 10.4 | 15.2 / 14.0 / 15.2 | 14.0 / 20.0 / 20.0 | 10.4 / 11.6 / 11.6 | 10.4 / 12.8 / 12.8 | 10.4 / 11.6 | 10.4 / 11.6 / 10.4 | 10.4 / 11.6 / 10.4 |
+| ngtcp2 | 10.8 | 10.9 / 11.0 / 11.0 | 11.0 / 11.4 / 10.8 | 10.9 / 10.9 / 10.8 | 10.9 / 10.9 / 10.9 | 10.9 / 10.9 | 10.9 / 10.9 / 10.8 | 10.9 / 10.9 / 10.8 |
+| quic-go | 10.3 | 10.8 / 10.8 / 10.8 | 10.8 / 10.7 / 10.7 | 10.3 / 10.3 / 10.3 | 10.4 / 10.4 / 10.4 | 10.3 / 10.3 | 10.3 / 10.4 / 10.3 | 10.3 / 10.3 / 10.3 |
+| aioquic | 10.4 | 19.1 / 13.2 / 19.1 | 12.0 / 12.0 / 12.0 | 10.4 / 10.4 / 11.5 | 17.6 / 11.7 / 10.4 | 10.4 / 10.4 | 10.4 / 10.4 / 10.4 | 10.4 / 10.4 / 10.4 |
+| quinn | 9.4 | 9.6 / 9.6 / 9.5 | 9.6 / 9.7 / 9.7 | 9.2 / 9.3 / 9.3 | 9.3 / 9.4 / 9.4 | 9.3 / 9.3 | 9.3 / 9.3 / 9.4 | 9.4 / 9.4 / 9.4 |
+| picoquic | 10.3 | 15.6 / 15.7 / 15.6 | 15.6 / 11.1 / 11.1 | 14.3 / 10.7 / 10.7 | 15.6 / 15.7 / 15.6 | 10.3 / 10.3 | 10.3 / 10.3 / 10.3 | 10.3 / 10.3 / 10.3 |
+| lsquic | 9.3 | 9.5 / 9.5 / 9.5 | 9.5 / 9.2 / 9.3 | 9.5 / 9.2 / 9.3 | 9.5 / 9.5 / 9.5 | 9.2 / 9.2 | 9.2 / 9.2 / 9.3 | 9.2 / 9.2 / 9.3 |
+| neqo | 10.4 | 13.3 / 13.3 / 13.3 | 12.2 / 10.9 / 10.9 | 10.4 / 10.4 / 10.4 | 12.9 / 12.9 / 12.9 | 10.4 / 10.4 | 10.4 / 10.4 / 10.4 | 10.4 / fails / 10.4 |
+| s2n-quic | 11.5 | 15.4 / 16.7 / 16.6 | 15.5 / 21.6 / 21.6 | 11.5 / 11.6 / 11.6 | 11.6 / 14.1 / 14.0 | 11.5 / 11.5 | 11.5 / 11.5 / 11.5 | 11.5 / 11.5 / 11.5 |
+| tquic | 9.1 | 16.3 / 16.3 / 15.1 | 16.3 / 19.9 / 18.7 | 10.3 / 10.3 / 10.3 | 10.3 / 11.5 / 11.5 | 9.1 / 10.3 | 9.1 / 10.3 / 9.1 | 9.1 / 10.3 / 10.3 |
+
+The `large` chain, round trips on longhaul:
+
+| Server | none | renumbered | pings | padding | renumbered+padding | copies | 0-RTT-typed | Handshake-typed |
+|---|---|---|---|---|---|---|---|---|
+| quiche | 3 | 2 / 2 / 2 | 2 / 2 / 2 | 2 / 2 / 2 | 2 / 2 / 2 | 2 / 2 | 2 / 2 / 3 | 2 / 2 / 3 |
+| ngtcp2 | 3 | 2.1 / 2.1 / 2.1 | 2.1 / 2.1 / 3 | 2.1 / 2.1 / 3 | 2.1 / 2.1 / 2.1 | 2.1 / 2.1 | 2.1 / 2.1 / 3 | 2.1 / 2.1 / 3 |
+| quic-go | 2.1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 | 1 / 1 / 1 | 1 / 1 / 2.1 |
+| aioquic | - | - | - | - | - | - | - | - |
+| quinn | 3 | 2 / 2 / 2 | 2 / 2.5 / 2.5 | 2.4 / 2.5 / 2.4 | 2.4 / 2 / 2 | 2.6 / 2.4 | 2.4 / 2.4 / 3 | 3 / 3 / 3 |
+| picoquic | 2 | 2 / 2 / 2 | 2 / 2 / 2 | 2 / 2 / 2 | 2 / 2 / 2 | 2 / 2 | 2 / 2 / 2 | 2 / 2 / 2 |
+| lsquic | 2 | 1 / 1 / 1 | 1 / 1 / 2 | 1 / 1 / 2 | 1 / 1 / 1 | 1 / 1 | 1 / 1 / 2 | 1 / 1 / 2 |
+| neqo | 2.4 | 2.3 / 2.3 / 2.3 | 2.3 / 2.3 / 2.3 | 2.3 / 2.3 / 2.3 | 2.3 / 2.3 / 2.3 | 2.3 / 2.3 | 2.3 / 2.3 / 2.4 | 2.1 / fails / 2.4 |
+| s2n-quic | 2.3 | 2.2 / 2.2 / 2.2 | 2.2 / 2.3 / 2.3 | 2.3 / 2.3 / 2.3 | 2.2 / 2.3 / 2.3 | 2.3 / 2.3 | 2.3 / 2.3 / 2.3 | 2.3 / 2.3 / 2.3 |
+| tquic | 2 | 1.2 / 1.2 / 1.2 | 1.2 / 1.2 / 1.2 | 1.2 / 1.2 / 1.2 | 1.2 / 1.2 / 1.2 | 1.2 / 1.2 | 1.2 / 1.2 / 1.2 | 1.2 / 1.2 / 2 |
+
+- **Every handshake completed but 20**: Handshake-typed filler between
+  the ClientHello's datagrams at neqo (see above).
+- **Renumbered copies, ten or one: one round trip at nine servers in
+  every order.** neqo answers the duplicate CRYPTO data by resending its
+  own flight (RFC 9002 section 6.2.3 allows it), 2.5-2.9 KB more, and
+  keeps two.
+- **PINGs and PADDING: all ten behind or between**, eight ahead (not
+  ngtcp2 and lsquic).
+- **neqo's handshakes take a fixed 36-40 ms more than a round trip**
+  (1.2 round trips on longhaul); on broadband, whose round trip is
+  shorter than that, no fill made its handshake faster (2.2 round trips
+  with or without).
+- **picoquic counted no copy and no filler**, as in `interop_credit`.
+- **The large flight** went from three round trips to two at quiche,
+  ngtcp2 and quinn and from two to one at quic-go, lsquic and tquic,
+  whose windows cover it; picoquic, neqo and s2n-quic took 2.0-2.4 with
+  or without the fill.
+- **Bytes.** Six servers answered the ack-eliciting fills with
+  1.6-10.8 KB more than without (quiche, aioquic, picoquic, neqo,
+  s2n-quic, tquic). Behind PADDING only picoquic sent over 1.5 KB more
+  (4.0 KB, fill after the ClientHello); behind one renumbered copy and
+  PADDING, aioquic, picoquic and neqo (7.2, 5.3 and 2.5 KB). tquic's
+  flight without a fill is 9.1 or 10.3 KB from run to run.
+
+#### 0-RTT-typed parity at servers that do not decode, and its tail
+
+`parity0-interop` (4,200 runs, none failed), as `parity-interop` with
+the 0-RTT type: behind the ClientHello, parity that is not decoded is
+filler (one round trip at quiche behind a 30-packet window, ngtcp2 as
+`ngtcp2-padded-3`); ahead of it, it costs the round trip of an unfilled
+flight at both servers, and none at a server that decodes.
+
+`parity-tail` (L1-pq, a three-datagram ClientHello in the six-datagram
+room that ML-DSA-44's flight needs, 2,000 runs per cell, 24,000 in all;
+one failed). One renumbered copy of each datagram loses the ClientHello
+with probability 1-(1-p^2)^3, 0.7% at 5% uplink loss and 3.0% at 10%;
+parity, complete from any three of six, in 0.01% and 0.13%. Handshakes
+in which the client's probe timer fired, pooled over broadband, lte and
+longhaul: 11.2% with renumbered copies and 9.5% with parity at 5% loss,
+21.5% and 19.2% at 10% (differences 1.7 and 2.3 points, standard errors
+0.6 and 0.7). Most timeouts follow the loss of later packets; mean TTFB
+differed by 0-17 ms, with bootstrap intervals that include zero in every
+cell, and the 99th percentiles do not order the two.
+
+#### ngtcp2 behind the fill, in packet traces
+
+Where the fill saves ngtcp2's server no round trip it costs 1-17 ms of
+TTFB (bare L3-pq on longhaul: 608 ms without, 625 ms behind `renum-10` or
+`pads-10`), and the bare ML-DSA-44 flight (12.7 KB) takes one round trip
+or two. `fill-bare-trace` (bare L1-pq and L3-pq, lte and longhaul, `ngtcp2`,
+`ngtcp2-renum-10`, `ngtcp2-pads-10`, 3 runs each with `--pcap`; 36 runs,
+none failed; `results/fill-bare-trace.csv.xz` and
+`results/trace-pcap/fill-bare-*.pcap.xz`) shows both:
+
+- **ngtcp2 paces the second round.** Without the fill, the amplification
+  limit stops it at 7.2 KB, below its window, and on the client's
+  acknowledgement it sends the rest in one burst. Behind the fill it
+  sends its whole window (ten 1,200-byte datagrams) in the first round;
+  in the second it sends the two datagrams that the first acknowledgement
+  frees and then waits for its pacer, which in slow start allows twice
+  the window per smoothed round trip (`ngtcp2_cc.c`): 16.8 ms on
+  longhaul before the last three datagrams of the bare ML-DSA-65 flight.
+- **The 12.7 KB flight passes a 12.0 KB window when a packet is cut
+  short.** ngtcp2 sends a packet while its bytes in flight are below the
+  window (`conn_cwnd_is_zero`). On lte the fill's datagrams arrive 0.8 ms
+  apart, the server starts its flight on the ClientHello's two, and the
+  amplification limit cuts the sixth datagram short (1,125 bytes): after
+  ten datagrams 11,925 bytes are in flight, and the eleventh goes out. On
+  longhaul (100 Mbit/s) the whole fill has arrived before the server
+  sends, ten full datagrams fill the window exactly, and the last waits
+  for an acknowledgement.

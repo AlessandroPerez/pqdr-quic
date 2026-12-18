@@ -24,6 +24,7 @@ harness/target/
 # The raw results are committed compressed (results/*.csv.xz); analyze.py and
 # plot.py read the decompressed files.
 results/*.csv
+results/aborted/*.csv
 # Pin the dependency versions (the repository ignores Cargo.lock files).
 !harness/Cargo.lock
 !work/livelock/harness/Cargo.lock

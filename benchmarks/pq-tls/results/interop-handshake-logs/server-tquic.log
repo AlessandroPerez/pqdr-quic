@@ -80,3 +80,11 @@
 [2026-12-17T15:23:06.768Z INFO  tquic::connection] SERVER-f7f250cb6aa02212 handshake timeout
 [2026-12-17T15:23:07.023Z INFO  tquic::connection] SERVER-a8066524ed0d9ac8 handshake timeout
 [2026-12-17T15:23:07.279Z INFO  tquic::connection] SERVER-48159cdad359379a handshake timeout
+[2026-12-18T02:55:26.295Z INFO  tquic_server] SERVER listen on 10.99.0.1:4452
+[2026-12-18T02:55:29.592Z INFO  tquic_server] SERVER listen on 10.99.0.1:4453
+[2026-12-18T02:58:17.130Z INFO  tquic_server] SERVER listen on 10.99.0.1:4452
+[2026-12-18T02:58:24.960Z INFO  tquic_server] SERVER listen on 10.99.0.1:4453
+[2026-12-18T08:21:20.964Z INFO  tquic_server] SERVER listen on 10.99.0.1:4452
+[2026-12-18T08:21:24.216Z INFO  tquic_server] SERVER listen on 10.99.0.1:4453
+[2026-12-18T08:24:09.559Z INFO  tquic_server] SERVER listen on 10.99.0.1:4452
+[2026-12-18T08:24:17.386Z INFO  tquic_server] SERVER listen on 10.99.0.1:4453

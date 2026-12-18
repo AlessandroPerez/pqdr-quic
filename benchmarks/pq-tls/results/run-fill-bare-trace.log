@@ -1,0 +1,5 @@
+fill-bare: 36 runs (bare chains)
+  fill-bare lte: 18/18 runs, 0 failed, 0 min left
+  fill-bare longhaul: 18/18 runs, 0 failed, 0 min left
+results: work/trace-ngtcp2/fill-bare.csv
+exit 0
