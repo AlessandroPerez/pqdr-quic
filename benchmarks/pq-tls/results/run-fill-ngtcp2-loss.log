@@ -1,0 +1,39 @@
+fill-ngtcp2-loss: 7200 runs (webpki chains)
+  fill-ngtcp2-loss lte/bern5-up: 200/1800 runs, 0 failed, 8 min left
+  fill-ngtcp2-loss lte/bern5-up: 400/1800 runs, 0 failed, 7 min left
+  fill-ngtcp2-loss lte/bern5-up: 600/1800 runs, 0 failed, 6 min left
+  fill-ngtcp2-loss lte/bern5-up: 800/1800 runs, 0 failed, 5 min left
+  fill-ngtcp2-loss lte/bern5-up: 1000/1800 runs, 0 failed, 4 min left
+  fill-ngtcp2-loss lte/bern5-up: 1200/1800 runs, 0 failed, 3 min left
+  fill-ngtcp2-loss lte/bern5-up: 1400/1800 runs, 1 failed, 2 min left
+  fill-ngtcp2-loss lte/bern5-up: 1600/1800 runs, 1 failed, 1 min left
+  fill-ngtcp2-loss lte/bern5-up: 1800/1800 runs, 1 failed, 0 min left
+  fill-ngtcp2-loss lte/bern5: 200/1800 runs, 0 failed, 10 min left
+  fill-ngtcp2-loss lte/bern5: 400/1800 runs, 3 failed, 9 min left
+  fill-ngtcp2-loss lte/bern5: 600/1800 runs, 8 failed, 8 min left
+  fill-ngtcp2-loss lte/bern5: 800/1800 runs, 11 failed, 7 min left
+  fill-ngtcp2-loss lte/bern5: 1000/1800 runs, 14 failed, 5 min left
+  fill-ngtcp2-loss lte/bern5: 1200/1800 runs, 17 failed, 4 min left
+  fill-ngtcp2-loss lte/bern5: 1400/1800 runs, 20 failed, 3 min left
+  fill-ngtcp2-loss lte/bern5: 1600/1800 runs, 23 failed, 1 min left
+  fill-ngtcp2-loss lte/bern5: 1800/1800 runs, 27 failed, 0 min left
+  fill-ngtcp2-loss longhaul/bern5-up: 200/1800 runs, 0 failed, 22 min left
+  fill-ngtcp2-loss longhaul/bern5-up: 400/1800 runs, 0 failed, 18 min left
+  fill-ngtcp2-loss longhaul/bern5-up: 600/1800 runs, 1 failed, 16 min left
+  fill-ngtcp2-loss longhaul/bern5-up: 800/1800 runs, 3 failed, 13 min left
+  fill-ngtcp2-loss longhaul/bern5-up: 1000/1800 runs, 3 failed, 11 min left
+  fill-ngtcp2-loss longhaul/bern5-up: 1200/1800 runs, 3 failed, 8 min left
+  fill-ngtcp2-loss longhaul/bern5-up: 1400/1800 runs, 3 failed, 5 min left
+  fill-ngtcp2-loss longhaul/bern5-up: 1600/1800 runs, 3 failed, 3 min left
+  fill-ngtcp2-loss longhaul/bern5-up: 1800/1800 runs, 3 failed, 0 min left
+  fill-ngtcp2-loss longhaul/bern5: 200/1800 runs, 6 failed, 29 min left
+  fill-ngtcp2-loss longhaul/bern5: 400/1800 runs, 11 failed, 25 min left
+  fill-ngtcp2-loss longhaul/bern5: 600/1800 runs, 13 failed, 22 min left
+  fill-ngtcp2-loss longhaul/bern5: 800/1800 runs, 16 failed, 18 min left
+  fill-ngtcp2-loss longhaul/bern5: 1000/1800 runs, 20 failed, 14 min left
+  fill-ngtcp2-loss longhaul/bern5: 1200/1800 runs, 27 failed, 11 min left
+  fill-ngtcp2-loss longhaul/bern5: 1400/1800 runs, 34 failed, 7 min left
+  fill-ngtcp2-loss longhaul/bern5: 1600/1800 runs, 38 failed, 4 min left
+  fill-ngtcp2-loss longhaul/bern5: 1800/1800 runs, 41 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/fill-ngtcp2-loss.csv
+exit 0

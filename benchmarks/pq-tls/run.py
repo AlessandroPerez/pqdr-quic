@@ -858,6 +858,58 @@ EXPERIMENTS = {
         "knobs": ["renum-pads-10", "renum-pads-10-iw30", "pads-10-iw30"],
         "chain": "webpki",
     },
+    # The recommended fill under loss at a second server: ngtcp2's, with
+    # its defaults, against no fill. Does the fill make ngtcp2 stall, as
+    # it does quiche at its default window?
+    "fill-ngtcp2-loss": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["bern5-up", "bern5"],
+        "sizes": {"1KB": 300},
+        "knobs": ["ngtcp2", "ngtcp2-renum-pads-10"],
+        "chain": "webpki",
+    },
+    # And both servers at 3% loss in both directions.
+    "fill-loss3": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["bern3"],
+        "sizes": {"1KB": 300},
+        "knobs": ["strict", "renum-pads-10", "ngtcp2",
+                  "ngtcp2-renum-pads-10"],
+        "chain": "webpki",
+    },
+    # The ngtcp2-renum-pads-10 rows of the two experiments above, again:
+    # the client that measured them failed to remove the acknowledgements
+    # of the fill from ngtcp2's later Initial packets, whose packet numbers
+    # do not start at zero and are sent truncated (parity::hide_fill_acks,
+    # fixed since), and quiche then closed the connection.
+    "fill-ngtcp2-loss2": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["bern5-up", "bern3", "bern5"],
+        "sizes": {"1KB": 300},
+        "knobs": ["ngtcp2-renum-pads-10"],
+        "chain": "webpki",
+    },
+    # The recommended fill over the chains of fill-bare and fill-small.
+    "fill-rp-bare": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "renum-pads-10", "renum-pads-10-iw30", "ngtcp2",
+                  "ngtcp2-renum-pads-10"],
+    },
+    "fill-rp-small": {
+        "suites": ["L1-pq-mtc", "L3-pq-mtc", "L5-pq-mtc", "L1-pq-mixed"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "renum-pads-10", "renum-pads-10-iw30", "ngtcp2",
+                  "ngtcp2-renum-pads-10"],
+        "chain": "webpki",
+    },
     "fill-rp-cpu": {
         "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
         "networks": ["lan"],
@@ -1631,7 +1683,8 @@ class Bench:
     def start_capture(self, experiment, network, loss_model, bottleneck,
                       competing):
         """With --pcap, a tcpdump of the client's interface (UDP headers
-        and the first bytes of QUIC) for the measured runs of one phase.
+        and the first bytes of QUIC; whole datagrams with PQTLS_SNAPLEN=0)
+        for the measured runs of one phase.
         Datagrams from the server are captured as they arrive; the client's
         after its netem qdisc, half a round trip after they were sent."""
         if not self.args.pcap or isinstance(self.net, Loopback):
@@ -1641,7 +1694,8 @@ class Bench:
         out = open(pathlib.Path(self.args.pcap) / f"{name}.pcap", "wb")
         proc = subprocess.Popen(
             ["sudo", "-n", "ip", "netns", "exec", self.net.CLI, "tcpdump",
-             "-i", self.net.CLI_IF, "-n", "-U", "-s", "96", "-w", "-",
+             "-i", self.net.CLI_IF, "-n", "-U", "-s",
+             os.environ.get("PQTLS_SNAPLEN", "96"), "-w", "-",
              "udp"],
             stdout=out, stderr=subprocess.PIPE, text=True)
         line = proc.stderr.readline()

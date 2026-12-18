@@ -39,6 +39,16 @@ The client (pq-client, quiche) closes the connection once its handshake
 completes (--handshake-only): the servers speak different application
 protocols.
 
+--client aioquic runs another client, work/stacks/aioquic_fill_client.py:
+aioquic, which writes the fill itself, inside its packet builder, loss
+recovery and congestion control, where pq-client builds it beside quiche.
+Its fills are padding, renumbered and renumbered+padding, after the
+ClientHello; its rows also give its congestion window and bytes in flight
+once the handshake completes, and the packets it declared lost.
+
+--loss MODEL adds one of run.py's loss models to the path (bern5: 5% in
+each direction; bern5-up: on the uplink only).
+
     ./interop_handshake.py [--stacks quiche,...] [--reps 10]
     ./interop_handshake.py summary [CSV]
 """
@@ -158,15 +168,39 @@ def client(net, port, fill, order):
     return None, proc.stderr
 
 
+def aioquic_client(net, port, fill, order):
+    """The same handshake by aioquic, with the fill written by its stack."""
+    cmd = net.client_prefix() + [
+        str(ic.STACKS_DIR / "venv" / "bin" / "python"),
+        str(ic.STACKS_DIR / "aioquic_fill_client.py"),
+        "--connect", f"{net.server_ip}:{port}",
+        "--ca", str(CERTS / "root.pem"), "--alpn", ic.ALPN,
+        "--fill-to", str(FILL_TO),
+    ]
+    if fill:
+        cmd += ["--fill", fill]
+    proc = subprocess.run(cmd, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.PIPE, text=True, timeout=40)
+    for line in proc.stderr.splitlines():
+        if line.startswith("TIMING "):
+            return json.loads(line[len("TIMING "):]), proc.stderr
+    return None, proc.stderr
+
+
 FIELDS = ["network", "path_rtt_ms", "stack", "version", "chain", "fill",
           "order", "rep", "established", "handshake_ms", "pto_count",
           "hs_sent_datagrams", "hs_sent_udp_bytes", "hs_recv_datagrams",
           "hs_recv_udp_bytes", "peer_error", "local_error", "server_alive",
           "error"]
+# --loss and --client aioquic add columns (to a file of their own).
+EXTRA_FIELDS = ["loss", "client", "cwnd", "bytes_in_flight", "ssthresh",
+                "rtt_ms", "lost_packets", "lost_bytes", "acked_packets",
+                "fill_packets", "first_flight_datagrams",
+                "first_flight_in_flight"]
 
 
 def main():
-    global BIN, CONFIGS
+    global BIN, CONFIGS, FIELDS, client
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--stacks", default=",".join(ic.STACKS))
@@ -181,9 +215,19 @@ def main():
     p.add_argument("--fills", help="only these fills, comma-separated, "
                    "beside the handshake without one [default: all but "
                    "padding]")
+    p.add_argument("--client", choices=["quiche", "aioquic"],
+                   default="quiche")
+    p.add_argument("--loss", choices=list(run.LOSS_MODELS), default="none")
     args = p.parse_args()
     if args.bin_dir:
         BIN = pathlib.Path(args.bin_dir)
+    if args.client == "aioquic" or args.loss != "none":
+        FIELDS = FIELDS + EXTRA_FIELDS
+    if args.client == "aioquic":
+        client = aioquic_client
+        CONFIGS = [(None, None)] + [
+            (fill, "ch-first")
+            for fill in ("padding", "renumbered", "renumbered+padding")]
     if args.fills:
         CONFIGS = [c for c in CONFIGS + EXTRA
                    if c[0] is None or c[0] in args.fills.split(",")]
@@ -208,7 +252,7 @@ def main():
             writer.writeheader()
         for network in args.networks.split(","):
             rtt, down, up = run.NETWORKS[network]
-            net.shape(rtt, down, up, [])
+            net.shape(rtt, down, up, run.LOSS_MODELS[args.loss][1])
             port = 4433
             for stack in args.stacks.split(","):
                 for chain in args.chains.split(","):
@@ -234,7 +278,9 @@ def run_cell(net, network, rtt, stack, chain, port, args, rng, writer, f,
         for fill, fill_order in order:
             row = {"network": network, "path_rtt_ms": rtt, "stack": stack,
                    "version": version, "chain": chain, "fill": fill or "none",
-                   "order": fill_order or "", "rep": rep, "error": ""}
+                   "order": fill_order or "", "rep": rep, "error": "",
+                   "loss": args.loss, "client": args.client}
+            row = {k: v for k, v in row.items() if k in FIELDS}
             if not server.alive():
                 server.stop()
                 server.start()

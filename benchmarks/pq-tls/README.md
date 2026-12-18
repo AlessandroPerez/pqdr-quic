@@ -459,6 +459,10 @@ the two sets compare directly.
 | `fill-reflection` | What a silent client receives behind each fill | the five of `first-flight` | lan | none | strict, copies-10, renum-10, pings-10, renum-10-iw30, ngtcp2, ngtcp2-renum-10 | 5 | 175 |
 | `interop-handshake` (`interop_handshake.py`) | Do ten QUIC servers complete the handshake behind each fill, in each order of arrival, and in how many round trips? | two ECDSA chains (10.5 and 24.6 KB flights) | broadband, longhaul | none | none, renumbered, pings, padding, renumbered+padding, copies, Handshake- and 0-RTT-typed parity; after, between and ahead of the ClientHello | 5 | 4,370 |
 | `interop-handshake-xl` (`interop_handshake.py --chains xl`) | Does a 33.5 KB flight take one round trip behind the fill at servers with their default windows? | one ECDSA chain (33.5 KB flight), nine servers | broadband, longhaul | none | none, renumbered, padding, renumbered+padding; after, between and ahead of the ClientHello | 5 | 900 |
+| `fill-loss3`, `fill-ngtcp2-loss`, `fill-ngtcp2-loss2` | The recommended fill under loss at ngtcp2, and at 3% loss at both servers (`-loss2`: the ngtcp2 rows behind the fill again, with the corrected client) | L1-pq, L3-pq, L5-pq | lte, longhaul | bern3; bern5-up, bern5 | strict, renum-pads-10, ngtcp2, ngtcp2-renum-pads-10 | 300 | 7,200; 7,200; 5,400 |
+| `fill-rp-bare`, `fill-rp-small` | One renumbered copy, then PADDING, over the chains of `fill-bare` and `fill-small` | as those | broadband, lte, slow4g, longhaul | none | strict, renum-pads-10, renum-pads-10-iw30, ngtcp2, ngtcp2-renum-pads-10 | 100 | 6,000; 8,000 |
+| `interop-aioquic-client`, `interop-aioquic-client-loss` (`interop_handshake.py --client aioquic [--loss bern5]`) | The fill written inside aioquic's stack: round trips, the stack's window, losses and probe timeouts | two ECDSA chains (10.5 and 24.6 KB flights), ten servers | broadband, longhaul; lte | none; bern5 | none, padding, renumbered, renumbered+padding, after the ClientHello | 10; 40 | 1,520; 3,040 |
+| `interop-picoquic-nofill`, `interop-picoquic-fill` | When does picoquic answer with a Retry, and what does a fill meet then? | one ECDSA chain (10.5 KB flight), picoquic | broadband | none | none; renumbered+padding in three orders | 120; 40 | 120; 160 |
 | `concurrent` (`concurrent.py`) | What the fill costs when several connections start together | L1-classical, L1-pq-kex, L3-pq | broadband, lte, slow4g | none | strict, renum-10; 1, 3 or 6 clients at once | 30 loads | 5,400 handshakes |
 | `parity0-interop` | `parity-interop` with the 0-RTT type | L1-pq, L3-pq, L5-pq | lte, longhaul | none | parity0-3, -first, -nodec, -nodec-first, ngtcp2-padded-3, ngtcp2-parity0-3, -first | 100 | 4,200 |
 | `parity-tail` | A three-datagram ClientHello in a six-datagram room: one renumbered copy of each datagram against parity | L1-pq | broadband, lte, longhaul | bern5-up, bern10-up | keyshares-renum-3, keyshares-parity0-3 | 2,000 | 24,000 |
@@ -2663,6 +2667,62 @@ connection after 10 s ("incomplete ... closed=True") where a stalled
 `strict` run ends at its deadline. A client that builds the fill
 itself numbers its packets consecutively.
 
+#### One copy, then PADDING, over the other chains
+
+`fill-rp-bare` and `fill-rp-small` (14,000 runs, none failed) repeat
+`fill-bare` and `fill-small` with one renumbered copy of each ClientHello
+datagram and then PADDING (`renum-pads-10`), at quiche's default window,
+behind 30 packets and at ngtcp2. With `fill-rp` (WebPKI chains) they give
+the same median round trips on longhaul as `renum-10` in every cell: the
+MTC-sized chains of levels 3 and 5 and the bare ML-DSA-44 chain go from two
+round trips to one (TTFB 30, 66-67, 200 and 128-132 ms lower on broadband,
+lte, longhaul and slow4g), the WebPKI chains of levels 3 and 5, the mixed
+chain and the bare ML-DSA-87 chain from three to two, and every chain takes
+one behind a 30-packet window. The bare ML-DSA-44 chain at ngtcp2, at the
+edge of its window, took one round trip in 52% of runs on broadband and 55%
+on lte (58% and 49% behind `renum-10`). Medians without a fill matched the
+earlier runs within 0.3 ms, although `fill-ngtcp2-loss2` ran beside these
+in a second pair of namespaces (but for the mixed chain at ngtcp2 on
+broadband, which takes two or three round trips in about equal shares, so
+that its median moves between them).
+
+#### Under loss at a second server, and at 3% loss
+
+`fill-loss3` (quiche and ngtcp2, 3% loss in both directions),
+`fill-ngtcp2-loss` (ngtcp2, 5% on the uplink and in both directions) and
+`fill-ngtcp2-loss2`: L1-pq, L3-pq and L5-pq with WebPKI chains on lte and
+longhaul, 300 runs per cell, without a fill and behind one renumbered copy
+and PADDING to ten datagrams. Stalled handshakes (failed, or a TTFB over
+5 s) of 1,800 per cell, and the median TTFB on lte / longhaul:
+
+| Server | Loss | no fill: stalled | TTFB (ms) | fill: stalled | TTFB (ms) |
+|---|---|---|---|---|---|
+| quiche | 3% both ways | 20 (1.1%) | 296 / 805 | 52 (2.9%) | 289 / 606 |
+| ngtcp2 | 3% both ways | 0 | 301 / 844 | 0 | 257 / 826 |
+| ngtcp2 | 5% both ways | 0 | 320 / 1,021 | 1 (took over 5 s) | 309 / 863 |
+| ngtcp2 | 5% uplink | 0 | 293 / 824 | 0 | 233 / 626 |
+
+- **ngtcp2 does not stall behind the fill**: no handshake of 5,400 failed
+  with it and none of 5,400 without. The stall above is quiche's server,
+  at 3% loss as at 5%, and more frequent behind the fill (2.9% against
+  1.1%).
+- **The `ngtcp2-renum-pads-10` rows of `fill-loss3.csv` and
+  `fill-ngtcp2-loss.csv` are superseded by `fill-ngtcp2-loss2.csv`** and
+  must not be used: 113 of their 5,400 handshakes failed with the
+  client's own PROTOCOL_VIOLATION, a defect of this harness. The client
+  removes the server's acknowledgements of the fill before quiche sees
+  them (`parity::hide_fill_acks`), and read the server's packet numbers
+  as sent; ngtcp2's do not start at zero, and once the client has
+  acknowledged one it sends the next in fewer bytes, so a late
+  acknowledgement of the fill (after a probe timeout, hence only under
+  loss) went through to quiche, which closes on an acknowledgement of a
+  packet it did not send. The filter now decodes packet numbers against
+  the largest seen (RFC 9000, Appendix A.3); `fill-ngtcp2-loss2` reran
+  those rows with it (`work/bin-fix`), in a second pair of namespaces
+  (`PQTLS_NS`). Runs without loss and runs at quiche's server, whose
+  numbers start at zero, were not affected; the client with the fill
+  inside aioquic's stack has no such filter.
+
 #### Bytes on the downlink
 
 Median UDP bytes the client received over the whole connection (KB, 1 KB
@@ -2918,6 +2978,113 @@ on longhaul, without a fill and with it after the ClientHello:
   their windows allow; quinn only behind renumbered copies ahead of or
   after the ClientHello (2.4), s2n-quic to 2.5-2.6, neqo to 2.5 behind
   PADDING only.
+
+#### picoquic's Retry
+
+picoquic's server answers with a Retry once it holds 64 half-open
+connections (`PICOQUIC_DEFAULT_HALF_OPEN_RETRY_THRESHOLD`), and the
+client of this harness leaves once the handshake completes, so one server
+instance reaches that count after 64 handshakes whatever they carry: 57 of
+120 handshakes in a row **without any fill** were answered with a Retry
+(`results/interop-picoquic-nofill.csv`), the 64th and later. The fill does
+not trigger it.
+
+In that mode (`results/interop-picoquic-fill.csv`, 160 handshakes, 17
+with a Retry among those that completed):
+
+- picoquic sends **one Retry per datagram** of the first flight, 110
+  bytes each (ten for a filled flight, 1.1 KB for the 12 KB received), and
+  the handshake takes two round trips with the fill after or between the
+  ClientHello's datagrams (12 of 12), as without a fill (5 of 5).
+- With the fill **ahead of** the ClientHello, all 8 handshakes failed,
+  and 3 of 3 on loopback, for each of the three fills. The cause is this
+  client, not the fill: picoquic's token holds the packet number of the
+  Initial it answers and rejects a retried Initial whose number is not
+  greater (`picoquic_verify_retry_token`, `token_pn >= initial_pn`). The
+  client here builds the fill beside quiche with packet numbers above
+  quiche's own, so quiche's retried ClientHello does not exceed the number
+  of the fill packet that drew the first Retry. A stack that numbers the
+  fill itself keeps its numbers increasing: aioquic with the fill inside
+  its stack (below) completed behind each fill against picoquic in Retry
+  mode, on loopback, received ten Retry packets and did not fill again.
+
+#### The fill inside a client stack (aioquic)
+
+`work/stacks/aioquic_fill_client.py` subclasses aioquic 1.9.3's
+`QuicConnection`, unmodified, and overrides `_write_handshake` to add the
+fill after the first ClientHello: PADDING-only Initial packets,
+renumbered copies of the ClientHello's CRYPTO data, or one copy and then
+PADDING, each in a datagram of its own, to ten datagrams. The packets are
+built by aioquic's `QuicPacketBuilder`: they take the connection's packet
+numbers, count in its bytes in flight within its 12,000-byte initial
+window (11.2, 7.9 and 10.3 KB for the three fills; aioquic pads an Initial
+datagram outside the packet and counts the packet), and are acknowledged
+or declared lost by its recovery, which moves its Cubic window. Run with
+`./interop_handshake.py --client aioquic [--loss MODEL]`; the client
+reports its window, bytes in flight, packets acknowledged and declared
+lost, and probe timeouts when the handshake completes.
+
+Without loss (`results/interop-aioquic-client.csv`: ten servers, the 10.5
+and 24.6 KB flights, broadband and longhaul, 10 runs per cell, 1,520
+handshakes, all completed). Median handshake in round trips on broadband,
+no fill / padding / renumbered / renumbered+padding, beside the client
+built on quiche (fill after the ClientHello):
+
+| Server | 10.5 KB, quiche client | 10.5 KB, aioquic client | 24.6 KB, quiche client | 24.6 KB, aioquic client |
+|---|---|---|---|---|
+| quiche | 2.11 / 1.10 / 1.10 / 1.10 | 2.25 / 1.18 / 1.19 / 1.19 | 3.13 / 2.15 / 2.15 / 2.15 | 3.28 / 2.31 / 2.32 / 2.31 |
+| ngtcp2 | 2.12 / 1.11 / 1.11 / 1.11 | 2.26 / 1.19 / 1.20 / 1.20 | 3.13 / 2.24 / 2.24 / 2.21 | 3.29 / 2.30 / 2.33 / 2.31 |
+| quic-go | 2.12 / 1.11 / 1.11 / 1.11 | 2.26 / 1.19 / 1.20 / 1.20 | 2.20 / 1.16 / 1.16 / 1.16 | 2.34 / 1.20 / 1.20 / 1.20 |
+| aioquic | 2.16 / 1.14 / 1.16 / 1.16 | 2.30 / 1.22 / 1.22 / 1.22 | - | - |
+| quinn | 2.12 / 1.10 / 1.10 / 1.10 | 2.26 / 1.20 / 1.20 / 1.20 | 3.18 / 2.60 / 2.14 / 2.16 | 3.33 / 2.78 / 2.32 / 2.31 |
+| picoquic | 2.12 / 1.11 / 1.11 / 1.11 | 2.25 / 1.19 / 1.19 / 1.19 | 2.17 / 2.14 / 2.15 / 2.14 | 2.29 / 2.30 / 2.32 / 2.30 |
+| lsquic | 2.10 / 1.09 / 1.10 / 1.10 | 2.24 / 1.18 / 1.18 / 1.18 | 2.15 / 1.15 / 1.15 / 1.15 | 2.28 / 1.19 / 1.19 / 1.18 |
+| neqo | 2.17 / 2.16 / 2.31 / 2.24 | 2.31 / 2.31 / 2.44 / 2.39 | 2.61 / 2.77 / 3.16 / 3.11 | 2.80 / 2.87 / 3.48 / 3.07 |
+| s2n-quic | 2.13 / 1.10 / 1.10 / 1.10 | 2.26 / 1.20 / 1.20 / 1.20 | 2.44 / 2.45 / 2.38 / 2.38 | 2.57 / 2.59 / 2.55 / 2.53 |
+| tquic | 2.10 / 1.09 / 1.10 / 1.10 | 2.24 / 1.18 / 1.18 / 1.18 | 2.28 / 2.26 / 2.30 / 2.28 | 2.38 / 2.37 / 2.37 / 2.37 |
+
+- **The two clients gain the same round trips at the same servers**; the
+  Python client is 0.05-0.15 round trips of 30 ms slower throughout.
+- No fill packet was declared lost and, on broadband, no handshake that
+  took one round trip met a probe timeout.
+- **The fill does not hold the window after the handshake.** When the
+  handshake completed, the stack had its last flight alone in flight
+  (1.1 KB) and a window of 13.6 KB without a fill; behind one copy and
+  PADDING, 15.1 KB at eight servers (they had acknowledged the copies),
+  13.6 KB at lsquic (which acknowledged no fill packet) and 22.3 KB at
+  picoquic (which acknowledged the PADDING too); behind renumbered
+  copies, 19.9 KB at nine. Unacknowledged fill packets leave bytes in
+  flight when the Initial keys are discarded (RFC 9002 section 6.4).
+- On longhaul the round trips are not comparable: aioquic's initial RTT
+  is 100 ms, so its first probe timeout (200 ms) fires as the first
+  response arrives, with or without a fill, and resends the ClientHello.
+
+Under 5% loss in both directions on LTE (`--loss bern5 --networks lte`,
+`results/interop-aioquic-client-loss.csv`: 40 runs per cell, 3,040
+handshakes, 8 s deadline):
+
+| Flight | Fill | n | failed | one round trip | probe timeout | a loss taken for congestion | mean handshake (ms) | 90th pct. (ms) |
+|---|---|---|---|---|---|---|---|---|
+| 10.5 KB, ten servers | none | 400 | 1 | 0% | 21% | 4.2% | 227 | 367 |
+| | padding | 400 | 0 | 64% | 14% | 6.5% | 159 | 297 |
+| | renumbered | 400 | 0 | 65% | 16% | 6.0% | 135 | 202 |
+| | renumbered+padding | 400 | 2 | 66% | 17% | 1.8% | 133 | 218 |
+| 24.6 KB, nine servers | none | 360 | 0 | 0% | 38% | 5.8% | 307 | 500 |
+| | padding | 360 | 2 | 9% | 23% | 6.4% | 266 | 445 |
+| | renumbered | 360 | 2 | 14% | 20% | 5.3% | 211 | 263 |
+| | renumbered+padding | 360 | 4 | 11% | 21% | 1.9% | 214 | 259 |
+
+- **Ten of the eleven failures were at quiche** (one without a fill, nine
+  behind one), one at neqo, and none in 2,400 handshakes at the other
+  eight servers: the stall of "Under loss" above is quiche's.
+- The stack took a lost packet for congestion in 1.8% of handshakes
+  behind one copy and PADDING and in 6.4% behind PADDING, against 5.0%
+  without a fill (both flights): a lost fill packet is a congestion event
+  to it, since RFC 9000 section 14.4 exempts only path MTU probes, but
+  the Initial keys are usually discarded before it is declared lost.
+- neqo took one round trip in 1 of 80 handshakes of the 10.5 KB flight
+  behind a fill that repeats the ClientHello, and met a probe timeout in
+  68-85% of its handshakes behind such a fill.
 
 #### 0-RTT-typed parity at servers that do not decode, and its tail
 

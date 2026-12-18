@@ -1,0 +1,35 @@
+fill-rp-bare: 6000 runs (bare chains)
+  fill-rp-bare broadband: 200/1500 runs, 0 failed, 2 min left
+  fill-rp-bare broadband: 400/1500 runs, 0 failed, 2 min left
+  fill-rp-bare broadband: 600/1500 runs, 0 failed, 2 min left
+  fill-rp-bare broadband: 800/1500 runs, 0 failed, 1 min left
+  fill-rp-bare broadband: 1000/1500 runs, 0 failed, 1 min left
+  fill-rp-bare broadband: 1200/1500 runs, 0 failed, 1 min left
+  fill-rp-bare broadband: 1400/1500 runs, 0 failed, 0 min left
+  fill-rp-bare broadband: 1500/1500 runs, 0 failed, 0 min left
+  fill-rp-bare lte: 200/1500 runs, 0 failed, 5 min left
+  fill-rp-bare lte: 400/1500 runs, 0 failed, 4 min left
+  fill-rp-bare lte: 600/1500 runs, 0 failed, 3 min left
+  fill-rp-bare lte: 800/1500 runs, 0 failed, 3 min left
+  fill-rp-bare lte: 1000/1500 runs, 0 failed, 2 min left
+  fill-rp-bare lte: 1200/1500 runs, 0 failed, 1 min left
+  fill-rp-bare lte: 1400/1500 runs, 0 failed, 0 min left
+  fill-rp-bare lte: 1500/1500 runs, 0 failed, 0 min left
+  fill-rp-bare slow4g: 200/1500 runs, 0 failed, 12 min left
+  fill-rp-bare slow4g: 400/1500 runs, 0 failed, 10 min left
+  fill-rp-bare slow4g: 600/1500 runs, 0 failed, 8 min left
+  fill-rp-bare slow4g: 800/1500 runs, 0 failed, 6 min left
+  fill-rp-bare slow4g: 1000/1500 runs, 0 failed, 5 min left
+  fill-rp-bare slow4g: 1200/1500 runs, 0 failed, 3 min left
+  fill-rp-bare slow4g: 1400/1500 runs, 0 failed, 1 min left
+  fill-rp-bare slow4g: 1500/1500 runs, 0 failed, 0 min left
+  fill-rp-bare longhaul: 200/1500 runs, 0 failed, 13 min left
+  fill-rp-bare longhaul: 400/1500 runs, 0 failed, 11 min left
+  fill-rp-bare longhaul: 600/1500 runs, 0 failed, 9 min left
+  fill-rp-bare longhaul: 800/1500 runs, 0 failed, 7 min left
+  fill-rp-bare longhaul: 1000/1500 runs, 0 failed, 5 min left
+  fill-rp-bare longhaul: 1200/1500 runs, 0 failed, 3 min left
+  fill-rp-bare longhaul: 1400/1500 runs, 0 failed, 1 min left
+  fill-rp-bare longhaul: 1500/1500 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/fill-rp-bare.csv
+exit 0

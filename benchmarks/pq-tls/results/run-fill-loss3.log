@@ -1,0 +1,39 @@
+fill-loss3: 7200 runs (webpki chains)
+  fill-loss3 lte/bern3: 200/3600 runs, 0 failed, 20 min left
+  fill-loss3 lte/bern3: 400/3600 runs, 5 failed, 40 min left
+  fill-loss3 lte/bern3: 600/3600 runs, 7 failed, 31 min left
+  fill-loss3 lte/bern3: 800/3600 runs, 8 failed, 27 min left
+  fill-loss3 lte/bern3: 1000/3600 runs, 10 failed, 26 min left
+  fill-loss3 lte/bern3: 1200/3600 runs, 11 failed, 22 min left
+  fill-loss3 lte/bern3: 1400/3600 runs, 14 failed, 21 min left
+  fill-loss3 lte/bern3: 1600/3600 runs, 16 failed, 19 min left
+  fill-loss3 lte/bern3: 1800/3600 runs, 21 failed, 19 min left
+  fill-loss3 lte/bern3: 2000/3600 runs, 22 failed, 16 min left
+  fill-loss3 lte/bern3: 2200/3600 runs, 26 failed, 14 min left
+  fill-loss3 lte/bern3: 2400/3600 runs, 29 failed, 13 min left
+  fill-loss3 lte/bern3: 2600/3600 runs, 34 failed, 11 min left
+  fill-loss3 lte/bern3: 2800/3600 runs, 37 failed, 9 min left
+  fill-loss3 lte/bern3: 3000/3600 runs, 40 failed, 7 min left
+  fill-loss3 lte/bern3: 3200/3600 runs, 44 failed, 5 min left
+  fill-loss3 lte/bern3: 3400/3600 runs, 48 failed, 2 min left
+  fill-loss3 lte/bern3: 3600/3600 runs, 51 failed, 0 min left
+  fill-loss3 longhaul/bern3: 200/3600 runs, 6 failed, 94 min left
+  fill-loss3 longhaul/bern3: 400/3600 runs, 12 failed, 88 min left
+  fill-loss3 longhaul/bern3: 600/3600 runs, 15 failed, 73 min left
+  fill-loss3 longhaul/bern3: 800/3600 runs, 18 failed, 64 min left
+  fill-loss3 longhaul/bern3: 1000/3600 runs, 19 failed, 57 min left
+  fill-loss3 longhaul/bern3: 1200/3600 runs, 20 failed, 50 min left
+  fill-loss3 longhaul/bern3: 1400/3600 runs, 23 failed, 45 min left
+  fill-loss3 longhaul/bern3: 1600/3600 runs, 25 failed, 41 min left
+  fill-loss3 longhaul/bern3: 1800/3600 runs, 26 failed, 36 min left
+  fill-loss3 longhaul/bern3: 2000/3600 runs, 28 failed, 32 min left
+  fill-loss3 longhaul/bern3: 2200/3600 runs, 28 failed, 27 min left
+  fill-loss3 longhaul/bern3: 2400/3600 runs, 30 failed, 23 min left
+  fill-loss3 longhaul/bern3: 2600/3600 runs, 34 failed, 19 min left
+  fill-loss3 longhaul/bern3: 2800/3600 runs, 37 failed, 15 min left
+  fill-loss3 longhaul/bern3: 3000/3600 runs, 39 failed, 11 min left
+  fill-loss3 longhaul/bern3: 3200/3600 runs, 43 failed, 8 min left
+  fill-loss3 longhaul/bern3: 3400/3600 runs, 46 failed, 4 min left
+  fill-loss3 longhaul/bern3: 3600/3600 runs, 51 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/fill-loss3.csv
+exit 0

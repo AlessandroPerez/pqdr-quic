@@ -16,6 +16,7 @@ work/ngtcp2/*
 work/stacks/*
 !work/stacks/build.sh
 !work/stacks/aioquic_server.py
+!work/stacks/aioquic_fill_client.py
 work/livelock/harness/target/
 # The stall's qlog traces (the repository ignores qlog files).
 !work/livelock/trace-*/**/*.sqlog

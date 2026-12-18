@@ -146,3 +146,44 @@ listening on 10.99.0.1:4438
 [2m2026-12-18T12:01:56.128458Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
 [2m2026-12-18T12:01:56.664038Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
 [2m2026-12-18T12:01:57.158096Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+listening on 10.99.0.1:4442
+listening on 10.99.0.1:4443
+listening on 10.99.0.1:4442
+listening on 10.99.0.1:4443
+listening on 10.99.0.1:4442
+[2m2026-12-18T14:02:19.832939Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:02:20.489039Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:02:27.640894Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:02:29.475526Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:02:37.606552Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:02:41.628004Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:02:42.311285Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:02:43.473817Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:02:45.519271Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:02:47.245328Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:02:50.823980Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:02:52.108548Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:02:59.614632Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:03:10.773832Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:03:23.873566Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:03:25.460104Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+listening on 10.99.0.1:4443
+[2m2026-12-18T14:03:28.366136Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:03:31.045298Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:03:38.769631Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:03:40.274049Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:03:55.042886Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:03:56.512339Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:03:57.525850Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:04:04.204546Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:04:05.562055Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:04:10.457476Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:04:14.565331Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:04:16.283702Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:04:18.618503Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:04:22.227147Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:04:24.497381Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:04:33.556324Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:04:40.467032Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+[2m2026-12-18T14:04:45.023509Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
+[2m2026-12-18T14:04:54.204560Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake

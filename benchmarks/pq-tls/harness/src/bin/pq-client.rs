@@ -360,6 +360,9 @@ fn main() {
                 PadWith::RenumberedPadding
         );
     let original_dcid = conn.destination_id().to_vec();
+    // The largest packet number among the server's Initial packets, for
+    // parity::hide_fill_acks.
+    let mut server_initial_pn = None;
 
     let zero_rtt_fill = match args.get("fill-type").unwrap_or("handshake") {
         "handshake" => false,
@@ -463,7 +466,11 @@ fn main() {
             // RFC 9000, Section 12.2 has it process the remaining packets:
             // hand it the packets one at a time.
             if own_packets {
-                parity::hide_fill_acks(&mut buf[..len], &original_dcid);
+                parity::hide_fill_acks(
+                    &mut buf[..len],
+                    &original_dcid,
+                    &mut server_initial_pn,
+                );
 
                 let mut off = 0;
                 while off < len {

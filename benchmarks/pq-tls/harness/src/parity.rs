@@ -595,27 +595,57 @@ fn without_fill_acks(frames: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// The packet number that `truncated`, sent in `pn_len` bytes, stands for
+/// when `largest` is the largest number received so far (RFC 9000,
+/// Appendix A.3); the truncated number itself before any was received.
+fn full_packet_number(
+    largest: Option<u64>, truncated: u64, pn_len: usize,
+) -> u64 {
+    let Some(largest) = largest else {
+        return truncated;
+    };
+    let expected = largest + 1;
+    let win = 1u64 << (8 * pn_len);
+    let half = win / 2;
+    let candidate = (expected & !(win - 1)) | truncated;
+    if candidate + half <= expected && candidate < (1u64 << 62) - win {
+        candidate + win
+    } else if candidate > expected + half && candidate >= win {
+        candidate - win
+    } else {
+        candidate
+    }
+}
+
 /// For a client that sent renumbered copies or padding packets beside
 /// quiche (`renumber`, `ping`): removes, from the server's Initial packet at
 /// the start of datagram `d`, the acknowledgements of those packets, which
 /// quiche did not send itself and would treat as a protocol violation (RFC
 /// 9000, section 13.1). `dcid`: the client's first destination connection
-/// ID. Leaves anything else untouched.
-pub fn hide_fill_acks(d: &mut [u8], dcid: &[u8]) -> bool {
+/// ID. `largest`: the largest packet number of the server's Initial packets
+/// seen so far, which this updates: a server that does not start at zero
+/// (ngtcp2) sends later numbers in fewer bytes than they need alone. Leaves
+/// anything else untouched.
+pub fn hide_fill_acks(
+    d: &mut [u8], dcid: &[u8], largest: &mut Option<u64>,
+) -> bool {
     let keys = InitialKeys::server(dcid);
     let Some(ini) = read_initial(d, &keys) else {
         return false;
     };
     let pn_len = (ini.first & 0x03) as usize + 1;
     let length = ini.length as usize;
-    // The server's first packets: their numbers fit their encoding.
-    let Some(frames) = keys.open(d, ini.pn_offset, pn_len, ini.pn, length) else {
+    let pn = full_packet_number(*largest, ini.pn, pn_len);
+    let Some(frames) = keys.open(d, ini.pn_offset, pn_len, pn, length) else {
         return false;
     };
+    if largest.is_none_or(|l| pn > l) {
+        *largest = Some(pn);
+    }
     let Some(frames) = without_fill_acks(&frames) else {
         return false;
     };
-    keys.seal(d, ini.first, ini.pn_offset, pn_len, ini.pn, &frames);
+    keys.seal(d, ini.first, ini.pn_offset, pn_len, pn, &frames);
     true
 }
 
@@ -1385,13 +1415,25 @@ mod tests {
         body.resize(0x40 - 1 - 16, 0);
         keys.seal(&mut d, 0xc0, pn_offset, 1, 2, &body);
         let tail = d[pn_offset + 0x40..].to_vec();
-        assert!(hide_fill_acks(&mut d, &dcid));
+        let mut largest = None;
+        assert!(hide_fill_acks(&mut d, &dcid, &mut largest));
+        assert_eq!(largest, Some(2));
         assert_eq!(d[pn_offset + 0x40..], tail[..]);
         let ini = read_initial(&d, &keys).unwrap();
         let opened = keys.open(&d, ini.pn_offset, 1, ini.pn, 0x40).unwrap();
         assert_eq!(opened[..5], [0x02, 1, 5, 0, 1]);
         assert_eq!(ini.pn, 2);
-        assert!(!hide_fill_acks(&mut d, &dcid));
+        assert!(!hide_fill_acks(&mut d, &dcid, &mut largest));
+
+        // A server whose numbers do not start at zero sends a later one in
+        // one byte: it opens only against the largest seen.
+        let pn = 0x7e0a_1b2c_u64;
+        keys.seal(&mut d, 0xc0, pn_offset, 1, pn + 3, &body);
+        assert!(!hide_fill_acks(&mut d, &dcid, &mut None));
+        let mut largest = Some(pn);
+        assert!(hide_fill_acks(&mut d, &dcid, &mut largest));
+        assert_eq!(largest, Some(pn + 3));
+        assert_eq!(full_packet_number(Some(0xa82f30ea), 0x9b32, 2), 0xa82f9b32);
     }
 
     /// The decoder's cost on a server: encoding a parity datagram (client),

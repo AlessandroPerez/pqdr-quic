@@ -1,0 +1,43 @@
+fill-rp-small: 8000 runs (webpki chains)
+  fill-rp-small broadband: 200/2000 runs, 0 failed, 3 min left
+  fill-rp-small broadband: 400/2000 runs, 0 failed, 3 min left
+  fill-rp-small broadband: 600/2000 runs, 0 failed, 2 min left
+  fill-rp-small broadband: 800/2000 runs, 0 failed, 2 min left
+  fill-rp-small broadband: 1000/2000 runs, 0 failed, 2 min left
+  fill-rp-small broadband: 1200/2000 runs, 0 failed, 1 min left
+  fill-rp-small broadband: 1400/2000 runs, 0 failed, 1 min left
+  fill-rp-small broadband: 1600/2000 runs, 0 failed, 1 min left
+  fill-rp-small broadband: 1800/2000 runs, 0 failed, 0 min left
+  fill-rp-small broadband: 2000/2000 runs, 0 failed, 0 min left
+  fill-rp-small lte: 200/2000 runs, 0 failed, 6 min left
+  fill-rp-small lte: 400/2000 runs, 0 failed, 5 min left
+  fill-rp-small lte: 600/2000 runs, 0 failed, 5 min left
+  fill-rp-small lte: 800/2000 runs, 0 failed, 4 min left
+  fill-rp-small lte: 1000/2000 runs, 0 failed, 3 min left
+  fill-rp-small lte: 1200/2000 runs, 0 failed, 3 min left
+  fill-rp-small lte: 1400/2000 runs, 0 failed, 2 min left
+  fill-rp-small lte: 1600/2000 runs, 0 failed, 1 min left
+  fill-rp-small lte: 1800/2000 runs, 0 failed, 1 min left
+  fill-rp-small lte: 2000/2000 runs, 0 failed, 0 min left
+  fill-rp-small slow4g: 200/2000 runs, 0 failed, 14 min left
+  fill-rp-small slow4g: 400/2000 runs, 0 failed, 13 min left
+  fill-rp-small slow4g: 600/2000 runs, 0 failed, 11 min left
+  fill-rp-small slow4g: 800/2000 runs, 0 failed, 10 min left
+  fill-rp-small slow4g: 1000/2000 runs, 0 failed, 8 min left
+  fill-rp-small slow4g: 1200/2000 runs, 0 failed, 6 min left
+  fill-rp-small slow4g: 1400/2000 runs, 0 failed, 5 min left
+  fill-rp-small slow4g: 1600/2000 runs, 0 failed, 3 min left
+  fill-rp-small slow4g: 1800/2000 runs, 0 failed, 2 min left
+  fill-rp-small slow4g: 2000/2000 runs, 0 failed, 0 min left
+  fill-rp-small longhaul: 200/2000 runs, 0 failed, 16 min left
+  fill-rp-small longhaul: 400/2000 runs, 0 failed, 14 min left
+  fill-rp-small longhaul: 600/2000 runs, 0 failed, 12 min left
+  fill-rp-small longhaul: 800/2000 runs, 0 failed, 10 min left
+  fill-rp-small longhaul: 1000/2000 runs, 0 failed, 9 min left
+  fill-rp-small longhaul: 1200/2000 runs, 0 failed, 7 min left
+  fill-rp-small longhaul: 1400/2000 runs, 0 failed, 5 min left
+  fill-rp-small longhaul: 1600/2000 runs, 0 failed, 3 min left
+  fill-rp-small longhaul: 1800/2000 runs, 0 failed, 2 min left
+  fill-rp-small longhaul: 2000/2000 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/fill-rp-small.csv
+exit 0

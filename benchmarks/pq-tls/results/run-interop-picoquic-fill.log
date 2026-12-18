@@ -1,0 +1,7 @@
+broadband picoquic v2026.12.15.b561872 small: done
+broadband picoquic small
+    none                   40/40    63.5 ms = 2.12 RTT, flight  10357 B, 0 PTOs
+    renumbered+padding between    40/40    33.8 ms = 1.13 RTT, flight  14466 B, 0 PTOs
+    renumbered+padding ch-first   40/40    33.4 ms = 1.11 RTT, flight  14394 B, 0 PTOs
+    renumbered+padding fill-first 32/40    33.4 ms = 1.11 RTT, flight  14390 B, 0 PTOs
+exit 0
