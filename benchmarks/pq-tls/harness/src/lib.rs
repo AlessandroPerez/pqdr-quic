@@ -203,6 +203,7 @@ impl Knobs {
                 "renumbered" => PadWith::Renumbered,
                 "pings" => PadWith::Pings,
                 "padding" => PadWith::Padding,
+                "renumbered+padding" => PadWith::RenumberedPadding,
                 v => {
                     eprintln!(
                         "--pad-with: expected junk, copies, renumbered, \
@@ -305,6 +306,11 @@ pub enum PadWith {
     /// (parity.rs, `padding`): valid packets that are not ack-eliciting, so
     /// that the server owes no acknowledgement for them.
     Padding,
+
+    /// Each first-flight datagram once more as `Renumbered`, then `Padding`:
+    /// one repetition against the loss of a ClientHello datagram, and only
+    /// that many packets for the server to acknowledge.
+    RenumberedPadding,
 }
 
 /// Packets due within this much time are sent right away: the event loop's

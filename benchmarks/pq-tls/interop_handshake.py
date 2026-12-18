@@ -68,9 +68,11 @@ CONFIGS = [(None, None)] + [
     for fill in ("renumbered", "pings", "parity", "parity-0rtt")
     for order in ORDERS
 ] + [("copies", "ch-first"), ("copies", "between")]
-# Initial packets of PADDING only (pq-client --pad-with padding): run with
-# --fills padding, by a client that has it.
-EXTRA = [("padding", order) for order in ORDERS]
+# Initial packets of PADDING only (pq-client --pad-with padding), and one
+# renumbered copy of the ClientHello before them (renumbered+padding): run
+# with --fills, by a client that has them.
+EXTRA = [(fill, order) for fill in ("padding", "renumbered+padding")
+         for order in ORDERS]
 BIN = HERE / "harness" / "target" / "release"
 
 

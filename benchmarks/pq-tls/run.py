@@ -360,6 +360,12 @@ FIRST_FLIGHT = {
     # by quiche in a padded datagram).
     "pads-10": {"pad": 10, "pad_with": "padding"},
     "pads-10-iw30": {"cwnd": 30, "pad": 10, "pad_with": "padding"},
+    # Both: each ClientHello datagram once more as a renumbered copy, then
+    # PADDING-only packets. One repetition against the loss of a ClientHello
+    # datagram, and two packets for the server to acknowledge, not eight.
+    "renum-pads-10": {"pad": 10, "pad_with": "renumbered+padding"},
+    "renum-pads-10-iw30": {"cwnd": 30, "pad": 10,
+                           "pad_with": "renumbered+padding"},
     # Parity with the 0-RTT long-header type, which more servers count than
     # the Handshake type (interop_credit.py): at a server that decodes, at
     # the default window and at 30 packets, and at one that does not.
@@ -426,6 +432,8 @@ OTHER_STACKS = {
     "ngtcp2-renum-10": {"server": "ngtcp2", "pad": 10,
                         "pad_with": "renumbered"},
     "ngtcp2-pads-10": {"server": "ngtcp2", "pad": 10, "pad_with": "padding"},
+    "ngtcp2-renum-pads-10": {"server": "ngtcp2", "pad": 10,
+                             "pad_with": "renumbered+padding"},
     "ngtcp2-parity0-3": {"server": "ngtcp2", "pad": "auto",
                          "pad_with": "parity", "min_copies": 2,
                          "fill_type": "0rtt"},
@@ -815,6 +823,45 @@ EXPERIMENTS = {
         "sizes": {"1KB": 5},
         "knobs": ["strict", "renum-10", "pads-10", "pads-10-iw30",
                   "ngtcp2-pads-10"],
+        "chain": "webpki",
+        "mute_ms": 11_000,
+        "server_idle_ms": 10_000,
+    },
+    # One renumbered copy of the ClientHello, then PADDING-only packets
+    # (renum-pads): time and bytes without loss, what the one copy repairs
+    # under loss, CPU, and what a silent client receives.
+    "fill-rp": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["broadband", "lte", "slow4g", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "pads-10", "renum-pads-10",
+                  "renum-pads-10-iw30", "ngtcp2", "ngtcp2-renum-pads-10"],
+        "chain": "webpki",
+    },
+    "fill-rp-loss": {
+        "suites": ["L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lte", "longhaul"],
+        "loss": ["bern1-up", "bern5-up", "bern5"],
+        "sizes": {"1KB": 300},
+        "knobs": ["renum-pads-10", "renum-pads-10-iw30", "pads-10-iw30"],
+        "chain": "webpki",
+    },
+    "fill-rp-cpu": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lan"],
+        "loss": ["none"],
+        "sizes": {"1KB": 300},
+        "knobs": ["strict", "renum-10", "pads-10", "renum-pads-10"],
+        "chain": "webpki",
+        "pin": {"server": 2, "client": 3},
+    },
+    "fill-rp-reflection": {
+        "suites": ["L1-classical", "L1-pq-kex", "L1-pq", "L3-pq", "L5-pq"],
+        "networks": ["lan"],
+        "loss": ["none"],
+        "sizes": {"1KB": 5},
+        "knobs": ["renum-pads-10", "renum-pads-10-iw30"],
         "chain": "webpki",
         "mute_ms": 11_000,
         "server_idle_ms": 10_000,

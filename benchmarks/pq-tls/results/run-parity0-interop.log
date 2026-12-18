@@ -1,0 +1,25 @@
+parity0-interop: 4200 runs (webpki chains)
+  parity0-interop lte: 200/2100 runs, 0 failed, 7 min left
+  parity0-interop lte: 400/2100 runs, 0 failed, 6 min left
+  parity0-interop lte: 600/2100 runs, 0 failed, 6 min left
+  parity0-interop lte: 800/2100 runs, 0 failed, 5 min left
+  parity0-interop lte: 1000/2100 runs, 0 failed, 4 min left
+  parity0-interop lte: 1200/2100 runs, 0 failed, 3 min left
+  parity0-interop lte: 1400/2100 runs, 0 failed, 3 min left
+  parity0-interop lte: 1600/2100 runs, 0 failed, 2 min left
+  parity0-interop lte: 1800/2100 runs, 0 failed, 1 min left
+  parity0-interop lte: 2000/2100 runs, 0 failed, 0 min left
+  parity0-interop lte: 2100/2100 runs, 0 failed, 0 min left
+  parity0-interop longhaul: 200/2100 runs, 0 failed, 18 min left
+  parity0-interop longhaul: 400/2100 runs, 0 failed, 16 min left
+  parity0-interop longhaul: 600/2100 runs, 0 failed, 14 min left
+  parity0-interop longhaul: 800/2100 runs, 0 failed, 12 min left
+  parity0-interop longhaul: 1000/2100 runs, 0 failed, 10 min left
+  parity0-interop longhaul: 1200/2100 runs, 0 failed, 9 min left
+  parity0-interop longhaul: 1400/2100 runs, 0 failed, 7 min left
+  parity0-interop longhaul: 1600/2100 runs, 0 failed, 5 min left
+  parity0-interop longhaul: 1800/2100 runs, 0 failed, 3 min left
+  parity0-interop longhaul: 2000/2100 runs, 0 failed, 1 min left
+  parity0-interop longhaul: 2100/2100 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/parity0-interop.csv
+exit 0

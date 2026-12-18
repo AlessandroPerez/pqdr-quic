@@ -1,0 +1,27 @@
+fill-pads-bare: 4800 runs (bare chains)
+  fill-pads-bare broadband: 200/1200 runs, 0 failed, 2 min left
+  fill-pads-bare broadband: 400/1200 runs, 0 failed, 1 min left
+  fill-pads-bare broadband: 600/1200 runs, 0 failed, 1 min left
+  fill-pads-bare broadband: 800/1200 runs, 0 failed, 1 min left
+  fill-pads-bare broadband: 1000/1200 runs, 0 failed, 0 min left
+  fill-pads-bare broadband: 1200/1200 runs, 0 failed, 0 min left
+  fill-pads-bare lte: 200/1200 runs, 0 failed, 4 min left
+  fill-pads-bare lte: 400/1200 runs, 0 failed, 3 min left
+  fill-pads-bare lte: 600/1200 runs, 0 failed, 2 min left
+  fill-pads-bare lte: 800/1200 runs, 0 failed, 1 min left
+  fill-pads-bare lte: 1000/1200 runs, 0 failed, 1 min left
+  fill-pads-bare lte: 1200/1200 runs, 0 failed, 0 min left
+  fill-pads-bare slow4g: 200/1200 runs, 0 failed, 9 min left
+  fill-pads-bare slow4g: 400/1200 runs, 0 failed, 7 min left
+  fill-pads-bare slow4g: 600/1200 runs, 0 failed, 5 min left
+  fill-pads-bare slow4g: 800/1200 runs, 0 failed, 4 min left
+  fill-pads-bare slow4g: 1000/1200 runs, 0 failed, 2 min left
+  fill-pads-bare slow4g: 1200/1200 runs, 0 failed, 0 min left
+  fill-pads-bare longhaul: 200/1200 runs, 0 failed, 10 min left
+  fill-pads-bare longhaul: 400/1200 runs, 0 failed, 8 min left
+  fill-pads-bare longhaul: 600/1200 runs, 0 failed, 6 min left
+  fill-pads-bare longhaul: 800/1200 runs, 0 failed, 4 min left
+  fill-pads-bare longhaul: 1000/1200 runs, 0 failed, 2 min left
+  fill-pads-bare longhaul: 1200/1200 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/fill-pads-bare.csv
+exit 0

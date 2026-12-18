@@ -354,7 +354,10 @@ fn main() {
     let own_packets = knobs.pad > 0 &&
         matches!(
             knobs.pad_with,
-            PadWith::Renumbered | PadWith::Pings | PadWith::Padding
+            PadWith::Renumbered |
+                PadWith::Pings |
+                PadWith::Padding |
+                PadWith::RenumberedPadding
         );
     let original_dcid = conn.destination_id().to_vec();
 
@@ -756,10 +759,18 @@ fn pad(
         } else if n > 0 &&
             matches!(
                 knobs.pad_with,
-                PadWith::Renumbered | PadWith::Pings | PadWith::Padding
+                PadWith::Renumbered |
+                    PadWith::Pings |
+                    PadWith::Padding |
+                    PadWith::RenumberedPadding
             )
         {
-            renumbered(&first_flight[j % n], j, knobs.pad_with)
+            let with = match knobs.pad_with {
+                PadWith::RenumberedPadding if j < n => PadWith::Renumbered,
+                PadWith::RenumberedPadding => PadWith::Padding,
+                with => with,
+            };
+            renumbered(&first_flight[j % n], j, with)
         } else if copies && n > 0 {
             first_flight[j % n].clone()
         } else {
@@ -799,7 +810,9 @@ fn pad(
 
 /// The j-th fill datagram as an Initial packet with a packet number of its
 /// own: first-flight datagram `d` again (`--pad-with renumbered`), a PING
-/// and PADDING (`pings`), or PADDING only (`padding`).
+/// and PADDING (`pings`), or PADDING only (`padding`);
+/// `renumbered+padding` is the first for each first-flight datagram once,
+/// then the last.
 fn renumbered(d: &[u8], j: usize, with: PadWith) -> Vec<u8> {
     let pn = parity::FILL_PACKET_NUMBER + j as u64;
     let made = match with {
