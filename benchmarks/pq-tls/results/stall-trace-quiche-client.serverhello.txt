@@ -1,0 +1,38 @@
+server port 4501, client port 52136, first flight of 3 datagrams: none of it arrived []
+server port 4501, client port 57981, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1119], [1122, 1178]]
+server port 4501, client port 43986, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1119], [1122, 1178]]
+server port 4500, client port 53003, first flight of 2 datagrams: a gap of over 6 bytes [[0, 552], [1123, 1178]]
+server port 4501, client port 36700, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1119], [1123, 1178]]
+server port 4501, client port 58836, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1119], [1122, 1178]]
+server port 4501, client port 59977, first flight of 9 datagrams: a gap of 1-6 bytes [[0, 1119], [1122, 1178]]
+server port 4501, client port 52009, first flight of 8 datagrams: its end never arrived [[0, 1121]]
+server port 4501, client port 34936, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1119], [1122, 1178]]
+server port 4501, client port 56141, first flight of 8 datagrams: a gap of 1-6 bytes [[0, 1119], [1121, 1178]]
+server port 4501, client port 37609, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1119], [1122, 1178]]
+server port 4500, client port 53769, first flight of 2 datagrams: a gap of over 6 bytes [[0, 553], [1123, 1178]]
+server port 4501, client port 36293, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1119], [1123, 1178]]
+server port 4500, client port 40446, first flight of 1 datagrams: a gap of 1-6 bytes [[0, 1121], [1123, 1178]]
+server port 4501, client port 50940, first flight of 9 datagrams: a gap of 1-6 bytes [[0, 1117], [1123, 1178]]
+server port 4501, client port 48397, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1119], [1123, 1178]]
+server port 4501, client port 58358, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1119], [1123, 1178]]
+server port 4500, client port 41902, first flight of 2 datagrams: a gap of over 6 bytes [[0, 552], [1123, 1178]]
+server port 4501, client port 55762, first flight of 10 datagrams: its end never arrived [[0, 1122]]
+server port 4501, client port 57749, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1119], [1122, 1178]]
+server port 4501, client port 53560, first flight of 10 datagrams: its end never arrived [[0, 1122]]
+server port 4501, client port 49017, first flight of 10 datagrams: its start never arrived [[1122, 1178]]
+ServerHello of 1178 bytes; connections by server port, datagrams of the first flight, and what arrived of it:
+   4500  1 a gap of 1-6 bytes       1
+   4500  1 complete                 34
+   4500  2 a gap of over 6 bytes    3
+   4500  2 complete                 260
+   4501  3 none of it arrived       1
+   4501  7 complete                 3
+   4501  8 a gap of 1-6 bytes       1
+   4501  8 complete                 17
+   4501  8 its end never arrived    1
+   4501  9 a gap of 1-6 bytes       2
+   4501  9 complete                 92
+   4501 10 a gap of 1-6 bytes       10
+   4501 10 complete                 169
+   4501 10 its end never arrived    2
+   4501 10 its start never arrived  1

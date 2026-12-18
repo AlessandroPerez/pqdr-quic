@@ -1,0 +1,29 @@
+server port 4434, client port 55552, first flight of 1 datagrams: none of it arrived []
+server port 4434, client port 56158, first flight of 0 datagrams: none of it arrived []
+server port 4434, client port 41553, first flight of 0 datagrams: none of it arrived []
+server port 4434, client port 39447, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1133], [1136, 1178]]
+server port 4434, client port 39672, first flight of 9 datagrams: a gap of 1-6 bytes [[0, 1131], [1136, 1178]]
+server port 4434, client port 37111, first flight of 7 datagrams: its end never arrived [[0, 1131]]
+server port 4434, client port 39511, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1133], [1136, 1178]]
+server port 4434, client port 41794, first flight of 2 datagrams: a gap of over 6 bytes [[0, 647], [1136, 1178]]
+server port 4434, client port 43415, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1133], [1136, 1178]]
+server port 4434, client port 41233, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1133], [1136, 1178]]
+server port 4434, client port 35894, first flight of 9 datagrams: a gap of 1-6 bytes [[0, 1131], [1136, 1178]]
+server port 4434, client port 51159, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1133], [1136, 1178]]
+server port 4434, client port 58673, first flight of 10 datagrams: a gap of 1-6 bytes [[0, 1133], [1136, 1178]]
+server port 4434, client port 38216, first flight of 2 datagrams: a gap of over 6 bytes [[0, 551], [1136, 1178]]
+server port 4434, client port 55389, first flight of 2 datagrams: its end never arrived [[0, 1133]]
+ServerHello of 1178 bytes; connections by server port, datagrams of the first flight, and what arrived of it:
+   4434  0 none of it arrived       2
+   4434  1 complete                 22
+   4434  1 none of it arrived       1
+   4434  2 a gap of over 6 bytes    2
+   4434  2 complete                 219
+   4434  2 its end never arrived    1
+   4434  7 complete                 3
+   4434  7 its end never arrived    1
+   4434  8 complete                 19
+   4434  9 a gap of 1-6 bytes       2
+   4434  9 complete                 74
+   4434 10 a gap of 1-6 bytes       6
+   4434 10 complete                 141

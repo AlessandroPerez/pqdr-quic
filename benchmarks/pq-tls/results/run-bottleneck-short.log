@@ -1,0 +1,39 @@
+bottleneck-short: 7200 runs (webpki chains)
+  bottleneck-short lte/pkt8/0 competing: 200/1200 runs, 0 failed, 6 min left
+  bottleneck-short lte/pkt8/0 competing: 400/1200 runs, 0 failed, 5 min left
+  bottleneck-short lte/pkt8/0 competing: 600/1200 runs, 0 failed, 4 min left
+  bottleneck-short lte/pkt8/0 competing: 800/1200 runs, 0 failed, 3 min left
+  bottleneck-short lte/pkt8/0 competing: 1000/1200 runs, 0 failed, 1 min left
+  bottleneck-short lte/pkt8/0 competing: 1200/1200 runs, 0 failed, 0 min left
+  bottleneck-short lte/pkt16/0 competing: 200/1200 runs, 0 failed, 5 min left
+  bottleneck-short lte/pkt16/0 competing: 400/1200 runs, 0 failed, 4 min left
+  bottleneck-short lte/pkt16/0 competing: 600/1200 runs, 0 failed, 3 min left
+  bottleneck-short lte/pkt16/0 competing: 800/1200 runs, 0 failed, 2 min left
+  bottleneck-short lte/pkt16/0 competing: 1000/1200 runs, 0 failed, 1 min left
+  bottleneck-short lte/pkt16/0 competing: 1200/1200 runs, 0 failed, 0 min left
+  bottleneck-short lte/pkt32/0 competing: 200/1200 runs, 0 failed, 4 min left
+  bottleneck-short lte/pkt32/0 competing: 400/1200 runs, 0 failed, 3 min left
+  bottleneck-short lte/pkt32/0 competing: 600/1200 runs, 0 failed, 2 min left
+  bottleneck-short lte/pkt32/0 competing: 800/1200 runs, 0 failed, 2 min left
+  bottleneck-short lte/pkt32/0 competing: 1000/1200 runs, 0 failed, 1 min left
+  bottleneck-short lte/pkt32/0 competing: 1200/1200 runs, 0 failed, 0 min left
+  bottleneck-short broadband/pkt8/0 competing: 200/1200 runs, 0 failed, 3 min left
+  bottleneck-short broadband/pkt8/0 competing: 400/1200 runs, 0 failed, 2 min left
+  bottleneck-short broadband/pkt8/0 competing: 600/1200 runs, 0 failed, 2 min left
+  bottleneck-short broadband/pkt8/0 competing: 800/1200 runs, 0 failed, 1 min left
+  bottleneck-short broadband/pkt8/0 competing: 1000/1200 runs, 0 failed, 1 min left
+  bottleneck-short broadband/pkt8/0 competing: 1200/1200 runs, 0 failed, 0 min left
+  bottleneck-short broadband/pkt16/0 competing: 200/1200 runs, 0 failed, 2 min left
+  bottleneck-short broadband/pkt16/0 competing: 400/1200 runs, 0 failed, 2 min left
+  bottleneck-short broadband/pkt16/0 competing: 600/1200 runs, 0 failed, 1 min left
+  bottleneck-short broadband/pkt16/0 competing: 800/1200 runs, 0 failed, 1 min left
+  bottleneck-short broadband/pkt16/0 competing: 1000/1200 runs, 0 failed, 0 min left
+  bottleneck-short broadband/pkt16/0 competing: 1200/1200 runs, 0 failed, 0 min left
+  bottleneck-short broadband/pkt32/0 competing: 200/1200 runs, 0 failed, 2 min left
+  bottleneck-short broadband/pkt32/0 competing: 400/1200 runs, 0 failed, 1 min left
+  bottleneck-short broadband/pkt32/0 competing: 600/1200 runs, 0 failed, 1 min left
+  bottleneck-short broadband/pkt32/0 competing: 800/1200 runs, 0 failed, 1 min left
+  bottleneck-short broadband/pkt32/0 competing: 1000/1200 runs, 0 failed, 0 min left
+  bottleneck-short broadband/pkt32/0 competing: 1200/1200 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/bottleneck-short.csv
+exit 0

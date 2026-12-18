@@ -169,6 +169,11 @@ BOTTLENECKS = {
     "deep": None,
     "bdp1": ("tail", 1.0),
     "bdp05": ("tail", 0.5),
+    # Drop-tail queues of a fixed number of packets, shorter than a
+    # post-quantum handshake flight, whatever the path.
+    "pkt8": ("pkts", 8),
+    "pkt16": ("pkts", 16),
+    "pkt32": ("pkts", 32),
     "fq_codel": ("fq_codel", None),
     "cake": ("cake", None),
 }
@@ -1112,6 +1117,21 @@ EXPERIMENTS = {
         "bottlenecks": ["bdp1", "bdp05"],
         "competing": [0],
     },
+    # Queues shorter than the handshake flight, on paths whose uplink does
+    # not pace the server through its amplification budget (bottleneck-app's
+    # slow 4G did): does a 30-packet window overflow them with the handshake
+    # flight itself, and what does that cost?
+    "bottleneck-short": {
+        "suites": ["L1-classical", "L3-pq", "L5-pq"],
+        "networks": ["lte", "broadband"],
+        "loss": ["none"],
+        "sizes": {"1KB": 60, "35KB": 40},
+        "knobs": ["strict", "renum-pads-10", "renum-pads-10-iw30",
+                  "renum-pads-10-iw30-app10"],
+        "chain": "webpki",
+        "bottlenecks": ["pkt8", "pkt16", "pkt32"],
+        "competing": [0],
+    },
     "bottleneck-competing": {
         "suites": ["L1-classical", "L1-pq", "L5-pq"],
         "networks": ["lte", "slow4g"],
@@ -1313,8 +1333,9 @@ class Netns:
 
             tc = ["ip", "netns", "exec", ns, "tc"]
             kind, bdp = bottleneck
-            if kind == "tail":
-                packets = max(2, round(bdp * rate * rtt_ms / 8 / 1250))
+            if kind in ("tail", "pkts"):
+                packets = (bdp if kind == "pkts" else
+                           max(2, round(bdp * rate * rtt_ms / 8 / 1250)))
                 sudo(*tc, "qdisc", "add", "dev", dev, "parent", "1:1",
                      "handle", "10:", "netem", "rate", f"{rate}kbit",
                      "limit", str(packets))

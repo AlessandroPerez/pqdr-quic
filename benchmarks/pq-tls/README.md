@@ -462,6 +462,10 @@ the two sets compare directly.
 | `fill-loss3`, `fill-ngtcp2-loss`, `fill-ngtcp2-loss2` | The recommended fill under loss at ngtcp2, and at 3% loss at both servers (`-loss2`: the ngtcp2 rows behind the fill again, with the corrected client) | L1-pq, L3-pq, L5-pq | lte, longhaul | bern3; bern5-up, bern5 | strict, renum-pads-10, ngtcp2, ngtcp2-renum-pads-10 | 300 | 7,200; 7,200; 5,400 |
 | `fill-rp-bare`, `fill-rp-small` | One renumbered copy, then PADDING, over the chains of `fill-bare` and `fill-small` | as those | broadband, lte, slow4g, longhaul | none | strict, renum-pads-10, renum-pads-10-iw30, ngtcp2, ngtcp2-renum-pads-10 | 100 | 6,000; 8,000 |
 | `interop-aioquic-client`, `interop-aioquic-client-loss` (`interop_handshake.py --client aioquic [--loss bern5]`) | The fill written inside aioquic's stack: round trips, the stack's window, losses and probe timeouts | two ECDSA chains (10.5 and 24.6 KB flights), ten servers | broadband, longhaul; lte | none; bern5 | none, padding, renumbered, renumbered+padding, after the ClientHello | 10; 40 | 1,520; 3,040 |
+| `interop-aioquic-sizes`, `-iw30`, `-iw30-b` (`interop_handshake.py --client aioquic --sizes ... [--server-cwnd 30]`) | Does the fill inside a stack gain the round trips of the first client, for every flight size? | ten ECDSA chains sized to the flights of the ML-DSA chains (6.5-33.9 KB), quiche and ngtcp2; quiche with a 30-packet window | broadband, lte, slow4g, longhaul | none | none, renumbered+padding | 40 (`-iw30-b`: slow4g and longhaul again) | 6,400; 3,200; 1,600 |
+| `interop-aioquic-loss2` (`--client aioquic --loss ... --server-cwnd 30`) | The fill inside a stack under loss, at quiche (default and 30-packet window) and ngtcp2 | one ECDSA chain (24.6 KB flight) | lte | bern5-up, bern3, bern5 | none, renumbered+padding | 300 | 5,400 |
+| `stall-trace-quiche-client`, `stall-trace-aioquic-client` (`run.py fill-loss3 --pcap`, `interop_handshake.py --client aioquic --loss bern5` under tcpdump; `trace_serverhello.py`) | Why do handshakes at quiche's server stall under loss, and why more often behind a fill? | L3-pq (WebPKI); one ECDSA chain (24.6 KB flight) | lte | bern5 | strict, renum-pads-10; none, renumbered+padding | 300; 250 | 600; 500 |
+| `bottleneck-short` | Is the 30-packet window safe behind a queue shorter than the handshake flight? | L1-classical, L3-pq, L5-pq | lte, broadband | drop-tail of 8, 16 and 32 packets; no competing flow | strict, renum-pads-10, renum-pads-10-iw30, renum-pads-10-iw30-app10 | 60 (1 KB), 40 (35 KB) | 7,200 |
 | `interop-picoquic-nofill`, `interop-picoquic-fill` | When does picoquic answer with a Retry, and what does a fill meet then? | one ECDSA chain (10.5 KB flight), picoquic | broadband | none | none; renumbered+padding in three orders | 120; 40 | 120; 160 |
 | `concurrent` (`concurrent.py`) | What the fill costs when several connections start together | L1-classical, L1-pq-kex, L3-pq | broadband, lte, slow4g | none | strict, renum-10; 1, 3 or 6 clients at once | 30 loads | 5,400 handshakes |
 | `parity0-interop` | `parity-interop` with the 0-RTT type | L1-pq, L3-pq, L5-pq | lte, longhaul | none | parity0-3, -first, -nodec, -nodec-first, ngtcp2-padded-3, ngtcp2-parity0-3, -first | 100 | 4,200 |
@@ -1606,6 +1610,49 @@ fills give the same within 2 ms, and so do the two queues on lte:
   TTLB 230 against 169 ms with one window of 30), as intended: the
   response starts from 10 packets, and only the handshake's round trips
   are saved (L5-pq 375 → 254 ms).
+
+**Queues shorter than the flight** (`bottleneck-short`: drop-tail queues of
+8, 16 and 32 packets at the link rate, lte and broadband, no competing
+flow; 7,200 runs, none failed). The queues above hold at least 12 packets
+on a path whose uplink paces the fill; here the uplink delivers the fill in
+8 ms (lte) or less, and the server's flight (21 and 28 datagrams for L3-pq
+and L5-pq) leaves in one burst. Median TTFB of a 1 KB response in ms, the
+server packets declared lost per handshake behind a 30-packet window, and
+the median TTLB of a 35 KB response:
+
+| Path, queue | Suite | strict | renum-pads-10 | renum-pads-10-iw30 | server packets lost at 30 | 35 KB TTLB: strict / -iw30 / -iw30-app10 |
+|---|---|---|---|---|---|---|
+| lte, 8 packets | L1-classical | 145 | 145 | 145 | 0.0 | 361 / 660 / 374 |
+|  | L3-pq | 361 | 361 | 298 | 9.5 | 645 / 519 / 525 |
+|  | L5-pq | 363 | 361 | 293 | 11.6 | 582 / 514 / 516 |
+| lte, 16 packets | L1-classical | 145 | 145 | 145 | 0.0 | 231 / 350 / 230 |
+|  | L3-pq | 289 | 225 | 246 | 1.4 | 430 / 465 / 331 |
+|  | L5-pq | 296 | 232 | 307 | 6.7 | 440 / 455 / 392 |
+| lte, 32 packets | L1-classical | 145 | 145 | 145 | 0.0 | 231 / 169 / 230 |
+|  | L3-pq | 289 | 226 | 163 | 0.0 | 371 / 187 / 248 |
+|  | L5-pq | 296 | 232 | 169 | 0.0 | 375 / 194 / 255 |
+| broadband, 8 packets | L1-classical | 63 | 63 | 63 | 0.0 | 154 / 130 / 130 |
+|  | L3-pq | 156 | 156 | 96 | 2.4 | 247 / 192 / 174 |
+|  | L5-pq | 187 | 156 | 97 | 3.6 | 278 / 193 / 187 |
+| broadband, 16 packets | L1-classical | 63 | 63 | 63 | 0.0 | 95 / 126 / 130 |
+|  | L3-pq | 125 | 96 | 66 | 0.1 | 157 / 129 / 133 |
+|  | L5-pq | 127 | 98 | 67 | 0.2 | 158 / 130 / 134 |
+| broadband, 32 packets | L1-classical | 63 | 63 | 63 | 0.0 | 95 / 66 / 95 |
+|  | L3-pq | 125 | 96 | 66 | 0.0 | 157 / 69 / 98 |
+|  | L5-pq | 127 | 97 | 67 | 0.0 | 158 / 70 / 100 |
+
+- **Behind a 16-packet queue on lte, one window of 30 is slower than the
+  fill at the default window, and for L5-pq slower than strict.** The
+  queue drops 1.4 and 6.7 packets of the L3-pq and L5-pq flights; the
+  fill at the default window loses nothing and keeps its round trip.
+- **Behind 8 packets every ML-DSA flight overflows, under strict too**
+  (6.8-6.9 packets per handshake on lte), and the larger window is still
+  the fastest; behind 32 packets nothing is dropped.
+- **In no cell is the fill at the default window slower than strict.**
+- **The window for the handshake flight alone keeps the classical
+  response safe** (lte, 16 packets: 230 ms against 350 with one window
+  and 231 under strict) but not the handshake flight, which is the
+  burst.
 
 ### Resumption
 
@@ -3085,6 +3132,123 @@ handshakes, 8 s deadline):
 - neqo took one round trip in 1 of 80 handshakes of the 10.5 KB flight
   behind a fill that repeats the ClientHello, and met a probe timeout in
   68-85% of its handshakes behind such a fill.
+
+##### Every flight size, at quiche and ngtcp2
+
+`interop-aioquic-sizes` and `-iw30` (ten ECDSA chains whose flights have
+the sizes of the ML-DSA chains' at quiche: `--sizes
+m44=3860,m65=5400,m87=7880,b44=9610,b65=13630,w44=15160,mix=19080,b87=19470`
+and the chains `large` and `xl`, extension bytes found by calibration;
+`--initial-rtt 0.333`, quiche's initial RTT, so that longhaul is
+comparable; four paths, 40 runs per cell; `-iw30-b` repeats slow4g and
+longhaul behind the 30-packet window; 11,200 handshakes, none failed).
+Round trips counted as for the first client (the handshake less the time
+to send its flights, in RTTs of the path, rounded; median per cell),
+on broadband / lte / slow4g / longhaul:
+
+| Flight (at quiche) | stands for | quiche: no fill | quiche: fill | ngtcp2: no fill | ngtcp2: fill | quiche, 30 packets: no fill | fill |
+|---|---|---|---|---|---|---|---|
+| 6.5 KB | MTC-sized, ML-DSA-44 | 1 1 1 1 | 1 1 1 1 | 1 1 1 1 | 1 1 1 1 | 1 1 1 1 | 1 1 1 1 |
+| 8.1 KB | MTC-sized, ML-DSA-65 | 2 2 2 2 | 1 1 1 1 | 2 2 2 2 | 1 1 1 1 | 2 2 2 2 | 1 1 1 1 |
+| 10.7 KB | MTC-sized, ML-DSA-87 | 2 2 2 2 | 1 1 1 1 | 2 2 2 2 | 1 1 1 1 | 2 2 2 2 | 1 1 1 1 |
+| 12.5 KB | bare, ML-DSA-44 | 2 2 2 2 | 1 1 1 1 | 2 2 2 2 | 1 2 2 2 | 2 2 2 2 | 1 1 1 1 |
+| 16.7 KB | bare, ML-DSA-65 | 2 2 2 2 | 2 2 2 2 | 2 2 2 2 | 2 2 2 2 | 2 2 2 2 | 1 1 1 1 |
+| 18.3 KB | WebPKI, ML-DSA-44 | 2 2 2 2 | 2 2 2 2 | 2 2 2 2 | 2 2 2 2 | 2 2 2 2 | 1 1 1 1 |
+| 22.9 KB | bare, ML-DSA-87 | 3 2 2 3 | 2 2 2 2 | 3 2 2 3 | 2 2 2 2 | 2 2 2 2 | 1 1 1 1 |
+| 22.5 KB | mixed | 3 2 2 3 | 2 2 2 2 | 3 2 2 3 | 2 2 2 2 | 2 2 2 2 | 1 1 1 1 |
+| 24.6 KB | WebPKI, ML-DSA-65 | 3 3 2 3 | 2 2 2 2 | 3 3 2 3 | 2 2 2 2 | 2 2 2 2 | 1 1 1 1 |
+| 33.9 KB | WebPKI, ML-DSA-87 | 3 3 2 3 | 2 2 2 2 | 3 3 2 3 | 3 2 2 3 | 2 2 2 2 | 1 1 1 1 |
+
+- **At quiche the stack's fill gains the first client's round trips in
+  all 80 cells** (`fill-rp`, `fill-rp-bare`, `fill-rp-small`: `strict`
+  and `renum-pads-10`), and behind a 30-packet window every flight takes
+  one round trip, as `renum-pads-10-iw30` does.
+- **At ngtcp2 it does in 77 of 80.** Behind the fill the largest flight
+  (34.8 KB at ngtcp2) keeps three round trips on broadband and longhaul,
+  where the first client took two (471 ms on longhaul); the 13.2 KB
+  flight takes two on lte, where the first client took one in 55% of
+  runs; and the 25.2 KB flight, counted as two, takes 2.5 on longhaul
+  (the first client: 2.1). ngtcp2 paces its second round and its window
+  grows with the client's acknowledgements, which the two clients send
+  differently; we did not trace these cells.
+
+##### Loss on lte, at quiche and ngtcp2
+
+`interop-aioquic-loss2` (the 24.6 KB flight, lte, 300 runs per cell, 8 s
+deadline; 5,400 handshakes, 34 failed, all at quiche's default window).
+Stalled: failed or over 5 s; means and medians over completed handshakes:
+
+| Loss | Server | Fill | n | stalled (95% interval) | one round trip | at most two | median (ms) | mean (ms) | a loss taken for congestion |
+|---|---|---|---|---|---|---|---|---|---|
+| bern5-up | quiche | none | 300 | 0 (0.0-1.3%) | 0% | 22% | 220 | 215 | 2.0% |
+| bern5-up | quiche | renumbered+padding | 300 | 0 (0.0-1.3%) | 0% | 100% | 157 | 158 | 0.7% |
+| bern5-up | quiche, 30-packet window | none | 300 | 0 (0.0-1.3%) | 0% | 91% | 160 | 179 | 3.0% |
+| bern5-up | quiche, 30-packet window | renumbered+padding | 300 | 0 (0.0-1.3%) | 100% | 100% | 93 | 93 | 0.0% |
+| bern5-up | ngtcp2 | none | 300 | 0 (0.0-1.3%) | 0% | 0% | 221 | 242 | 0.0% |
+| bern5-up | ngtcp2 | renumbered+padding | 300 | 0 (0.0-1.3%) | 0% | 92% | 162 | 170 | 0.7% |
+| bern3 | quiche | none | 300 | 1 (0.1-1.9%) | 0% | 20% | 225 | 274 | 5.0% |
+| bern3 | quiche | renumbered+padding | 300 | 7 (1.1-4.7%) | 0% | 60% | 158 | 198 | 2.0% |
+| bern3 | quiche, 30-packet window | none | 300 | 0 (0.0-1.3%) | 0% | 49% | 220 | 229 | 1.0% |
+| bern3 | quiche, 30-packet window | renumbered+padding | 300 | 0 (0.0-1.3%) | 59% | 92% | 93 | 147 | 1.0% |
+| bern3 | ngtcp2 | none | 300 | 0 (0.0-1.3%) | 0% | 0% | 224 | 256 | 0.0% |
+| bern3 | ngtcp2 | renumbered+padding | 300 | 0 (0.0-1.3%) | 0% | 55% | 174 | 211 | 1.0% |
+| bern5 | quiche | none | 300 | 6 (0.9-4.3%) | 0% | 6% | 228 | 306 | 6.8% |
+| bern5 | quiche | renumbered+padding | 300 | 20 (4.4-10.1%) | 0% | 46% | 220 | 241 | 5.0% |
+| bern5 | quiche, 30-packet window | none | 300 | 0 (0.0-1.3%) | 0% | 32% | 225 | 280 | 4.0% |
+| bern5 | quiche, 30-packet window | renumbered+padding | 300 | 0 (0.0-1.3%) | 38% | 82% | 155 | 172 | 5.3% |
+| bern5 | ngtcp2 | none | 300 | 0 (0.0-1.3%) | 0% | 0% | 231 | 308 | 0.7% |
+| bern5 | ngtcp2 | renumbered+padding | 300 | 0 (0.0-1.3%) | 0% | 36% | 231 | 236 | 2.3% |
+
+- **The fill gains under loss at both servers**: a mean handshake of 241
+  against 306 ms at quiche and 236 against 308 ms at ngtcp2 under 5% loss
+  both ways, and 172 against 281 ms behind quiche's 30-packet window,
+  where 38% of handshakes keep one round trip.
+- **The stack takes few fill losses for congestion**: it declares a
+  packet lost in 5.0% of handshakes behind the fill and 6.8% without at
+  quiche, 2.3% and 0.7% at ngtcp2.
+- **quiche's default window stalls this client too, and more often behind
+  the fill**: 6.7% against 2.0% under 5% loss, 2.3% against 0.3% under
+  3%. ngtcp2 and quiche's 30-packet window stalled in none of 3,600.
+
+#### Why quiche stalls behind a fill
+
+Packet traces at the client of 1,100 handshakes under 5% loss both ways
+on lte: 600 with the client built on quiche (`run.py fill-loss3 --pcap`,
+L3-pq, `strict` and `renum-pads-10`, 300 each;
+`results/stall-trace-quiche-client.csv.xz`: 22 failed, 4 without a fill
+and 18 behind it) and 500 with aioquic's stack
+(`results/stall-trace-aioquic-client.csv.xz`: 12 failed, 3 and 9).
+`trace_serverhello.py PCAP` decrypts the server's Initial packets and
+reports, per connection, which bytes of the ServerHello's CRYPTO stream
+reached the client (`results/stall-trace-*.serverhello.txt`; the pcaps,
+34 and 21 MB, are not in the repository).
+
+- **In every failed handshake the client never received the whole
+  ServerHello** (22 of 22 and 12 of 12; every other connection received
+  it whole; the 13th incomplete connection of the second trace is the
+  unrecorded warm-up). Without the ServerHello the client has no
+  Handshake keys, cannot read the rest of the flight, and the server's
+  retransmissions never repair it.
+- **quiche's server retransmits a lost part of its ServerHello short of
+  its end and does not send the rest.** In 22 of the 34, the CRYPTO bytes
+  that arrived leave a gap of 2-6 bytes just before the last 56: the
+  retransmitted Initial packet carries a longer ACK frame than the
+  original (more ranges, or a longer ack delay), has that much less room
+  for CRYPTO data, and the bytes that no longer fit are never sent. In
+  the others the retransmission was cut to 350-700 bytes by the
+  amplification budget, or the first or last part never arrived.
+- **A fill makes the small gap frequent** (21 of the 22 are behind a
+  fill). Without a fill, a client that misses the ServerHello resends its
+  ClientHello after a probe timeout, and quiche answers a ClientHello
+  with a full-length retransmission. Behind a fill, the acknowledgements
+  that the later fill packets draw tell the client that its ClientHello
+  arrived; the retransmission is then the server's own probe, about
+  220 ms later, with the longer ACK frame.
+- This is a defect of one server, not of the fill or of the RFCs: ngtcp2
+  stalled in 1 of 3,600 (`fill-ngtcp2-loss2`) and 0 of 900
+  (`interop-aioquic-loss2`) handshakes behind a fill, and behind a
+  30-packet window quiche's ServerHello and the flight leave together
+  and the stalls all but vanish. Not reported upstream yet.
 
 #### 0-RTT-typed parity at servers that do not decode, and its tail
 

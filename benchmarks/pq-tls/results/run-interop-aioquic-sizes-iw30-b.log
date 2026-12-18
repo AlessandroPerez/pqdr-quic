@@ -1,0 +1,81 @@
+slow4g quiche tree 504c2e09 m44: done
+slow4g quiche tree 504c2e09 m65: done
+slow4g quiche tree 504c2e09 m87: done
+slow4g quiche tree 504c2e09 b44: done
+slow4g quiche tree 504c2e09 b65: done
+slow4g quiche tree 504c2e09 w44: done
+slow4g quiche tree 504c2e09 mix: done
+slow4g quiche tree 504c2e09 b87: done
+slow4g quiche tree 504c2e09 large: done
+slow4g quiche tree 504c2e09 xl: done
+longhaul quiche tree 504c2e09 m44: done
+longhaul quiche tree 504c2e09 m65: done
+longhaul quiche tree 504c2e09 m87: done
+longhaul quiche tree 504c2e09 b44: done
+longhaul quiche tree 504c2e09 b65: done
+longhaul quiche tree 504c2e09 w44: done
+longhaul quiche tree 504c2e09 mix: done
+longhaul quiche tree 504c2e09 b87: done
+longhaul quiche tree 504c2e09 large: done
+longhaul quiche tree 504c2e09 xl: done
+longhaul quiche b44
+    none                   40/40   406.6 ms = 2.03 RTT, flight  12502 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.0 ms = 1.03 RTT, flight  12502 B, 0 PTOs
+longhaul quiche b65
+    none                   40/40   407.0 ms = 2.04 RTT, flight  16698 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.0 ms = 1.03 RTT, flight  16698 B, 0 PTOs
+longhaul quiche b87
+    none                   40/40   407.6 ms = 2.04 RTT, flight  22900 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.0 ms = 1.03 RTT, flight  22900 B, 0 PTOs
+longhaul quiche large
+    none                   40/40   407.8 ms = 2.04 RTT, flight  24493 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.1 ms = 1.03 RTT, flight  24493 B, 0 PTOs
+longhaul quiche m44
+    none                   40/40   204.5 ms = 1.02 RTT, flight   6457 B, 0 PTOs
+    renumbered+padding ch-first   40/40   204.9 ms = 1.02 RTT, flight   6457 B, 0 PTOs
+longhaul quiche m65
+    none                   40/40   406.5 ms = 2.03 RTT, flight   8055 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.0 ms = 1.02 RTT, flight   8055 B, 0 PTOs
+longhaul quiche m87
+    none                   40/40   406.5 ms = 2.03 RTT, flight  10654 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.0 ms = 1.02 RTT, flight  10654 B, 0 PTOs
+longhaul quiche mix
+    none                   40/40   407.6 ms = 2.04 RTT, flight  22451 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.0 ms = 1.03 RTT, flight  22451 B, 0 PTOs
+longhaul quiche w44
+    none                   40/40   407.3 ms = 2.04 RTT, flight  18346 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.0 ms = 1.03 RTT, flight  18346 B, 0 PTOs
+longhaul quiche xl
+    none                   40/40   408.6 ms = 2.04 RTT, flight  33881 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.1 ms = 1.03 RTT, flight  33881 B, 0 PTOs
+slow4g quiche b44
+    none                   40/40   378.6 ms = 2.52 RTT, flight  13702 B, 0 PTOs
+    renumbered+padding ch-first   40/40   246.5 ms = 1.64 RTT, flight  13822 B, 0 PTOs
+slow4g quiche b65
+    none                   40/40   400.3 ms = 2.67 RTT, flight  17898 B, 0 PTOs
+    renumbered+padding ch-first   40/40   268.6 ms = 1.79 RTT, flight  18077 B, 0 PTOs
+slow4g quiche b87
+    none                   40/40   432.5 ms = 2.88 RTT, flight  24100 B, 0 PTOs
+    renumbered+padding ch-first   40/40   301.0 ms = 2.01 RTT, flight  24220 B, 0 PTOs
+slow4g quiche large
+    none                   40/40   440.7 ms = 2.94 RTT, flight  25693 B, 0 PTOs
+    renumbered+padding ch-first   40/40   309.1 ms = 2.06 RTT, flight  25813 B, 0 PTOs
+slow4g quiche m44
+    none                   40/40   214.2 ms = 1.43 RTT, flight   7657 B, 0 PTOs
+    renumbered+padding ch-first   40/40   214.5 ms = 1.43 RTT, flight   7657 B, 0 PTOs
+slow4g quiche m65
+    none                   40/40   355.5 ms = 2.37 RTT, flight   9255 B, 0 PTOs
+    renumbered+padding ch-first   40/40   224.2 ms = 1.49 RTT, flight   9540 B, 0 PTOs
+slow4g quiche m87
+    none                   40/40   368.9 ms = 2.46 RTT, flight  11854 B, 0 PTOs
+    renumbered+padding ch-first   40/40   236.5 ms = 1.58 RTT, flight  11914 B, 0 PTOs
+slow4g quiche mix
+    none                   40/40   430.0 ms = 2.87 RTT, flight  23651 B, 0 PTOs
+    renumbered+padding ch-first   40/40   298.4 ms = 1.99 RTT, flight  23771 B, 0 PTOs
+slow4g quiche w44
+    none                   40/40   408.9 ms = 2.73 RTT, flight  19546 B, 0 PTOs
+    renumbered+padding ch-first   40/40   276.7 ms = 1.84 RTT, flight  19666 B, 0 PTOs
+slow4g quiche xl
+    none                   40/40   489.3 ms = 3.26 RTT, flight  35081 B, 40 PTOs
+    renumbered+padding ch-first   40/40   357.2 ms = 2.38 RTT, flight  35201 B, 0 PTOs
+exit 0

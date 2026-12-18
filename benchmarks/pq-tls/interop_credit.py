@@ -207,12 +207,23 @@ class Server:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
         # Under the namespace these are sudo processes: make sure the
-        # server itself is gone.
-        subprocess.run(["sudo", "-n", "ip", "netns", "exec", self.net.SRV,
-                        "pkill", "-KILL", "-f",
-                        self.cmd[1 if self.stack == "aioquic" else 0]],
-                       check=False, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
+        # server itself is gone. Only this namespace's: process IDs are not
+        # per network namespace, and a run in another one (PQTLS_NS) has
+        # servers of the same path.
+        pattern = self.cmd[1 if self.stack == "aioquic" else 0]
+        pids = subprocess.run(
+            ["sudo", "-n", "ip", "netns", "pids", self.net.SRV],
+            capture_output=True, text=True).stdout.split()
+        for pid in pids:
+            try:
+                with open(f"/proc/{pid}/cmdline", "rb") as f:
+                    cmdline = f.read().replace(b"\0", b" ").decode()
+            except OSError:
+                continue
+            if pattern in cmdline:
+                subprocess.run(["sudo", "-n", "kill", "-KILL", pid],
+                               check=False, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
         self.proc = None
 
 

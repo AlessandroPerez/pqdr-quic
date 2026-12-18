@@ -1,0 +1,52 @@
+lte quiche tree 504c2e09 large: done
+lte ngtcp2 v1.26.0 large: done
+lte ngtcp2 large
+    none                   300/300   231.1 ms = 3.30 RTT, flight  25200 B, 254 PTOs
+    renumbered+padding ch-first   300/300   231.3 ms = 3.30 RTT, flight  26400 B, 126 PTOs
+lte quiche large
+    none                   294/300   228.1 ms = 3.26 RTT, flight  25934 B, 216 PTOs
+    renumbered+padding ch-first   280/300   219.9 ms = 3.14 RTT, flight  25992 B, 64 PTOs
+bern5 default: 0
+lte quiche tree 504c2e09 large: done
+lte ngtcp2 large
+    none                   300/300   231.1 ms = 3.30 RTT, flight  25200 B, 254 PTOs
+    renumbered+padding ch-first   300/300   231.3 ms = 3.30 RTT, flight  26400 B, 126 PTOs
+lte quiche large
+    none                   594/600   227.2 ms = 3.25 RTT, flight  25874 B, 371 PTOs
+    renumbered+padding ch-first   580/600   158.1 ms = 2.26 RTT, flight  25932 B, 133 PTOs
+bern5 iw30: 0
+lte quiche tree 504c2e09 large: done
+lte ngtcp2 v1.26.0 large: done
+lte ngtcp2 large
+    none                   600/600   221.5 ms = 3.16 RTT, flight  25200 B, 566 PTOs
+    renumbered+padding ch-first   600/600   161.9 ms = 2.31 RTT, flight  26400 B, 157 PTOs
+lte quiche large
+    none                   894/900   221.8 ms = 3.17 RTT, flight  25874 B, 608 PTOs
+    renumbered+padding ch-first   880/900   157.3 ms = 2.25 RTT, flight  25933 B, 135 PTOs
+bern5-up default: 0
+lte quiche tree 504c2e09 large: done
+lte ngtcp2 large
+    none                   600/600   221.5 ms = 3.16 RTT, flight  25200 B, 566 PTOs
+    renumbered+padding ch-first   600/600   161.9 ms = 2.31 RTT, flight  26400 B, 157 PTOs
+lte quiche large
+    none                   1194/1200   220.4 ms = 3.15 RTT, flight  25873 B, 628 PTOs
+    renumbered+padding ch-first   1180/1200   157.1 ms = 2.24 RTT, flight  25931 B, 135 PTOs
+bern5-up iw30: 0
+lte quiche tree 504c2e09 large: done
+lte ngtcp2 v1.26.0 large: done
+lte ngtcp2 large
+    none                   900/900   221.6 ms = 3.17 RTT, flight  25200 B, 799 PTOs
+    renumbered+padding ch-first   900/900   162.0 ms = 2.31 RTT, flight  26400 B, 249 PTOs
+lte quiche large
+    none                   1493/1500   221.0 ms = 3.16 RTT, flight  25874 B, 816 PTOs
+    renumbered+padding ch-first   1473/1500   157.1 ms = 2.24 RTT, flight  25932 B, 163 PTOs
+bern3 default: 0
+lte quiche tree 504c2e09 large: done
+lte ngtcp2 large
+    none                   900/900   221.6 ms = 3.17 RTT, flight  25200 B, 799 PTOs
+    renumbered+padding ch-first   900/900   162.0 ms = 2.31 RTT, flight  26400 B, 249 PTOs
+lte quiche large
+    none                   1793/1800   220.6 ms = 3.15 RTT, flight  25873 B, 917 PTOs
+    renumbered+padding ch-first   1773/1800   157.1 ms = 2.24 RTT, flight  25931 B, 212 PTOs
+bern3 iw30: 0
+exit 0

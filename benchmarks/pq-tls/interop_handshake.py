@@ -86,6 +86,11 @@ CONFIGS = [(None, None)] + [
 EXTRA = [(fill, order) for fill in ("padding", "renumbered+padding")
          for order in ORDERS]
 BIN = HERE / "harness" / "target" / "release"
+# --server-cwnd: quiche's initial window in packets (its default otherwise).
+SERVER_CWND = None
+# --initial-rtt: the aioquic client's initial RTT in seconds (its default,
+# 0.1, puts its first probe timeout at 200 ms, the long-haul path's RTT).
+INITIAL_RTT = None
 
 
 def gen_chain(name, size, server_ip):
@@ -143,6 +148,8 @@ class Server(ic.Server):
             re.escape(old) for old in sorted(swaps, key=len, reverse=True)))
         self.cmd = [pattern.sub(lambda m: swaps[m.group(0)], arg)
                     for arg in self.cmd]
+        if SERVER_CWND and stack == "quiche":
+            self.cmd += ["--cwnd", str(SERVER_CWND)]
 
 
 def client(net, port, fill, order):
@@ -179,6 +186,8 @@ def aioquic_client(net, port, fill, order):
     ]
     if fill:
         cmd += ["--fill", fill]
+    if INITIAL_RTT:
+        cmd += ["--initial-rtt", str(INITIAL_RTT)]
     proc = subprocess.run(cmd, stdout=subprocess.DEVNULL,
                           stderr=subprocess.PIPE, text=True, timeout=40)
     for line in proc.stderr.splitlines():
@@ -200,7 +209,7 @@ EXTRA_FIELDS = ["loss", "client", "cwnd", "bytes_in_flight", "ssthresh",
 
 
 def main():
-    global BIN, CONFIGS, FIELDS, client
+    global BIN, CONFIGS, FIELDS, client, SERVER_CWND, INITIAL_RTT
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--stacks", default=",".join(ic.STACKS))
@@ -218,7 +227,21 @@ def main():
     p.add_argument("--client", choices=["quiche", "aioquic"],
                    default="quiche")
     p.add_argument("--loss", choices=list(run.LOSS_MODELS), default="none")
+    p.add_argument("--sizes", help="further chains, NAME=BYTES of the "
+                   "leaf's extension, comma-separated (name them in --chains)")
+    p.add_argument("--server-cwnd", type=int,
+                   help="quiche's initial window in packets, recorded in "
+                   "the column server_cwnd [default: quiche's]")
+    p.add_argument("--initial-rtt", type=float,
+                   help="--client aioquic: its initial RTT in seconds")
     args = p.parse_args()
+    SERVER_CWND, INITIAL_RTT = args.server_cwnd, args.initial_rtt
+    for item in (args.sizes or "").split(","):
+        if item:
+            name, size = item.split("=")
+            CHAINS[name] = int(size)
+    if args.server_cwnd or args.sizes or args.initial_rtt:
+        FIELDS = FIELDS + ["server_cwnd"]
     if args.bin_dir:
         BIN = pathlib.Path(args.bin_dir)
     if args.client == "aioquic" or args.loss != "none":
@@ -229,7 +252,8 @@ def main():
             (fill, "ch-first")
             for fill in ("padding", "renumbered", "renumbered+padding")]
     if args.fills:
-        CONFIGS = [c for c in CONFIGS + EXTRA
+        extra = [] if args.client == "aioquic" else EXTRA
+        CONFIGS = [c for c in CONFIGS + extra
                    if c[0] is None or c[0] in args.fills.split(",")]
     rng = random.Random(args.seed)
 
@@ -279,7 +303,8 @@ def run_cell(net, network, rtt, stack, chain, port, args, rng, writer, f,
             row = {"network": network, "path_rtt_ms": rtt, "stack": stack,
                    "version": version, "chain": chain, "fill": fill or "none",
                    "order": fill_order or "", "rep": rep, "error": "",
-                   "loss": args.loss, "client": args.client}
+                   "loss": args.loss, "client": args.client,
+                   "server_cwnd": SERVER_CWND or ""}
             row = {k: v for k, v in row.items() if k in FIELDS}
             if not server.alive():
                 server.stop()

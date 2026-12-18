@@ -140,6 +140,8 @@ def main():
                                       "renumbered+padding"])
     p.add_argument("--fill-to", type=int, default=10)
     p.add_argument("--deadline", type=float, default=8.0)
+    p.add_argument("--initial-rtt", type=float,
+                   help="initial RTT in seconds [default: aioquic's, 0.1]")
     args = p.parse_args()
     host, port = args.connect.rsplit(":", 1)
     addr = (host, int(port))
@@ -151,6 +153,8 @@ def main():
         idle_timeout=10.0,
         congestion_control_algorithm="cubic",
     )
+    if args.initial_rtt:
+        config.initial_rtt = args.initial_rtt
     config.load_verify_locations(cafile=args.ca)
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
