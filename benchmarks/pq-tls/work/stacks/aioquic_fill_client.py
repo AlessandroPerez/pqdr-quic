@@ -33,6 +33,7 @@ datagrams and the state of its congestion control at that moment.
 """
 
 import argparse
+import collections
 import json
 import select
 import socket
@@ -193,6 +194,40 @@ class FillConnection(QuicConnection):
         self.fill_packets = builder.packet_number - first
 
 
+def packet_types(data):
+    """The QUIC packets coalesced in a datagram, as letters with their
+    sizes: I(nitial), 0(-RTT), H(andshake), R(etry), S(hort header)."""
+    out, pos = [], 0
+    try:
+        while pos < len(data):
+            first = data[pos]
+            if not first & 0x80:
+                out.append(f"S{len(data) - pos}")
+                break
+            kind = "I0HR"[(first & 0x30) >> 4]
+            at = pos + 5
+            at += 1 + data[at]
+            at += 1 + data[at]
+            if kind == "R":
+                out.append(f"R{len(data) - pos}")
+                break
+
+            def varint(at):
+                size = 1 << (data[at] >> 6)
+                value = int.from_bytes(data[at:at + size], "big") & (
+                    (1 << (8 * size - 2)) - 1)
+                return value, at + size
+            if kind == "I":
+                token, at = varint(at)
+                at += token
+            length, at = varint(at)
+            out.append(f"{kind}{at + length - pos}")
+            pos = at + length
+    except IndexError:
+        out.append("?")
+    return "+".join(out)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--connect", required=True)
@@ -207,6 +242,16 @@ def main():
                    help="initial RTT in seconds [default: aioquic's, 0.1]")
     p.add_argument("--mldsa", action="store_true",
                    help="offer and verify ML-DSA signatures")
+    p.add_argument("--order", choices=["ch-first", "between", "fill-first"],
+                   default="ch-first",
+                   help="send the fill after the ClientHello (as the stack "
+                   "writes it), between its datagrams or ahead of it, as "
+                   "a path that reorders would deliver it")
+    p.add_argument("--delay", type=float, default=0.0,
+                   help="hold every datagram this many seconds before it "
+                   "is sent and before it is delivered to the stack: a "
+                   "delay line at the client, so that round trips can be "
+                   "counted on a short path")
     args = p.parse_args()
     host, port = args.connect.rsplit(":", 1)
     addr = (host, int(port))
@@ -267,10 +312,34 @@ def main():
     record = False
     sent_at = None
     arrivals = []
+    types = []
+    outq, inq = collections.deque(), collections.deque()
+
+    def deliver(data, now):
+        if done_at is None:
+            out["hs_recv_datagrams"] += 1
+            out["hs_recv_udp_bytes"] += len(data)
+            arrivals.append((now - sent_at, len(data)))
+            if len(types) < 24:
+                types.append(packet_types(data))
+        conn.receive_datagram(data, addr, now=now)
+
     while True:
         now = time.monotonic()
-        for data, _ in conn.datagrams_to_send(now=now):
-            sock.send(data)
+        datagrams = [data for data, _ in conn.datagrams_to_send(now=now)]
+        if first_flight is None and args.order != "ch-first" \
+                and 0 < conn.fill_packets < len(datagrams):
+            # Each fill packet is a datagram of its own, after the
+            # ClientHello's.
+            hello = datagrams[:len(datagrams) - conn.fill_packets]
+            fill = datagrams[len(hello):]
+            datagrams = (fill + hello if args.order == "fill-first"
+                         else hello[:1] + fill + hello[1:])
+        for data in datagrams:
+            if args.delay:
+                outq.append((now + args.delay, data))
+            else:
+                sock.send(data)
             if sent_at is None:
                 sent_at = now
             if done_at is None:
@@ -300,8 +369,14 @@ def main():
         wait = 0.05 if timer is None else max(0.0, timer - now)
         if done_at is not None:
             wait = min(wait, 0.05)
+        for queue in (outq, inq):
+            if queue:
+                wait = min(wait, max(0.0, queue[0][0] - now))
         readable, _, _ = select.select([sock], [], [], min(wait, 0.2))
         now = time.monotonic()
+        while outq and outq[0][0] <= now:
+            sock.send(outq.popleft()[1])
+        got = False
         if readable:
             while True:
                 try:
@@ -311,12 +386,15 @@ def main():
                 except ConnectionRefusedError:
                     out["local_error"] = "connection refused"
                     break
-                if done_at is None:
-                    out["hs_recv_datagrams"] += 1
-                    out["hs_recv_udp_bytes"] += len(data)
-                    arrivals.append((now - sent_at, len(data)))
-                conn.receive_datagram(data, addr, now=now)
-        else:
+                if args.delay:
+                    inq.append((now + args.delay, data))
+                else:
+                    deliver(data, now)
+                    got = True
+        while inq and inq[0][0] <= now:
+            deliver(inq.popleft()[1], now)
+            got = True
+        if not got:
             timer = conn.get_timer()
             if timer is not None and timer <= now:
                 conn.handle_timer(now=now)
@@ -334,14 +412,20 @@ def main():
         if out["local_error"]:
             break
 
+    for _, data in outq:
+        sock.send(data)
     out.update(stats)
+    out.update(order=args.order, delay_ms=round(args.delay * 1000, 3))
     # The server's first round: what arrives within 0.4 of the time to its
     # first datagram (about one round trip) after that datagram.
     if arrivals:
         first = arrivals[0][0]
         wave = [n for t, n in arrivals if t <= 1.4 * first]
         out.update(first_recv_ms=round(first * 1000, 3),
-                   wave1_datagrams=len(wave), wave1_bytes=sum(wave))
+                   wave1_datagrams=len(wave), wave1_bytes=sum(wave),
+                   arrival_ms=" ".join(f"{t * 1000:.0f}"
+                                       for t, _ in arrivals[:24]),
+                   arrival_types=" ".join(types))
     out["retries"] = conn._retry_count
     out.update(fill_packets=conn.fill_packets,
                first_flight_datagrams=first_flight[0] if first_flight else 0,

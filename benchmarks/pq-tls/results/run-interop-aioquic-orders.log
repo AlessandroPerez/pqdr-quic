@@ -1,0 +1,121 @@
+longhaul quiche tree 504c2e09 small: done
+longhaul ngtcp2 v1.26.0 small: done
+longhaul quic-go v0.66.0 small: done
+longhaul aioquic 1.9.3 (PyPI) small: done
+longhaul quinn quinn-0.11.12 small: done
+longhaul picoquic v2026.12.15.b561872 small: done
+longhaul lsquic v4.13.0 small: done
+longhaul neqo v0.37.0 small: done
+longhaul s2n-quic v1.93.0 small: done
+longhaul tquic v1.6.0 small: done
+longhaul aioquic small
+    none                   30/30   408.4 ms = 2.04 RTT, flight  10247 B, 0 PTOs
+    padding     between    30/30   207.7 ms = 1.04 RTT, flight  10247 B, 0 PTOs
+    padding     ch-first   30/30   206.4 ms = 1.03 RTT, flight  10247 B, 0 PTOs
+    padding     fill-first 30/30   207.6 ms = 1.04 RTT, flight  11398 B, 0 PTOs
+    renumbered  between    30/30   207.0 ms = 1.04 RTT, flight  12954 B, 0 PTOs
+    renumbered  ch-first   30/30   206.9 ms = 1.03 RTT, flight  17740 B, 0 PTOs
+    renumbered  fill-first 30/30   207.0 ms = 1.03 RTT, flight  17742 B, 0 PTOs
+    renumbered+padding between    30/30   206.8 ms = 1.03 RTT, flight  11498 B, 0 PTOs
+    renumbered+padding ch-first   30/30   206.5 ms = 1.03 RTT, flight  17446 B, 0 PTOs
+    renumbered+padding fill-first 30/30   206.5 ms = 1.03 RTT, flight  20496 B, 0 PTOs
+longhaul lsquic small
+    none                   30/30   406.8 ms = 2.03 RTT, flight   9097 B, 0 PTOs
+    padding     between    30/30   205.5 ms = 1.03 RTT, flight   9050 B, 0 PTOs
+    padding     ch-first   30/30   204.9 ms = 1.02 RTT, flight   9050 B, 0 PTOs
+    padding     fill-first 30/30   405.7 ms = 2.03 RTT, flight   9199 B, 0 PTOs
+    renumbered  between    30/30   205.2 ms = 1.03 RTT, flight   9052 B, 0 PTOs
+    renumbered  ch-first   30/30   205.2 ms = 1.03 RTT, flight   9050 B, 0 PTOs
+    renumbered  fill-first 30/30   205.2 ms = 1.03 RTT, flight   9050 B, 0 PTOs
+    renumbered+padding between    30/30   204.9 ms = 1.02 RTT, flight   9052 B, 0 PTOs
+    renumbered+padding ch-first   30/30   204.9 ms = 1.02 RTT, flight   9050 B, 0 PTOs
+    renumbered+padding fill-first 30/30   204.9 ms = 1.02 RTT, flight   9050 B, 0 PTOs
+longhaul neqo small
+    none                   30/30   408.4 ms = 2.04 RTT, flight  10236 B, 0 PTOs
+    padding     between    30/30   240.7 ms = 1.20 RTT, flight  10236 B, 0 PTOs
+    padding     ch-first   30/30   240.7 ms = 1.20 RTT, flight  10236 B, 0 PTOs
+    padding     fill-first 30/30   242.1 ms = 1.21 RTT, flight  10238 B, 0 PTOs
+    renumbered  between    30/30   409.4 ms = 2.05 RTT, flight  13154 B, 0 PTOs
+    renumbered  ch-first   30/30   409.3 ms = 2.05 RTT, flight  13140 B, 30 PTOs
+    renumbered  fill-first 30/30   409.4 ms = 2.05 RTT, flight  13142 B, 0 PTOs
+    renumbered+padding between    30/30   408.9 ms = 2.04 RTT, flight  12842 B, 30 PTOs
+    renumbered+padding ch-first   30/30   408.9 ms = 2.04 RTT, flight  12840 B, 30 PTOs
+    renumbered+padding fill-first 30/30   409.1 ms = 2.05 RTT, flight  12842 B, 0 PTOs
+longhaul ngtcp2 small
+    none                   30/30   406.8 ms = 2.03 RTT, flight  10800 B, 0 PTOs
+    padding     between    30/30   205.8 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+    padding     ch-first   30/30   205.3 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+    padding     fill-first 30/30   408.1 ms = 2.04 RTT, flight  10800 B, 0 PTOs
+    renumbered  between    30/30   205.6 ms = 1.03 RTT, flight  10926 B, 0 PTOs
+    renumbered  ch-first   30/30   205.6 ms = 1.03 RTT, flight  10926 B, 0 PTOs
+    renumbered  fill-first 30/30   205.6 ms = 1.03 RTT, flight  10926 B, 0 PTOs
+    renumbered+padding between    30/30   205.3 ms = 1.03 RTT, flight  10926 B, 0 PTOs
+    renumbered+padding ch-first   30/30   205.4 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+    renumbered+padding fill-first 30/30   205.3 ms = 1.03 RTT, flight  10926 B, 0 PTOs
+longhaul picoquic small
+    none                   30/30   406.7 ms = 2.03 RTT, flight  10253 B, 0 PTOs
+    padding     between    30/30   205.6 ms = 1.03 RTT, flight  12165 B, 0 PTOs
+    padding     ch-first   30/30   204.9 ms = 1.02 RTT, flight  15868 B, 0 PTOs
+    padding     fill-first 30/30   205.6 ms = 1.03 RTT, flight  12166 B, 0 PTOs
+    renumbered  between    30/30   205.5 ms = 1.03 RTT, flight  17157 B, 0 PTOs
+    renumbered  ch-first   30/30   205.3 ms = 1.03 RTT, flight  15869 B, 0 PTOs
+    renumbered  fill-first 30/30   205.3 ms = 1.03 RTT, flight  16494 B, 0 PTOs
+    renumbered+padding between    30/30   205.0 ms = 1.03 RTT, flight  17158 B, 0 PTOs
+    renumbered+padding ch-first   30/30   205.0 ms = 1.02 RTT, flight  15869 B, 0 PTOs
+    renumbered+padding fill-first 30/30   205.0 ms = 1.03 RTT, flight  15869 B, 0 PTOs
+longhaul quic-go small
+    none                   30/30   407.3 ms = 2.04 RTT, flight  10291 B, 0 PTOs
+    padding     between    30/30   205.8 ms = 1.03 RTT, flight  10357 B, 0 PTOs
+    padding     ch-first   30/30   205.3 ms = 1.03 RTT, flight  10290 B, 0 PTOs
+    padding     fill-first 30/30   205.8 ms = 1.03 RTT, flight  10344 B, 0 PTOs
+    renumbered  between    30/30   205.7 ms = 1.03 RTT, flight  10635 B, 0 PTOs
+    renumbered  ch-first   30/30   205.6 ms = 1.03 RTT, flight  10668 B, 0 PTOs
+    renumbered  fill-first 30/30   205.6 ms = 1.03 RTT, flight  10668 B, 0 PTOs
+    renumbered+padding between    30/30   205.3 ms = 1.03 RTT, flight  10308 B, 0 PTOs
+    renumbered+padding ch-first   30/30   205.3 ms = 1.03 RTT, flight  10355 B, 0 PTOs
+    renumbered+padding fill-first 30/30   205.3 ms = 1.03 RTT, flight  10355 B, 0 PTOs
+longhaul quiche small
+    none                   30/30   406.9 ms = 2.03 RTT, flight  10274 B, 0 PTOs
+    padding     between    30/30   205.6 ms = 1.03 RTT, flight  11474 B, 0 PTOs
+    padding     ch-first   30/30   205.0 ms = 1.02 RTT, flight  10274 B, 0 PTOs
+    padding     fill-first 30/30   205.6 ms = 1.03 RTT, flight  11475 B, 0 PTOs
+    renumbered  between    30/30   205.4 ms = 1.03 RTT, flight  15075 B, 0 PTOs
+    renumbered  ch-first   30/30   205.3 ms = 1.03 RTT, flight  13874 B, 0 PTOs
+    renumbered  fill-first 30/30   205.4 ms = 1.03 RTT, flight  13874 B, 0 PTOs
+    renumbered+padding between    30/30   205.0 ms = 1.03 RTT, flight  12676 B, 0 PTOs
+    renumbered+padding ch-first   30/30   205.0 ms = 1.03 RTT, flight  10274 B, 0 PTOs
+    renumbered+padding fill-first 30/30   205.0 ms = 1.03 RTT, flight  12674 B, 0 PTOs
+longhaul quinn small
+    none                   30/30   407.1 ms = 2.04 RTT, flight   9401 B, 0 PTOs
+    padding     between    30/30   206.2 ms = 1.03 RTT, flight   9351 B, 0 PTOs
+    padding     ch-first   30/30   205.6 ms = 1.03 RTT, flight   9344 B, 0 PTOs
+    padding     fill-first 30/30   206.3 ms = 1.03 RTT, flight   9352 B, 0 PTOs
+    renumbered  between    30/30   206.1 ms = 1.03 RTT, flight   9549 B, 0 PTOs
+    renumbered  ch-first   30/30   206.0 ms = 1.03 RTT, flight   9536 B, 0 PTOs
+    renumbered  fill-first 30/30   205.9 ms = 1.03 RTT, flight   9500 B, 0 PTOs
+    renumbered+padding between    30/30   205.8 ms = 1.03 RTT, flight   9400 B, 0 PTOs
+    renumbered+padding ch-first   30/30   205.6 ms = 1.03 RTT, flight   9350 B, 0 PTOs
+    renumbered+padding fill-first 30/30   205.6 ms = 1.03 RTT, flight   9406 B, 0 PTOs
+longhaul s2n-quic small
+    none                   30/30   406.9 ms = 2.03 RTT, flight  11442 B, 0 PTOs
+    padding     between    30/30   206.4 ms = 1.03 RTT, flight  11437 B, 0 PTOs
+    padding     ch-first   30/30   205.5 ms = 1.03 RTT, flight  11437 B, 0 PTOs
+    padding     fill-first 30/30   206.4 ms = 1.03 RTT, flight  11437 B, 0 PTOs
+    renumbered  between    30/30   206.0 ms = 1.03 RTT, flight  16514 B, 0 PTOs
+    renumbered  ch-first   30/30   205.8 ms = 1.03 RTT, flight  15264 B, 0 PTOs
+    renumbered  fill-first 30/30   205.7 ms = 1.03 RTT, flight  16514 B, 0 PTOs
+    renumbered+padding between    30/30   205.6 ms = 1.03 RTT, flight  13941 B, 0 PTOs
+    renumbered+padding ch-first   30/30   205.4 ms = 1.03 RTT, flight  11507 B, 0 PTOs
+    renumbered+padding fill-first 30/30   205.3 ms = 1.03 RTT, flight  13941 B, 0 PTOs
+longhaul tquic small
+    none                   30/30   406.7 ms = 2.03 RTT, flight   9029 B, 0 PTOs
+    padding     between    30/30   205.5 ms = 1.03 RTT, flight  10229 B, 0 PTOs
+    padding     ch-first   30/30   204.8 ms = 1.02 RTT, flight   9029 B, 0 PTOs
+    padding     fill-first 30/30   205.6 ms = 1.03 RTT, flight  10229 B, 0 PTOs
+    renumbered  between    30/30   205.2 ms = 1.03 RTT, flight  15032 B, 0 PTOs
+    renumbered  ch-first   30/30   205.2 ms = 1.03 RTT, flight  15030 B, 0 PTOs
+    renumbered  fill-first 30/30   205.2 ms = 1.03 RTT, flight  15029 B, 0 PTOs
+    renumbered+padding between    30/30   204.9 ms = 1.02 RTT, flight  11431 B, 0 PTOs
+    renumbered+padding ch-first   30/30   204.8 ms = 1.02 RTT, flight   9029 B, 0 PTOs
+    renumbered+padding fill-first 30/30   204.8 ms = 1.02 RTT, flight  11429 B, 0 PTOs
+exit 0

@@ -468,6 +468,11 @@ the two sets compare directly.
 | `interop-aioquic-pq-loss` (`--chains pq-w65 --loss ...`) | The same client and ML-DSA-65's WebPKI chain under random and bursty loss | quiche, ngtcp2; quiche with a 30-packet window (bern5, ge3) | lte | bern5-up, bern5, ge3, ge3-b10 | none, renumbered+padding | 300 | 6,000 |
 | `interop-aioquic-client30` (`--client aioquic --chains small,large,xl`) | The fill inside a stack at ten servers, with enough runs per cell to see variance | three ECDSA chains (10.5, 24.6, 33.5 KB flights) at ten servers (aioquic: the first only) | broadband, longhaul | none | none, padding, renumbered, renumbered+padding | 30 | 6,720 |
 | `internet-fill`, `internet-fill-mldsa` (`internet_fill.py`) | Do filled first flights complete at public servers, and what do the servers send back? | 33 public HTTP/3 servers (classical chains) and one public server with an ML-DSA-87 chain | the Internet, one vantage point, IPv4 | as found | ClientHello alone; renumbered+padding to 4, 7, 10 datagrams; padding to 10 | 20 | 3,300; 100 |
+| `interop-handshake-30` (`interop_handshake.py --reps 30`) | The ten-server table at 30 runs per cell, every fill in every order | one ECDSA chain (10.5 KB flight), ten servers | longhaul | none | none; renumbered, pings, padding, renumbered+padding, parity, parity-0rtt in three orders; copies in two | 30 | 6,300 |
+| `interop-aioquic-orders` (`--client aioquic --orders ...`) | The same orders of arrival for the fill written inside aioquic's stack | one ECDSA chain (10.5 KB flight), ten servers | longhaul | none | none; padding, renumbered, renumbered+padding in three orders | 30 | 3,000 |
+| `interop-aioquic-smtc` (`--client aioquic --sizes smtc=8460`) | A flight the size of a standalone Merkle Tree Certificate's (11.3 KB) | one ECDSA chain, quiche and ngtcp2 | broadband, lte, slow4g, longhaul | none | none, renumbered+padding | 40 | 640 |
+| `interop-aioquic-pq-loss-b` (`--chains pq-w65 --loss ... --reps 700`) | 700 more runs per cell at ngtcp2, for intervals on the tail | ML-DSA-65 WebPKI chain, ngtcp2 | lte | bern5, ge3-b10 | none, renumbered+padding | 700 | 2,800 |
+| `internet-fill-delay`, `internet-fill-order` (`internet_fill.py --delay 0.05`) | Round trips at public servers, behind a delay added at the client; why some handshakes meet a probe timeout | 33 public HTTP/3 servers; three of them | the Internet, one vantage point, IPv4, 50 ms held at the client each way | as found | ClientHello alone, once-4, once-10, pads-10; ClientHello alone | 20 | 2,640; 60 |
 | `stall-trace-quiche-client`, `stall-trace-aioquic-client` (`run.py fill-loss3 --pcap`, `interop_handshake.py --client aioquic --loss bern5` under tcpdump; `trace_serverhello.py`) | Why do handshakes at quiche's server stall under loss, and why more often behind a fill? | L3-pq (WebPKI); one ECDSA chain (24.6 KB flight) | lte | bern5 | strict, renum-pads-10; none, renumbered+padding | 300; 250 | 600; 500 |
 | `bottleneck-short` | Is the 30-packet window safe behind a queue shorter than the handshake flight? | L1-classical, L3-pq, L5-pq | lte, broadband | drop-tail of 8, 16 and 32 packets; no competing flow | strict, renum-pads-10, renum-pads-10-iw30, renum-pads-10-iw30-app10 | 60 (1 KB), 40 (35 KB) | 7,200 |
 | `interop-picoquic-nofill`, `interop-picoquic-fill` | When does picoquic answer with a Retry, and what does a fill meet then? | one ECDSA chain (10.5 KB flight), picoquic | broadband | none | none; renumbered+padding in three orders | 120; 40 | 120; 160 |
@@ -3512,6 +3517,7 @@ hosts are within 12 ms, where round trips cannot be counted from times.
   datagrams with one and none of 40 of 2 or 4 datagrams.
 - **No gain to measure**: on the paths long enough to count round trips,
   no classical flight exceeds the 7.2 KB that the ClientHello buys.
+  The run behind a delay at the client, below, measures one.
 
 **A public server with an ML-DSA-87 chain.** `pqc.pqcrypta.com` (a
 demonstration endpoint that accepts only clients offering ML-DSA-87)
@@ -3539,3 +3545,173 @@ Both limits show, on a real path and with a real chain: without a fill
 the first round is three times the ClientHello, behind any fill it is
 the server's ten-packet window, and the 23 KB flight exceeds that
 window, so the fill gains no round trip here.
+
+#### Ten servers at 30 runs per cell, from both clients
+
+`interop-handshake` above ran 5 handshakes per cell. Two reruns on the
+long-haul path give 30 per cell, for the 10.5 KB flight:
+
+    PQTLS_NS=pqb ./interop_handshake.py --bin-dir <current build> --networks longhaul \
+        --chains small --reps 30 \
+        --fills renumbered,pings,padding,renumbered+padding,copies,parity,parity-0rtt \
+        --out results/interop-handshake-30.csv
+    PQTLS_NS=pqc ./interop_handshake.py --client aioquic \
+        --orders ch-first,between,fill-first --networks longhaul --chains small \
+        --reps 30 --initial-rtt 0.333 --out results/interop-aioquic-orders.csv
+
+The client on aioquic's stack now takes `--order` too: it writes the
+fill after the ClientHello, as its stack does, and sends the datagrams
+in the order asked, as a path that reorders would deliver them.
+
+- **First client** (`interop-handshake-30`, 6,300 handshakes): the
+  counts of the table above hold, and within a cell every run agrees,
+  but for one of quic-go's behind Handshake-typed parity after the
+  ClientHello. 47 handshakes failed: all 30 at neqo behind
+  Handshake-typed filler between the ClientHello's datagrams, and 17 at
+  picoquic in Retry mode with the fill ahead of the ClientHello.
+  picoquic answered 43 filled handshakes with Retry packets (19 or more
+  datagrams received, or a failure); they are left out of the counts.
+- **Second client** (`interop-aioquic-orders`, 3,000 handshakes, none
+  failed): one round trip at 10, 10 and 8 servers behind `padding`
+  (after, between, ahead: ngtcp2 and lsquic do not count it ahead), and
+  at 9, 9 and 9 behind `renumbered` and `renumbered+padding` (neqo keeps
+  two). Servers sending over 1.5 KB more than without a fill: 6
+  (`renumbered`), 1 (`padding`: picoquic), 3 (`renumbered+padding`:
+  aioquic, neqo, picoquic). These are the first client's counts.
+
+A pitfall: `harness/target/release` is a build directory and can be
+older than the sources. The first attempt at this rerun used a
+`pq-client` without the `padding` fills; `interop_handshake.py` records
+the client's usage error in the `error` column, and the rows were
+discarded.
+
+#### A standalone-MTC-sized flight
+
+A standalone Merkle Tree Certificate with its cosignatures gives an
+11.3 KB flight in the concurrent study cited in the paper. An ECDSA
+chain sized to it, at quiche and ngtcp2 on the four paths, with the
+client on aioquic's stack (`interop-aioquic-smtc`, 640 handshakes, none
+failed; flights of 11.3 to 13.1 KB as sent):
+
+    PQTLS_NS=pqd ./interop_handshake.py --client aioquic --stacks quiche,ngtcp2 \
+        --sizes smtc=8460 --chains smtc --networks broadband,lte,longhaul,slow4g \
+        --reps 40 --fills renumbered+padding --initial-rtt 0.333 \
+        --out results/interop-aioquic-smtc.csv
+
+| Path | quiche, no fill | filled | ngtcp2, no fill | filled |
+|---|---|---|---|---|
+| broadband | 68 ms | 36 ms | 68 ms | 36 ms |
+| lte | 151 ms | 84 ms | 152 ms | 85 ms |
+| slow4g | 372 ms | 243 ms | 376 ms | 247 ms |
+| longhaul | 407 ms | 205 ms | 407 ms | 205 ms |
+
+Two round trips without the fill and one behind it, in every run.
+
+#### Loss at ngtcp2 with 1,000 handshakes per cell, and intervals
+
+300 handshakes per cell do not separate tail percentiles.
+`interop-aioquic-pq-loss-b` adds 700 per cell at ngtcp2 for 5% random
+loss and for 3% loss in bursts of ten (2,800 handshakes). Pooled with
+`interop-aioquic-pq-loss` (1,000 per cell; 95% intervals, Wilson's for
+shares and bootstrapped for percentiles; a failed run counts as 8 s):
+
+| Loss | First flight | failed | median | over 300 ms | over 500 ms | over 1 s or failed | p99 |
+|---|---|---|---|---|---|---|---|
+| 5% random | ClientHello alone | 0 | 233 ms | 26.6% [24.0, 29.4] | 7.4% [5.9, 9.2] | 0.6% [0.3, 1.3] | 906 ms [869, 1,003] |
+| 5% random | filled | 0 | 231 ms | 15.1% [13.0, 17.5] | 8.4% [6.8, 10.3] | 0.7% [0.3, 1.4] | 698 ms [640, 1,206] |
+| 3%, bursts of ten | ClientHello alone | 16 | 222 ms | 7.2% [5.8, 9.0] | 5.6% [4.3, 7.2] | 3.9% [2.9, 5.3] | failed |
+| 3%, bursts of ten | filled | 15 | 162 ms | 7.8% [6.3, 9.6] | 6.7% [5.3, 8.4] | 4.8% [3.6, 6.3] | failed |
+
+Under random loss the fill takes 38% of handshakes from three round
+trips to two and cuts the share over 300 ms; the slowest tenth does not
+change. With 300 runs per cell, bursts of ten had looked worse behind
+the fill (17 handshakes over a second against 8); with 1,000 the two
+do not differ.
+
+#### Public servers behind a delay at the client
+
+Most public servers are about 10 ms from the vantage point, too close
+to count round trips. `aioquic_fill_client.py --delay SECONDS` holds
+every datagram that long before it is sent and before it is delivered
+to the stack, so that the server sees a longer path too.
+`internet_fill.py --delay 0.05` repeated the measurement with it
+(`internet-fill-delay`: the same 33 hosts, the ClientHello alone,
+`once-4`, `once-10` and `pads-10`, 20 handshakes each, one a second,
+no request; 2,640 handshakes):
+
+    ./internet_fill.py --hosts <the 33> --configs none,once-4,once-10,pads-10 \
+        --reps 20 --gap 1 --delay 0.05 --out results/internet-fill-delay.csv
+
+| Host | to first datagram (ms) | KB in first round, no fill | flight (KB) | one round trip: none | once-4 | once-10 | pads-10 | completed: none | once-4 | once-10 | pads-10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| blog.cloudflare.com | 111 | 6.5 | 6.5 | 20/20 | 15/20 | 19/20 | 17/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| caddyserver.com | 281 | 5.3 | 5.3 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| cloudflare-quic.com | 111 | 5.3 | 5.3 | 18/20 | 15/20 | 16/20 | 14/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| discord.com | 111 | 5.3 | 5.3 | 17/20 | 16/20 | 14/20 | 17/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| h2o.examp1e.net | 352 | 5.6 | 5.6 | 18/20 | 19/20 | 18/20 | 19/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| nghttp2.org | 365 | 6.0 | 6.0 | 20/20 | 20/20 | 20/20 | 19/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| quic.aiortc.org | 150 | 5.3 | 5.3 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| quic.nginx.org | 120 | 5.5 | 5.5 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.akamai.com | 110 | 6.4 | 6.4 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.alibaba.com | 110 | 8.4 | 8.4 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.bing.com | 111 | 8.0 | 8.0 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.cloudflare.com | 111 | 5.4 | 5.4 | 15/20 | 14/20 | 18/20 | 12/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.dropbox.com | 113 | 6.3 | 6.3 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.ebay.com | 111 | 11.5 | 11.5 | 20/20 | 20/20 | 19/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.facebook.com | 110 | 4.7 | 4.7 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.fastly.com | 111 | 6.0 | 6.0 | 18/20 | 20/20 | 19/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.google.com | 110 | 7.2 | 9.1 | 0/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.haproxy.org | 139 | 5.7 | 5.7 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.instagram.com | 110 | 5.0 | 5.0 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.linkedin.com | 112 | 7.7 | 7.7 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.litespeedtech.com | 411 | 6.6 | 6.6 | 20/20 | 19/19 | 17/20 | 11/20 | 20/20 | 19/20 | 20/20 | 20/20 |
+| www.mozilla.org | 112 | 7.6 | 7.6 | 18/20 | 18/20 | 19/20 | 19/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.paypal.com | - | - | - | - | - | - | - | 0/20 | 0/20 | 0/20 | 0/20 |
+| www.pinterest.com | 110 | 8.1 | 8.1 | 16/20 | 13/20 | 15/20 | 16/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.reddit.com | 111 | 6.5 | 6.5 | 18/20 | 15/20 | 17/20 | 16/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.shopify.com | 112 | 5.3 | 5.3 | 18/20 | 17/20 | 20/20 | 19/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.snapchat.com | 111 | 6.8 | 6.8 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.spotify.com | 111 | 7.6 | 7.6 | 18/20 | 13/20 | 17/20 | 19/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.taobao.com | 109 | 6.1 | 6.1 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.theguardian.com | 111 | 9.2 | 9.2 | 15/20 | 11/20 | 17/20 | 14/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| www.wordpress.com | 112 | 5.3 | 5.3 | 12/20 | 11/13 | 8/10 | 8/20 | 20/20 | 13/20 | 10/20 | 20/20 |
+| www.youtube.com | 110 | 7.2 | 9.1 | 0/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+| yandex.ru | 161 | 0.3 | 5.1 | 0/20 | 0/20 | 0/20 | 0/20 | 20/20 | 20/20 | 20/20 | 20/20 |
+
+"One round trip" counts handshakes that took under 1.5 times the time
+to the first datagram and met no Retry.
+
+- **A gain on a real path.** `www.google.com` and `www.youtube.com`
+  send a 9.1 KB flight and keep the limit: without a fill their first
+  round is 7,248 bytes and the handshake takes two round trips, in all
+  40 handshakes (219 to 232 ms). Behind every fill, of 4 datagrams or
+  10, repeated ClientHello or PADDING, the flight arrives in the first
+  round and the handshake takes one, in all 120 (127 to 135 ms).
+- **Eight servers exceed the limit.** Eight further hosts have flights
+  above 7.2 KB (7.6 to 11.5 KB) and send them whole in their first
+  round, against a 2.4 KB ClientHello.
+- **Completion.** `www.paypal.com` refused all 80 handshakes of this
+  run with a TLS alert (handshake_failure), with a fill and without;
+  it had completed all 100 in the first run. Without it: 640 of 640
+  without a fill, 640 of 640 behind `pads-10`, 1,262 of 1,280 behind
+  `once` (17 failures at `www.wordpress.com`, one at
+  `www.litespeedtech.com`). Over both runs: 1,299 of 1,300 without a
+  fill, 1,300 of 1,300 behind `pads-10`, 3,233 of 3,260 behind `once`.
+- **Retry.** `yandex.ru` again answered every first flight with a
+  Retry. `www.litespeedtech.com` answered 12 of 40 first flights of 10
+  datagrams so and none of 40 of 2 or 4 (25 of 100 and none of 80 over
+  both runs).
+- **Probe timeouts are not the fill's.** At the 27 hosts within 200 ms
+  that sent no Retry, the client met a probe timeout in 6.9% of
+  handshakes without a fill (37 of 540; 95% interval 5.0 to 9.3%),
+  10.5% behind `once-4`, 6.2% behind `once-10` and 9.1% behind
+  `pads-10` (intervals overlap). `internet-fill-order` shows the cause:
+  the client now records the packet types of each arriving datagram
+  (`arrival_types`), and in 60 handshakes without a fill at three hosts
+  the 6 with a probe timeout are exactly the 6 in which a Handshake
+  packet arrived ahead of an Initial packet of the server's flight.
+  aioquic discards a packet it has no keys for yet, and waits for the
+  retransmission.
+
+Limits: one vantage point, IPv4, classical chains, and a delay added
+at the client, not a longer path.

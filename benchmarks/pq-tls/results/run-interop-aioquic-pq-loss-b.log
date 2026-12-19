@@ -1,0 +1,11 @@
+lte ngtcp2 v1.26.0 pq-w65: done
+lte ngtcp2 pq-w65
+    none                   700/700   232.6 ms = 3.32 RTT, flight  25200 B, 523 PTOs
+    renumbered+padding ch-first   700/700   230.9 ms = 3.30 RTT, flight  25263 B, 323 PTOs
+bern5 exit 0
+lte ngtcp2 v1.26.0 pq-w65: done
+lte ngtcp2 pq-w65
+    none                   1390/1400   222.4 ms = 3.18 RTT, flight  25200 B, 1274 PTOs
+    renumbered+padding ch-first   1388/1400   164.0 ms = 2.34 RTT, flight  25263 B, 427 PTOs
+ge3-b10 exit 0
+exit 0

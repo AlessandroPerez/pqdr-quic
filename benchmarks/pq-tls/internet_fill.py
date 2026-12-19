@@ -68,13 +68,17 @@ FIELDS = ["time", "host", "ip", "config", "rep", "established",
           "retries", "hs_sent_datagrams", "hs_sent_udp_bytes",
           "hs_recv_datagrams", "hs_recv_udp_bytes", "pto_count",
           "lost_packets", "acked_packets", "fill_packets", "rtt_ms", "cwnd",
-          "first_flight_datagrams", "local_error", "peer_error", "error"]
+          "first_flight_datagrams", "local_error", "peer_error", "error",
+          "delay_ms", "arrival_ms", "arrival_types"]
+
+
+DELAY = 0.0
 
 
 def handshake(host, ip, fill, fill_to, ca, mldsa=False):
     cmd = [str(PY), str(CLIENT), "--connect", f"{ip}:443", "--server-name",
            host, "--ca", ca, "--alpn", "h3", "--deadline", "5",
-           "--fill-to", str(fill_to)]
+           "--fill-to", str(fill_to), "--delay", str(DELAY)]
     if mldsa:
         cmd.append("--mldsa")
     if fill:
@@ -116,7 +120,17 @@ def main():
     p.add_argument("--mldsa", action="store_true",
                    help="offer ML-DSA signature schemes, for a server "
                    "with an ML-DSA chain")
+    p.add_argument("--delay", type=float, default=0.0,
+                   help="seconds the client holds every datagram before "
+                   "sending it and before reading it, so that round "
+                   "trips can be counted at nearby servers [default: 0]")
+    p.add_argument("--configs", help="only these first flights, "
+                   "comma-separated [default: all]")
     args = p.parse_args()
+    global DELAY, CONFIGS
+    DELAY = args.delay
+    if args.configs:
+        CONFIGS = [c for c in CONFIGS if c[0] in args.configs.split(",")]
     ca = args.ca or subprocess.run(
         [str(PY), "-c", "import certifi; print(certifi.where())"],
         capture_output=True, text=True, check=True).stdout.strip()

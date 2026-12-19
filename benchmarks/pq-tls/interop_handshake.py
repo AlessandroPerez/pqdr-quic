@@ -216,7 +216,7 @@ def aioquic_client(net, port, fill, order, chain=None):
     if chain in PQ_CHAINS:
         cmd += ["--mldsa"]
     if fill:
-        cmd += ["--fill", fill]
+        cmd += ["--fill", fill, "--order", order or "ch-first"]
     if INITIAL_RTT:
         cmd += ["--initial-rtt", str(INITIAL_RTT)]
     proc = subprocess.run(cmd, stdout=subprocess.DEVNULL,
@@ -258,6 +258,9 @@ def main():
     p.add_argument("--client", choices=["quiche", "aioquic"],
                    default="quiche")
     p.add_argument("--loss", choices=list(run.LOSS_MODELS), default="none")
+    p.add_argument("--orders", default="ch-first",
+                   help="--client aioquic: where its fill arrives, of "
+                   "ch-first,between,fill-first [default: ch-first]")
     p.add_argument("--sizes", help="further chains, NAME=BYTES of the "
                    "leaf's extension, comma-separated (name them in --chains)")
     p.add_argument("--server-cwnd", type=int,
@@ -280,8 +283,9 @@ def main():
     if args.client == "aioquic":
         client = aioquic_client
         CONFIGS = [(None, None)] + [
-            (fill, "ch-first")
-            for fill in ("padding", "renumbered", "renumbered+padding")]
+            (fill, order)
+            for fill in ("padding", "renumbered", "renumbered+padding")
+            for order in args.orders.split(",")]
     if args.fills:
         extra = [] if args.client == "aioquic" else EXTRA
         CONFIGS = [c for c in CONFIGS + extra
