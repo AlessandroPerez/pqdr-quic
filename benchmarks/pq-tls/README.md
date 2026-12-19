@@ -3923,7 +3923,7 @@ round trips at these servers (1,073 ms).
 
 Ten visits per server and first flight, behind the 50 ms delay line, one
 handshake a second over all servers (1,320 handshakes). A first attempt
-at this run was stopped after 151 handshakes and discarded: the client
+at this run was stopped early and discarded: the client
 exited on the kernel's "message too long" for the 1,472-byte probe (the
 path MTU from the vantage point is 1,492 bytes), which it now counts as a
 lost probe.
