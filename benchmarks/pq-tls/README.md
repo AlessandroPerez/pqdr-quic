@@ -3937,14 +3937,22 @@ lost probe.
   `www.theguardian.com`) and in seven of ten at `www.litespeedtech.com`.
   At the six sites the client received the server's Initial (1,280 bytes)
   and the short tail of its flight, never the large Handshake datagrams,
-  and the server went on as if the flight had arrived. Five further
-  handshakes at `www.fastly.com` with `--probe-sizes`: with probes of at
-  most 1,280, 1,281 and 1,350 bytes the handshake completed and the
-  server's Handshake datagrams were 1,280, 1,281 and 1,350 bytes; with
-  probes up to 1,400 and up to 1,433 bytes it failed in the same way. So
-  these servers size their datagrams by the largest datagram they received
-  from the client, and datagrams of 1,400 bytes did not reach the vantage
-  point from them, though the client's reached them.
+  and the server went on as if the flight had arrived. Fifteen further
+  handshakes at `www.fastly.com` with `--probe-sizes`, nine of them without
+  the client's delay line: with a largest probe of 1,280, 1,281, 1,350,
+  1,362, 1,368, 1,375 or 1,388 bytes the handshake completed, and the
+  server's Handshake datagrams were as large as that probe; with 1,394,
+  1,397, 1,400 (three times), 1,433 or the draft's sizes (twice) it failed
+  in the same way. So these servers size their datagrams by the largest
+  datagram they received from the client, and their datagrams above 1,388
+  bytes did not reach the vantage point. The path is not the cause on our
+  side: ICMP echoes of 1,280 to 1,492 bytes (IP) made the round trip to the
+  same address (`ping -M do`), `tracepath` reports a path MTU of 1,492, and
+  `h2o.examp1e.net` answered the draft's flight with 1,433-byte datagrams
+  that arrived. A probe tells a server what the path carries towards it,
+  not what it carries back. A capture also shows the 1,472-byte probe
+  leaving the host and the first router answering "need to frag (mtu
+  1492)".
 - **A Retry for the draft's flight**: `nghttp2.org` answered each of the
   ten with Retry packets (two round trips, against one for every other
   first flight there).
