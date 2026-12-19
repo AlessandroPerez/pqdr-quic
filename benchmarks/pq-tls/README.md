@@ -473,6 +473,8 @@ the two sets compare directly.
 | `interop-aioquic-smtc` (`--client aioquic --sizes smtc=8460`) | A flight the size of a standalone Merkle Tree Certificate's (11.3 KB) | one ECDSA chain, quiche and ngtcp2 | broadband, lte, slow4g, longhaul | none | none, renumbered+padding | 40 | 640 |
 | `interop-aioquic-pq-loss-b` (`--chains pq-w65 --loss ... --reps 700`) | 700 more runs per cell at ngtcp2, for intervals on the tail | ML-DSA-65 WebPKI chain, ngtcp2 | lte | bern5, ge3-b10 | none, renumbered+padding | 700 | 2,800 |
 | `internet-fill-delay`, `internet-fill-order` (`internet_fill.py --delay 0.05`) | Round trips at public servers, behind a delay added at the client; why some handshakes meet a probe timeout | 33 public HTTP/3 servers; three of them | the Internet, one vantage point, IPv4, 50 ms held at the client each way | as found | ClientHello alone, once-4, once-10, pads-10; ClientHello alone | 20 | 2,640; 60 |
+| `bottleneck-carry` | The window for the handshake flight alone, with the handshake flight's losses charged to the response's window | L1-classical, L3-pq, L5-pq | lte, slow4g (queues of 16 packets and half a BDP) | none | strict, renum-pads-10, renum-pads-10-iw30, renum-pads-10-iw30-app10 | 40 (1 KB), 60 (35 KB) | 4,800 |
+| `rtt-estimate` | The server's RTT estimate when the response starts, and the response's time, behind a filled first flight | L1-classical, L3-pq-mtc, L3-pq | lte, thinup, longhaul | none | strict, renum-pads-10, renum-pads-10-iw30-app10, each also with BBRv2 (the last as one window of 30) | 40 (35 KB), 20 (1 MB) | 3,240 |
 | `bottleneck-paced` | A 30-packet window paced by quiche's BBRv2 against Cubic's burst, behind no queue limit and 16 packets | L1-classical, L3-pq, L5-pq | lte | none | strict, renum-pads-10, renum-pads-10-iw30, each with Cubic and BBRv2; BBRv2 with a 100 ms initial RTT | 60 (1 KB), 40 (35 KB) | 4,200 |
 | `thin-uplink` | The fill on an uplink it takes longer than a round trip to cross | L1-classical, L1-pq-kex, L3-pq, L3-pq-mtc, L5-pq-mtc | thinup (50 ms, 12 Mbit/s down, 750 kbit/s up) | none | strict, pads-10, renum-pads-10 | 100 | 1,500 |
 | `interop-aioquic-policy`, `-pq`, `internet-fill-policy`, `-mldsa` (`--policy`) | A client that fills only where its cache of earlier visits shows a gain | ten servers with four ECDSA chains; quiche and ngtcp2 with ten ML-DSA chains; 33 public servers and the ML-DSA-87 host | longhaul; lte, longhaul; the Internet | none | decided by the client per visit | 10 visits | 370; 400; 330; 10 |
@@ -919,16 +921,27 @@ operations in the same BoringSSL (see [On lan](#on-lan-the-cryptography)).
     handshake and the connection. The client records them with its own
     CPU times.
   - `--app-window N` (run.py's `app_cwnd`): the server's application
-    releases response data as a congestion window of N packets in slow
-    start would (N packets, plus two bytes for each byte quiche reports
-    acknowledged since the response began, less what it has written),
+    releases response data as a congestion window of N packets would,
     whatever quiche's own window. quiche has one initial window for the
     handshake flight and for application data; with a 30-packet window in
     quiche and `--app-window 10`, the 30 packets serve the handshake
     flight alone, which emulates a handshake-only allowance without
-    changing quiche. An approximation: the count of acknowledged bytes
-    includes headers and the handshake's last acknowledgements, and
-    quiche's own window (larger) still governs retransmissions.
+    changing quiche. The window grows by the bytes quiche reports
+    acknowledged since the response began (slow start). Since
+    `bottleneck-carry`, packets that quiche declares lost are charged to
+    it as congestion events (window x 0.7, never below two packets, then
+    one packet per window acknowledged; one event per window in flight),
+    and the handshake flight's losses are the first such event: the
+    response never starts from more than a default connection with the
+    same losses would. Before, only quiche's own, larger window knew of
+    them. An approximation: the count of acknowledged bytes includes
+    headers and the handshake's last acknowledgements, and the
+    application sees acknowledgements only when quiche calls it (1 MB
+    took 2% longer on lte and 25% longer on thinup than under strict,
+    with the old binary as with the new).
+  - The server's `x-pq-server-stats` header also carries its smoothed and
+    minimum RTT when it sent the response headers (`server_rtt_us`,
+    `server_min_rtt_us` in the results, since `rtt-estimate`).
 
 - **crypto-speed** (`harness/src/bin/crypto-speed.rs`) calls BoringSSL
   through `boring-sys`. It times key generation, key agreement or
@@ -3764,6 +3777,83 @@ failed; medians in ms):
   round is the window, and BBRv2 spreads the second round over most of a
   round trip: 283 ms against 286 without a fill for L3-pq, and 339 against
   315 for L5-pq, where Cubic gives 226 and 232 against 289 and 296.
+
+#### The handshake flight's losses, charged to the response's window
+
+`bottleneck-carry` (4,800 runs, none failed; `--bin-dir work/bin-carry`)
+repeats the split window (`renum-pads-10-iw30-app10`) with `--app-window`
+charging lost packets to the response's window (see the harness notes
+above). Median TTFB / TTLB of a 35 KB response in ms, and the server
+packets lost before the response began:
+
+| Path, queue | Suite | strict | fill, default window | fill, one window of 30 | split, losses charged | lost before the response (split) |
+|---|---|---|---|---|---|---|
+| lte, 16 packets | L1-classical | 145 / 231 | 145 / 231 | 145 / 305 | 145 / 230 | 0 |
+| | L3-pq | 289 / 430 | 226 / 368 | 246 / 394 | 246 / 397 | 1.6 |
+| | L5-pq | 296 / 440 | 232 / 378 | 307 / 455 | 307 / 458 | 6.7 |
+| slow4g, 16 packets | L1-classical | 348 / 618 | 348 / 618 | 348 / 972 | 348 / 610 | 0 |
+| | L3-pq | 672 / 971 | 580 / 886 | 471 / 1,080 | 471 / 734 | 0 |
+| | L5-pq | 720 / 1,040 | 929 / 1,227 | 518 / 1,121 | 518 / 781 | 0 |
+| slow4g, half a BDP | L1-classical | 348 / 659 | 348 / 659 | 348 / 1,351 | 348 / 774 | 0 |
+| | L3-pq | 837 / 1,208 | 775 / 1,151 | 530 / 1,520 | 530 / 956 | 0 |
+| | L5-pq | 842 / 1,208 | 896 / 1,253 | 576 / 1,565 | 576 / 1,002 | 0 |
+
+- **Where the handshake flight fits the queue, nothing changes**: the
+  slow4g and classical cells are those of `bottleneck-app` and
+  `bottleneck-short` (the uplink paces the flight on slow4g, and it loses
+  nothing).
+- **Where the flight overflows the queue, the response now pays for it.**
+  On lte behind 16 packets the ML-DSA flights lose 1.6 and 6.7 packets,
+  and the response starts from 7 packets in congestion avoidance: 151 ms
+  after its first byte, where the uncharged window of `bottleneck-short`
+  took 85 ms (TTLB 331 and 392 ms then, 397 and 458 now). The split is
+  then no faster than one window of 30, and for L5-pq slower than strict
+  (458 against 440 ms). That loss is the flight's own burst: pacing
+  removes it ([above](#a-paced-30-packet-window-behind-a-short-queue)).
+- On lte behind half a BDP nothing is lost and the cells repeat
+  `bottleneck-app` (not shown).
+
+#### The server's RTT estimate when the response starts
+
+`rtt-estimate` (3,240 runs, none failed; `--bin-dir work/bin-rtt`). A
+handshake in one round trip leaves the server one RTT sample where three
+round trips leave it three, and on a thin uplink the client's
+acknowledgements queue behind the fill. The server's smoothed RTT when it
+sent the response headers, and the time from the first to the last byte of
+a 35 KB response (medians, ms):
+
+| Path (RTT) | Suite | Server's smoothed RTT: strict / fill / fill, split | 35 KB after the first byte, Cubic: strict / fill / fill, split | BBRv2: strict / fill / fill, 30 packets |
+|---|---|---|---|---|
+| lte (70) | L1-classical | 72 / 72 / 72 | 86 / 86 / 85 | 156 / 160 / 72 |
+| | L3-pq-mtc | 73 / 74 / 73 | 86 / 86 / 85 | 131 / 166 / 79 |
+| | L3-pq | 76 / 74 / 80 | 82 / 81 / 85 | 107 / 131 / 79 |
+| thinup (50) | L1-classical | 65 / 132 / 132 | 67 / 67 / 66 | 118 / 157 / 107 |
+| | L3-pq-mtc | 70 / 127 / 127 | 67 / 67 / 66 | 115 / 180 / 104 |
+| | L3-pq | 59 / 71 / 105 | 63 / 62 / 66 | 80 / 103 / 104 |
+| longhaul (200) | L1-classical | 201 / 201 / 201 | 202 / 202 / 202 | 408 / 408 / 163 |
+| | L3-pq-mtc | 201 / 201 / 201 | 202 / 202 / 202 | 360 / 326 / 184 |
+| | L3-pq | 201 / 201 / 201 | 202 / 202 / 202 | 265 / 263 / 132 |
+
+- **On symmetric paths the estimate is right**, after one round trip as
+  after three (within 10 ms of the path's RTT).
+- **On the thin uplink the fill doubles it**: 132 ms behind ten datagrams
+  against 65 without, on a 50 ms path. The server's minimum RTT is 132 ms
+  too, since its only samples so far are of acknowledgements that queued
+  behind the fill.
+- **Cubic's response does not notice**: it does not pace from the
+  estimate, and the response takes the same time after its first byte
+  (within 4 ms) on every path. 1 MB behaves alike, but for the WebPKI
+  chain on thinup (791 ms without the fill, 865 ms with).
+- **BBRv2's response is slower after a shorter handshake** at the default
+  window: by 24-35 ms on lte, where the fill saved a round trip and the
+  estimate was right, and by 23-65 ms on thinup; not on longhaul. On lte
+  the cause is therefore not the RTT estimate; BBRv2 builds its model from
+  the handshake's acknowledgements, and a shorter handshake gives it
+  fewer (not traced). TTLB under BBRv2, strict / fill: lte 301 / 305, 355
+  / 324, 393 / 414; thinup 253 / 361, 320 / 416, 349 / 440; longhaul 810
+  / 811, 979 / 743, 1,037 / 959.
+- Not measured: the estimate under loss, and a server that sets its
+  initial RTT from a previous connection (RFC 9002, section 6.2.2).
 
 #### A thin uplink: the fill takes longer than a round trip
 

@@ -1133,6 +1133,39 @@ EXPERIMENTS = {
         "bottlenecks": ["bdp1", "bdp05"],
         "competing": [0],
     },
+    # The window for the handshake flight alone, with the packets that the
+    # handshake flight lost charged to the response's window (pq-server
+    # --app-window as of "bottleneck-carry"; before, only quiche's own,
+    # larger window knew of them): bottleneck-short's 16-packet queue, which
+    # drops the tail of an ML-DSA flight, and bottleneck-app's half-BDP
+    # queue, which drops the response's.
+    "bottleneck-carry": {
+        "suites": ["L1-classical", "L3-pq", "L5-pq"],
+        "networks": ["lte", "slow4g"],
+        "loss": ["none"],
+        "sizes": {"1KB": 40, "35KB": 60},
+        "knobs": ["strict", "renum-pads-10", "renum-pads-10-iw30",
+                  "renum-pads-10-iw30-app10"],
+        "chain": "webpki",
+        "bottlenecks": ["pkt16", "bdp05"],
+        "competing": [0],
+    },
+    # The server's RTT estimate when the response starts, and the response's
+    # time, behind a first flight that the client fills: a handshake in one
+    # round trip leaves the server one RTT sample where three round trips
+    # leave it three, and on a thin uplink the client's acknowledgements
+    # queue behind the fill. Cubic, which does not pace its window, against
+    # BBRv2, whose pacing rate comes from the estimate.
+    "rtt-estimate": {
+        "suites": ["L1-classical", "L3-pq-mtc", "L3-pq"],
+        "networks": ["lte", "thinup", "longhaul"],
+        "loss": ["none"],
+        "sizes": {"35KB": 40, "1MB": 20},
+        "knobs": ["strict", "renum-pads-10", "renum-pads-10-iw30-app10",
+                  "strict-bbr2", "renum-pads-10-bbr2",
+                  "renum-pads-10-iw30-bbr2"],
+        "chain": "webpki",
+    },
     # Queues shorter than the handshake flight, on paths whose uplink does
     # not pace the server through its amplification budget (bottleneck-app's
     # slow 4G did): does a 30-packet window overflow them with the handshake
@@ -1221,6 +1254,10 @@ TIMING_FIELDS = [
     "server_lost_packets",
     "server_retrans_packets",
     "server_lost_bytes",
+    # The server's smoothed and minimum RTT when it sent the response
+    # headers (us): the estimate with which the response starts.
+    "server_rtt_us",
+    "server_min_rtt_us",
     # With --pad-with parity: ClientHello datagrams the server rebuilt.
     "server_rebuilt",
     # CPU time of the handshake (to established) and of the connection

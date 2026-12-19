@@ -114,6 +114,8 @@ struct ServerStats {
     hs_cpu_us: Option<usize>,
     cpu_us: Option<usize>,
     rebuilt: Option<usize>,
+    rtt_us: Option<usize>,
+    min_rtt_us: Option<usize>,
 }
 
 fn parse_server_stats(value: &[u8]) -> ServerStats {
@@ -131,6 +133,8 @@ fn parse_server_stats(value: &[u8]) -> ServerStats {
             "hs_cpu_us" => stats.hs_cpu_us = v,
             "cpu_us" => stats.cpu_us = v,
             "rebuilt" => stats.rebuilt = v,
+            "rtt_us" => stats.rtt_us = v,
+            "min_rtt_us" => stats.min_rtt_us = v,
             _ => (),
         }
     }
@@ -993,6 +997,8 @@ fn print_timing(
         ("server_lost_packets", opt(server.lost)),
         ("server_retrans_packets", opt(server.retrans)),
         ("server_lost_bytes", opt(server.lost_bytes)),
+        ("server_rtt_us", opt(server.rtt_us)),
+        ("server_min_rtt_us", opt(server.min_rtt_us)),
         ("server_rebuilt", opt(server.rebuilt)),
         ("client_hs_cpu_us", cpu_us(times.cpu_established)),
         ("client_cpu_us", cpu_us(Some(cpu_ns()))),

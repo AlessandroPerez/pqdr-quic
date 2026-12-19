@@ -1,0 +1,21 @@
+rtt-estimate: 3240 runs (webpki chains)
+  rtt-estimate lte: 200/1080 runs, 0 failed, 8 min left
+  rtt-estimate lte: 400/1080 runs, 0 failed, 6 min left
+  rtt-estimate lte: 600/1080 runs, 0 failed, 5 min left
+  rtt-estimate lte: 800/1080 runs, 0 failed, 3 min left
+  rtt-estimate lte: 1000/1080 runs, 0 failed, 1 min left
+  rtt-estimate lte: 1080/1080 runs, 0 failed, 0 min left
+  rtt-estimate thinup: 200/1080 runs, 0 failed, 9 min left
+  rtt-estimate thinup: 400/1080 runs, 0 failed, 7 min left
+  rtt-estimate thinup: 600/1080 runs, 0 failed, 5 min left
+  rtt-estimate thinup: 800/1080 runs, 0 failed, 3 min left
+  rtt-estimate thinup: 1000/1080 runs, 0 failed, 1 min left
+  rtt-estimate thinup: 1080/1080 runs, 0 failed, 0 min left
+  rtt-estimate longhaul: 200/1080 runs, 0 failed, 16 min left
+  rtt-estimate longhaul: 400/1080 runs, 0 failed, 12 min left
+  rtt-estimate longhaul: 600/1080 runs, 0 failed, 9 min left
+  rtt-estimate longhaul: 800/1080 runs, 0 failed, 5 min left
+  rtt-estimate longhaul: 1000/1080 runs, 0 failed, 1 min left
+  rtt-estimate longhaul: 1080/1080 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/rtt-estimate.csv
+exit 0

@@ -54,9 +54,10 @@ const USAGE: &str = "Usage: pq-server [options]
   --compress ALG       Compress the certificate chain for clients that offer
                        it: none, brotli, zlib [default: none]
   --early-data on|off  Accept 0-RTT from resuming clients [default: off]
-  --app-window PKTS    Release response data as a window of PKTS packets in
-                       slow start would, whatever quiche's own window, which
-                       then serves the handshake flight alone [default: 0,
+  --app-window PKTS    Release response data as a window of PKTS packets
+                       would, whatever quiche's own window, which then
+                       serves the handshake flight alone; packets that the
+                       handshake flight lost are charged to it [default: 0,
                        off]";
 
 struct PartialResponse {
@@ -67,30 +68,103 @@ struct PartialResponse {
     written: usize,
 }
 
-/// With `--app-window`: how much response data a connection may write, as
-/// a congestion window of `bytes` in slow start would allow. quiche has one
-/// initial window for the handshake flight and for application data; this
-/// emulates, in the application, a larger one for the handshake alone.
-struct AppWindow {
-    /// The window's initial size.
-    bytes: u64,
+/// Cubic's multiplicative decrease (RFC 9438), as in quiche's recovery.
+const APP_WINDOW_BETA: f64 = 0.7;
 
-    /// quiche's count of acknowledged bytes when the first response began.
-    base: Option<u64>,
+/// With `--app-window`: how much response data a connection may write, as
+/// a congestion window of `bytes` would allow. quiche has one initial
+/// window for the handshake flight and for application data; this
+/// emulates, in the application, a larger one for the handshake alone.
+///
+/// The larger window is a credit to the handshake flight, not to the path:
+/// packets that the handshake flight lost are charged to this window as a
+/// congestion event, as are packets lost later, so that the response never
+/// starts from more than a default connection with the same losses would.
+struct AppWindow {
+    /// One packet's payload.
+    mss: u64,
+
+    /// The window now.
+    cwnd: f64,
+
+    /// Whether a loss has ended slow start.
+    avoidance: bool,
+
+    /// quiche's counts when last read: acknowledged bytes, lost packets.
+    seen: Option<(u64, u64)>,
+
+    /// Bytes acknowledged since the first response began.
+    acked: u64,
+
+    /// The count of acknowledged bytes that ends the recovery period: a
+    /// loss before it belongs to the congestion event already charged.
+    recovery_until: u64,
 
     /// Response body bytes written so far.
     written: u64,
 }
 
 impl AppWindow {
-    /// The body bytes that may be written now: the window, grown by the
-    /// bytes acknowledged, less the bytes in flight (written and not yet
-    /// acknowledged).
-    fn room(&mut self, conn: &quiche::Connection) -> usize {
-        let acked = conn.stats().acked_bytes;
-        let acked = acked - *self.base.get_or_insert(acked);
+    fn new(packets: u64, mss: u64) -> Self {
+        AppWindow {
+            mss,
+            cwnd: (packets * mss) as f64,
+            avoidance: false,
+            seen: None,
+            acked: 0,
+            recovery_until: 0,
+            written: 0,
+        }
+    }
 
-        (self.bytes + 2 * acked).saturating_sub(self.written) as usize
+    /// The body bytes that may be written now: the window less the bytes
+    /// in flight (written and not yet acknowledged).
+    fn room(&mut self, conn: &quiche::Connection) -> usize {
+        let stats = conn.stats();
+
+        self.update(stats.acked_bytes, stats.lost as u64)
+    }
+
+    /// `room()` from quiche's counts of acknowledged bytes and of packets
+    /// declared lost, both since the connection began.
+    fn update(&mut self, acked_bytes: u64, lost: u64) -> usize {
+        match self.seen {
+            // The first response begins. Losses so far are the handshake
+            // flight's: one congestion event.
+            None =>
+                if lost > 0 {
+                    self.congestion_event();
+                },
+
+            Some((acked_seen, lost_seen)) => {
+                let newly = acked_bytes.saturating_sub(acked_seen);
+                self.acked += newly;
+
+                // Slow start: one byte per byte acknowledged. Congestion
+                // avoidance: one packet per window acknowledged.
+                self.cwnd += if self.avoidance {
+                    self.mss as f64 * newly as f64 / self.cwnd
+                } else {
+                    newly as f64
+                };
+
+                if lost > lost_seen && self.acked >= self.recovery_until {
+                    self.congestion_event();
+                }
+            },
+        }
+
+        self.seen = Some((acked_bytes, lost));
+
+        let in_flight = self.written.saturating_sub(self.acked);
+
+        (self.cwnd as u64).saturating_sub(in_flight) as usize
+    }
+
+    fn congestion_event(&mut self) {
+        self.cwnd = (self.cwnd * APP_WINDOW_BETA).max(2.0 * self.mss as f64);
+        self.avoidance = true;
+        self.recovery_until = self.written;
     }
 }
 
@@ -338,10 +412,8 @@ fn main() {
                         conn,
                         http3_conn: None,
                         partial_responses: HashMap::new(),
-                        app_window: (app_window > 0).then(|| AppWindow {
-                            bytes: app_window * knobs.payload as u64,
-                            base: None,
-                            written: 0,
+                        app_window: (app_window > 0).then(|| {
+                            AppWindow::new(app_window, knobs.payload as u64)
                         }),
                         original_dcid: dcid,
                         paced: None,
@@ -501,6 +573,13 @@ fn handle_request(
         cpu.1.map_or("na".to_string(), |v| v.to_string()),
         cpu_ns().saturating_sub(cpu.0) / 1000,
     );
+    // The RTT estimate with which the response starts.
+    if let Some(path) = conn.path_stats().next() {
+        value += &format!(" rtt_us={}", path.rtt.as_micros());
+        if let Some(min_rtt) = path.min_rtt {
+            value += &format!(" min_rtt_us={}", min_rtt.as_micros());
+        }
+    }
     if let Some(n) = rebuilt {
         value += &format!(" rebuilt={n}");
     }
@@ -692,5 +771,68 @@ fn ip_bytes(src: &net::SocketAddr) -> Vec<u8> {
     match src.ip() {
         net::IpAddr::V4(a) => a.octets().to_vec(),
         net::IpAddr::V6(a) => a.octets().to_vec(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AppWindow;
+
+    const MSS: u64 = 1350;
+
+    #[test]
+    fn app_window_slow_start_without_loss() {
+        let mut w = AppWindow::new(10, MSS);
+
+        // The response begins after a handshake that lost nothing.
+        assert_eq!(w.update(40_000, 0), 10 * MSS as usize);
+        w.written += 10 * MSS;
+        assert_eq!(w.update(40_000, 0), 0);
+
+        // Five packets acknowledged: five leave the flight, the window
+        // grows by five.
+        assert_eq!(w.update(40_000 + 5 * MSS, 0), 10 * MSS as usize);
+    }
+
+    #[test]
+    fn app_window_charges_the_handshake_flights_loss() {
+        let mut w = AppWindow::new(10, MSS);
+
+        // The handshake flight lost six packets: the response starts from
+        // 0.7 of the window, in congestion avoidance.
+        assert_eq!(w.update(40_000, 6), 7 * MSS as usize);
+        w.written += 7 * MSS;
+
+        // A window acknowledged: seven packets leave the flight, the
+        // window grows by one.
+        let room = w.update(40_000 + 7 * MSS, 6);
+        assert_eq!(room, 8 * MSS as usize);
+    }
+
+    #[test]
+    fn app_window_one_event_per_recovery_period() {
+        let mut w = AppWindow::new(10, MSS);
+
+        assert_eq!(w.update(0, 0), 10 * MSS as usize);
+        w.written += 10 * MSS;
+
+        // Two losses of the same flight: one reduction.
+        w.update(MSS, 1);
+        let after_first = w.cwnd;
+        w.update(2 * MSS, 2);
+        assert!(w.cwnd >= after_first);
+
+        // A loss after that flight is acknowledged: another.
+        w.update(10 * MSS, 2);
+        let before = w.cwnd;
+        w.update(11 * MSS, 3);
+        assert!(w.cwnd < before);
+
+        // Never below two packets.
+        for lost in 4..40 {
+            w.recovery_until = 0;
+            w.update(11 * MSS, lost);
+        }
+        assert_eq!(w.cwnd, 2.0 * MSS as f64);
     }
 }
