@@ -1,0 +1,31 @@
+lte deep plain cubic  : done
+lte deep plain cubic 30 : done
+lte deep plain bbr2_gcongestion  : done
+lte deep plain bbr2_gcongestion 30 : done
+lte deep plain bbr2_gcongestion 30 100: done
+lte deep pq-w65 cubic  : done
+lte deep pq-w65 cubic 30 : done
+lte deep pq-w65 bbr2_gcongestion  : done
+lte deep pq-w65 bbr2_gcongestion 30 : done
+lte deep pq-w65 bbr2_gcongestion 30 100: done
+lte deep pq-w87 cubic  : done
+lte deep pq-w87 cubic 30 : done
+lte deep pq-w87 bbr2_gcongestion  : done
+lte deep pq-w87 bbr2_gcongestion 30 : done
+lte deep pq-w87 bbr2_gcongestion 30 100: done
+lte pkt16 plain cubic  : done
+lte pkt16 plain cubic 30 : done
+lte pkt16 plain bbr2_gcongestion  : done
+lte pkt16 plain bbr2_gcongestion 30 : done
+lte pkt16 plain bbr2_gcongestion 30 100: done
+lte pkt16 pq-w65 cubic  : done
+lte pkt16 pq-w65 cubic 30 : done
+lte pkt16 pq-w65 bbr2_gcongestion  : done
+lte pkt16 pq-w65 bbr2_gcongestion 30 : done
+lte pkt16 pq-w65 bbr2_gcongestion 30 100: done
+lte pkt16 pq-w87 cubic  : done
+lte pkt16 pq-w87 cubic 30 : done
+lte pkt16 pq-w87 bbr2_gcongestion  : done
+lte pkt16 pq-w87 bbr2_gcongestion 30 : done
+lte pkt16 pq-w87 bbr2_gcongestion 30 100: done
+exit 0

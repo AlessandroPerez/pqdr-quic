@@ -69,11 +69,21 @@ FIELDS = ["time", "host", "ip", "config", "rep", "established",
           "hs_recv_datagrams", "hs_recv_udp_bytes", "pto_count",
           "lost_packets", "acked_packets", "fill_packets", "rtt_ms", "cwnd",
           "first_flight_datagrams", "local_error", "peer_error", "error",
-          "delay_ms", "arrival_ms", "arrival_types", "policy"]
+          "delay_ms", "arrival_ms", "arrival_types", "policy",
+          "token_presented", "token_received"]
 
 
 DELAY = 0.0
 POLICY = ""
+TOKENS = ""
+
+# On request (--configs): no fill but the NEW_TOKEN of the previous visit,
+# and the path MTU draft's first flight (seven probes of 1,239-1,472 bytes
+# ahead of the ClientHello).
+EXTRA_CONFIGS = [
+    ("token", "token", 2),
+    ("draft", "draft", 9),
+]
 
 
 def handshake(host, ip, fill, fill_to, ca, mldsa=False):
@@ -85,6 +95,9 @@ def handshake(host, ip, fill, fill_to, ca, mldsa=False):
     if fill == "policy":
         # The client decides, from its cache of earlier visits (POLICY).
         cmd += ["--cache", POLICY, "--cache-key", host]
+    elif fill == "token":
+        # No fill: present the NEW_TOKEN of the last visit, wait for the next.
+        cmd += ["--token-file", TOKENS, "--token-key", host, "--linger", "1.0"]
     elif fill:
         cmd += ["--fill", fill]
     try:
@@ -135,7 +148,7 @@ def main():
                    "that decides the fill from its cache of earlier "
                    "visits (a new cache, beside --out)")
     args = p.parse_args()
-    global DELAY, CONFIGS, POLICY
+    global DELAY, CONFIGS, POLICY, TOKENS
     DELAY = args.delay
     if args.policy:
         CONFIGS = [("policy", "policy", 10)]
@@ -143,7 +156,12 @@ def main():
         cache.unlink(missing_ok=True)
         POLICY = str(cache)
     elif args.configs:
-        CONFIGS = [c for c in CONFIGS if c[0] in args.configs.split(",")]
+        CONFIGS = [c for c in CONFIGS + EXTRA_CONFIGS
+                   if c[0] in args.configs.split(",")]
+        if "token" in args.configs.split(","):
+            tokens = pathlib.Path(args.out).with_suffix(".tokens.json")
+            tokens.unlink(missing_ok=True)
+            TOKENS = str(tokens)
     ca = args.ca or subprocess.run(
         [str(PY), "-c", "import certifi; print(certifi.where())"],
         capture_output=True, text=True, check=True).stdout.strip()

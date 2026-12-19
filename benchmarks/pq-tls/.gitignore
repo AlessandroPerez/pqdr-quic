@@ -31,3 +31,5 @@ results/aborted/*.csv
 !work/livelock/harness/Cargo.lock
 # Packet traces are kept compressed (.pcap.xz).
 results/trace-pcap/*.pcap
+# NEW_TOKEN values kept between visits by the in-stack client.
+results/*.tokens.json

@@ -476,6 +476,10 @@ the two sets compare directly.
 | `bottleneck-paced` | A 30-packet window paced by quiche's BBRv2 against Cubic's burst, behind no queue limit and 16 packets | L1-classical, L3-pq, L5-pq | lte | none | strict, renum-pads-10, renum-pads-10-iw30, each with Cubic and BBRv2; BBRv2 with a 100 ms initial RTT | 60 (1 KB), 40 (35 KB) | 4,200 |
 | `thin-uplink` | The fill on an uplink it takes longer than a round trip to cross | L1-classical, L1-pq-kex, L3-pq, L3-pq-mtc, L5-pq-mtc | thinup (50 ms, 12 Mbit/s down, 750 kbit/s up) | none | strict, pads-10, renum-pads-10 | 100 | 1,500 |
 | `interop-aioquic-policy`, `-pq`, `internet-fill-policy`, `-mldsa` (`--policy`) | A client that fills only where its cache of earlier visits shows a gain | ten servers with four ECDSA chains; quiche and ngtcp2 with ten ML-DSA chains; 33 public servers and the ML-DSA-87 host | longhaul; lte, longhaul; the Internet | none | decided by the client per visit | 10 visits | 370; 400; 330; 10 |
+| `interop-aioquic-draft`, `-pq` (`--client aioquic --fills padding,draft,token`) | The path MTU draft's first flight and a NEW_TOKEN from the previous visit, against the PADDING fill | two ECDSA chains (10.5 and 24.6 KB flights), ten servers; six ML-DSA chains, quiche and ngtcp2 | longhaul; longhaul, lte | none | none, padding, draft, token | 30; 20 | 2,280; 1,920 |
+| `interop-aioquic-fillonly` (`--client aioquic --orders fill-only`) | The fill arrives alone: the ClientHello's two datagrams are lost | one ECDSA chain (10.5 KB flight), ten servers | longhaul | the ClientHello's first copies dropped at the client | none; padding, renumbered, renumbered+padding | 10 | 400 |
+| `internet-fill-token` (`internet_fill.py --configs none,token,draft,pads-10 --delay 0.05`) | Tokens and the draft's flight at public servers | 33 public HTTP/3 servers | the Internet, one vantage point | none | none, token, draft, pads-10 | 10 | 1,320 |
+| `instack-thin-uplink`, `instack-concurrent`, `instack-queue` (`instack_costs.py`) | The fill's costs again, by the client that writes it inside its stack and makes the same HTTP/3 request | a classical chain and ML-DSA chains (MTC-sized and WebPKI), quiche | thinup; slow4g, lte, broadband; lte behind no queue limit and 16 packets | none | none, padding, renumbered+padding; quiche with Cubic or BBRv2, default window or 30 packets | 100; 30 loads of 1, 3, 6; 40 | 1,200; 3,600; 4,800 |
 | `stall-trace-quiche-client`, `stall-trace-aioquic-client` (`run.py fill-loss3 --pcap`, `interop_handshake.py --client aioquic --loss bern5` under tcpdump; `trace_serverhello.py`) | Why do handshakes at quiche's server stall under loss, and why more often behind a fill? | L3-pq (WebPKI); one ECDSA chain (24.6 KB flight) | lte | bern5 | strict, renum-pads-10; none, renumbered+padding | 300; 250 | 600; 500 |
 | `bottleneck-short` | Is the 30-packet window safe behind a queue shorter than the handshake flight? | L1-classical, L3-pq, L5-pq | lte, broadband | drop-tail of 8, 16 and 32 packets; no competing flow | strict, renum-pads-10, renum-pads-10-iw30, renum-pads-10-iw30-app10 | 60 (1 KB), 40 (35 KB) | 7,200 |
 | `interop-picoquic-nofill`, `interop-picoquic-fill` | When does picoquic answer with a Retry, and what does a fill meet then? | one ECDSA chain (10.5 KB flight), picoquic | broadband | none | none; renumbered+padding in three orders | 120; 40 | 120; 160 |
@@ -3809,7 +3813,7 @@ state of each visit (`learn`, `none`, `trial`, `keep`, `stop`, `retry`).
 
 - **In emulation** (770 handshakes, none failed): ten servers with a
   classical chain and the 10.5, 24.6 and 33.5 KB flights on longhaul (37
-  cells; aioquic's server only the first two), and quiche and ngtcp2 with
+  cells; aioquic's server only the 10.5 KB flight), and quiche and ngtcp2 with
   the ten ML-DSA chains on lte and longhaul (40 cells). The client never
   filled in 13 cells (flight within the ClientHello's budget), tried and
   stopped in 19 (the fill changed the handshake by at most 0.06 round
@@ -3824,3 +3828,230 @@ state of each visit (`learn`, `none`, `trial`, `keep`, `stop`, `retry`).
   at two servers; the window-sized fill sends eight more at each.
 - **At the ML-DSA-87 server** (`internet-fill-policy-mldsa`, 10
   handshakes): two visits behind eight datagrams, no gain, no fill after.
+
+#### The path MTU draft's flight, and a token instead of a fill
+
+draft-seemann-quic-ppdplpmtud-00 (section 4.1) has a client send, within
+its initial window, seven probes of 1,472, 1,433, 1,394, 1,355, 1,317,
+1,278 and 1,239 bytes ahead of a two-datagram ClientHello, the probes
+carrying copies of the ClientHello's CRYPTO data: 11,888 bytes.
+`aioquic_fill_client.py --fill draft` builds that flight inside aioquic's
+stack (each probe an Initial packet with the next range of the CRYPTO data,
+the whole of it again once it has all been copied, and PADDING; the
+ClientHello follows, whole). It is our reading of the draft, not the
+draft authors' proof of concept. The socket is set to
+`IP_PMTUDISC_PROBE`, and a "message too long" error counts as a lost probe.
+
+`--token-file FILE` makes the client present the NEW_TOKEN that its last
+visit to the server received, and store the one it receives (`--linger`
+keeps the connection open until one arrives); `--fills token` in
+`interop_handshake.py` and `--configs token` in `internet_fill.py` use it,
+so that the first visit of a cell has no token and the others do.
+
+    PQTLS_NS=pqe ./interop_handshake.py --client aioquic --fills padding,draft,token \
+        --chains small,large --networks longhaul --reps 30 --initial-rtt 0.333 \
+        --out results/interop-aioquic-draft.csv
+    PQTLS_NS=pqf ./interop_handshake.py --client aioquic --fills padding,draft,token \
+        --stacks quiche,ngtcp2 --chains pq-m44,pq-m65,pq-m87,pq-w44,pq-w65,pq-w87 \
+        --networks longhaul,lte --reps 20 --initial-rtt 0.333 \
+        --out results/interop-aioquic-draft-pq.csv
+
+Median handshake in path RTTs on longhaul (2,280 handshakes at ten
+servers, none failed; "token" is the 29 visits with a token; "-": the
+server issued none):
+
+| Server | 10.5 KB: none | padding | draft | token | 24.6 KB: none | padding | draft | token |
+|---|---|---|---|---|---|---|---|---|
+| quiche | 2.0 | 1.0 | 1.0 | - | 3.0 | 2.0 | 2.0 | - |
+| ngtcp2 | 2.0 | 1.0 | 1.0 | 1.0 | 3.0 | 2.5 | 2.5 | 2.5 |
+| quic-go | 2.0 | 1.0 | 1.0 | 1.0 | 2.1 | 1.0 | 1.0 | 1.2 |
+| aioquic | 2.0 | 1.0 | 1.0 | - | | | | |
+| quinn | 2.0 | 1.0 | 1.0 | 1.0 | 3.0 | 2.5 | 2.0 | 2.5 |
+| picoquic | 2.0 | 1.0 | 1.0 | 1.0 | 2.0 | 2.0 | 2.0 | 2.0 |
+| lsquic | 2.0 | 1.0 | 1.0 | 2.0 | 2.0 | 1.0 | 1.0 | 2.0 |
+| neqo | 2.0 | 1.2 | 2.0 | 2.0 | 2.4 | 2.3 | 2.3 | 2.4 |
+| s2n-quic | 2.0 | 1.0 | 1.0 | - | 2.3 | 2.3 | 2.3 | - |
+| tquic | 2.0 | 1.0 | 1.0 | 1.0 | 2.0 | 1.2 | 1.2 | 1.2 |
+
+- **The draft's flight** took the round trips of the PADDING fill at nine
+  servers for the small flight. neqo kept two, as it does behind any fill
+  that repeats CRYPTO data: it answers the duplicate by sending its own
+  flight again, and the client met a probe timeout in all 30 runs. Six
+  servers sent 2.8 to 10.4 KB more than without a fill (aioquic's its whole
+  flight again; quiche 3.0, neqo 2.8, s2n-quic 3.8, tquic 4.8, picoquic
+  5.6); behind PADDING only picoquic did (5.6 KB).
+- **Tokens**: seven servers issue a NEW_TOKEN; quiche's, aioquic's and
+  s2n-quic's do not. With the token and a first flight of 2.4 KB, the client
+  took the fill's round trips at ngtcp2, quic-go, quinn, picoquic and tquic
+  for both flights. lsquic and neqo issue tokens and kept the round trips of
+  a client without one.
+- **ML-DSA chains** (1,920 handshakes at quiche and ngtcp2, none failed):
+  the draft's flight took the PADDING fill's round trips in all 24 cells,
+  and a token did in all 12 at ngtcp2, with first flights of 2.4 to 3.8 KB
+  against 12.0 to 13.4.
+
+#### The fill arrives alone
+
+`--order fill-only` drops the ClientHello's datagrams of the first flight
+at the client, as a path that loses both would, so that the server first
+sees the fill (10.5 KB flight on longhaul, initial RTT 333 ms, 10 runs per
+cell; 400 handshakes, none failed):
+
+    PQTLS_NS=pqg ./interop_handshake.py --client aioquic --orders fill-only \
+        --chains small --networks longhaul --reps 10 --initial-rtt 0.333 \
+        --out results/interop-aioquic-fillonly.csv
+
+- **Behind `renumbered+padding`** (one copy of the ClientHello in the
+  fill) the handshake completed in one round trip at nine servers and in
+  1.2 at neqo, with no probe timeout: the copy stood in. Behind
+  `renumbered`, likewise at nine; neqo took two.
+- **Behind `padding`** the server has no ClientHello. The client waited
+  its probe timeout (666 ms) and sent the ClientHello again; the handshake
+  then took one round trip at seven servers and 1.2 at neqo (871 to 906 ms
+  in all), so these eight had counted the fill. ngtcp2 took two more round
+  trips (1,073 ms: it does not count a fill that arrives ahead of the
+  ClientHello), and lsquic answered the fill so that the client resent
+  the ClientHello without waiting (406 ms, two round trips).
+
+Without a fill, a first flight lost whole costs the probe timeout and two
+round trips at these servers (1,073 ms).
+
+#### Tokens and the draft's flight at public servers
+
+    ./internet_fill.py --hosts <the 33> --configs none,token,draft,pads-10 \
+        --reps 10 --gap 1 --delay 0.05 --out results/internet-fill-token.csv
+
+Ten visits per server and first flight, behind the 50 ms delay line, one
+handshake a second over all servers (1,320 handshakes). A first attempt
+at this run was stopped after 151 handshakes and discarded: the client
+exited on the kernel's "message too long" for the 1,472-byte probe (the
+path MTU from the vantage point is 1,492 bytes), which it now counts as a
+lost probe.
+
+- **Completion**: all 330 without a fill, all 330 in the token
+  configuration (123 without a token, 207 with one) and all 330 behind
+  `pads-10` completed. Behind `draft`, 263 of 330 did.
+- **The draft's flight failed** in all ten handshakes at each of six sites
+  that one CDN serves (`www.fastly.com`, `www.mozilla.org`,
+  `www.paypal.com`, `www.reddit.com`, `www.spotify.com`,
+  `www.theguardian.com`) and in seven of ten at `www.litespeedtech.com`.
+  At the six sites the client received the server's Initial (1,280 bytes)
+  and the short tail of its flight, never the large Handshake datagrams,
+  and the server went on as if the flight had arrived. Five further
+  handshakes at `www.fastly.com` with `--probe-sizes`: with probes of at
+  most 1,280, 1,281 and 1,350 bytes the handshake completed and the
+  server's Handshake datagrams were 1,280, 1,281 and 1,350 bytes; with
+  probes up to 1,400 and up to 1,433 bytes it failed in the same way. So
+  these servers size their datagrams by the largest datagram they received
+  from the client, and datagrams of 1,400 bytes did not reach the vantage
+  point from them, though the client's reached them.
+- **A Retry for the draft's flight**: `nghttp2.org` answered each of the
+  ten with Retry packets (two round trips, against one for every other
+  first flight there).
+- **Where the limit binds** (`www.google.com`, `www.youtube.com`): two
+  round trips without a fill, one behind `pads-10` and behind `draft`.
+- **Tokens**: 23 of the 33 servers issued a NEW_TOKEN. With it and no fill,
+  the two servers above took one round trip (1.18 against 2.03), and
+  `yandex.ru`, which answers every first flight with a Retry, sent none
+  and took one round trip, not two. The ten that issued none:
+  `blog.cloudflare.com`, `cloudflare-quic.com`, `www.cloudflare.com`,
+  `discord.com`, `www.shopify.com`, `www.linkedin.com`, `www.taobao.com`,
+  `www.wordpress.com`, `quic.aiortc.org` and `quic.nginx.org`.
+
+#### The fill's costs, by the client that writes it inside its stack
+
+`thin-uplink`, `concurrent`, `bottleneck-short` and `bottleneck-paced`
+measure the fill's costs with pq-client, which builds the fill beside
+quiche, outside its congestion control. `instack_costs.py` repeats them
+with `aioquic_fill_client.py`, whose fill is written by aioquic's packet
+builder and counted by its congestion control and loss recovery. With
+`--request PATH` that client makes the same HTTP/3 GET after the handshake
+(sent with its Finished) and reports `ttfb_ms` and `ttlb_ms`;
+`--start-at EPOCH` makes several clients connect at the same instant. The
+server is the unmodified quiche server (`pq-server`), over a classical
+chain (`plain`) and real ML-DSA chains; the client's initial RTT is 333 ms.
+
+    PQTLS_NS=pqi ./instack_costs.py --experiment thin-uplink
+    PQTLS_NS=pqi ./instack_costs.py --experiment concurrent
+    PQTLS_NS=pqh ./instack_costs.py --experiment queue
+
+**Thin uplink** (`instack-thin-uplink`: thinup, 1 KB response, 100 runs per
+cell; 1,200 runs, none failed; medians in ms, handshake / TTFB):
+
+| Chain | no fill | PADDING to ten | one copy, then PADDING |
+|---|---|---|---|
+| classical | 82 / 160 | 83 / 214 | 83 / 214 |
+| ML-DSA-65, MTC-sized | 147 / 203 | 95 / 221 | 95 / 221 |
+| ML-DSA-87, MTC-sized | 148 / 205 | 96 / 223 | 96 / 223 |
+| ML-DSA-65, WebPKI | 199 / 256 | 220 / 278 | 220 / 279 |
+
+As with the first client: where the fill saves a round trip the handshake
+completes about 52 ms sooner, but the request queues behind the fill on the
+750 kbit/s uplink and the first byte arrives 18 ms later; where it saves
+none, it costs 22 to 54 ms.
+
+**Several connections at once** (`instack-concurrent`: 1, 3 or 6 clients
+started at the same instant, 30 loads of each; 3,600 connections, none
+failed; median TTFB in ms, no fill → one copy, then PADDING):
+
+| Path | Chain | 1 client | 3 clients | 6 clients |
+|---|---|---|---|---|
+| slow4g | classical | 371 → 372 | 411 → 612 | 451 → 1,049 |
+| slow4g | ML-DSA-65, WebPKI | 605 → 579 | 709 → 851 | 1,018 → 1,369 |
+| lte | classical | 153 → 153 | 156 → 158 | 160 → 174 |
+| lte | ML-DSA-65, WebPKI | 295 → 231 | 306 → 242 | 313 → 258 |
+| broadband | classical | 70 → 70 | 71 → 72 | 73 → 82 |
+| broadband | ML-DSA-65, WebPKI | 133 → 103 | 136 → 106 | 139 → 116 |
+
+The pattern is the first client's (`concurrent`): on slow4g, whose uplink
+takes 128 ms to carry one filled flight, each fill queues ahead of the
+next connection's ClientHello and request; on lte and broadband six
+classical connections lose 14 and 9 ms and six with ML-DSA-65 still gain
+55 and 23 ms.
+
+**Queues and pacing** (`instack-queue`: lte, no queue limit and a drop-tail
+queue of 16 packets; 40 runs per cell; 4,800 runs, none failed). Median TTFB
+of a 1 KB response in ms, no fill → one copy, then PADDING; in brackets the
+mean packets the queue dropped behind the fill:
+
+| Server | queue | classical | ML-DSA-65, WebPKI | ML-DSA-87, WebPKI |
+|---|---|---|---|---|
+| Cubic, default window | none | 153 → 154 | 296 → 231 | 301 → 238 |
+| Cubic, default window | 16 | 153 → 154 | 295 → 231 [0] | 301 → 315 [1.7] |
+| Cubic, 30 packets | none | 153 → 154 | 235 → 168 | 241 → 174 |
+| Cubic, 30 packets | 16 | 153 → 154 | 234 → 251 [2.7] | 397 → 312 [12.0] |
+| BBRv2, default window | none | 153 → 154 | 288 → 285 | 317 → 340 |
+| BBRv2, default window | 16 | 153 → 154 | 288 → 291 [0] | 316 → 339 [0] |
+| BBRv2, 30 packets | none | 153 → 154 | 261 → 201 | 283 → 227 |
+| BBRv2, 30 packets | 16 | 153 → 154 | 261 → 201 [0] | 283 → 227 [0] |
+| BBRv2, 30 packets, initial RTT 100 ms | 16 | 153 → 154 | 261 → 173 [0] | 283 → 188 [0] |
+
+Median TTLB of a 35 KB response behind the 16-packet queue, no fill → fill:
+
+| Server | classical | ML-DSA-65, WebPKI | ML-DSA-87, WebPKI |
+|---|---|---|---|
+| Cubic, default window | 239 → 240 | 378 → 314 | 446 → 461 |
+| Cubic, 30 packets | 313 → 313 | 393 → 444 | 542 → 459 |
+| BBRv2, default window | 307 → 311 | 392 → 416 | 394 → 431 |
+| BBRv2, 30 packets | 223 → 223 | 338 → 278 | 360 → 281 |
+| BBRv2, 30 packets, initial RTT 100 ms | 223 → 224 | 338 → 250 | 360 → 265 |
+
+- **Paced, the 30-packet window loses nothing** behind the 16-packet queue
+  and the first byte arrives at 201 and 227 ms behind the fill (173 and 188
+  with an initial RTT of 100 ms, the same as behind no queue limit), against
+  295 and 301 at Cubic's default window without a fill. The first client's
+  figures in `bottleneck-paced` are within 8 ms of these.
+- **Unpaced, it loses the flight's tail**: 2.7 and 12 packets of the
+  ML-DSA-65 and -87 flights (251 and 312 ms). Without a fill, a 30-packet
+  window sends the rest of ML-DSA-87's flight at once in its second round
+  and loses 8.3 packets (397 ms).
+- **At BBRv2's default window the fill gains nothing**: 285 to 291 ms
+  against 288 for ML-DSA-65, and 339 to 340 against 316 to 317 for
+  ML-DSA-87, as with the first client.
+- **One cell differs from the first client's**: at Cubic's default window
+  behind the 16-packet queue, the fill made ML-DSA-87's handshake slower
+  (315 ms against 301). This client acknowledges quiche's first round in
+  one datagram; quiche's window then covers the rest of the flight, which
+  leaves at once and lost two packets in 34 of 40 runs. pq-client, whose
+  acknowledgements come in several datagrams, lost none there
+  (`bottleneck-short`: 232 ms).

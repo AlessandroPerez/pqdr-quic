@@ -1,0 +1,145 @@
+longhaul quiche tree 504c2e09 pq-m44: done
+longhaul quiche tree 504c2e09 pq-m65: done
+longhaul quiche tree 504c2e09 pq-m87: done
+longhaul quiche tree 504c2e09 pq-w44: done
+longhaul quiche tree 504c2e09 pq-w65: done
+longhaul quiche tree 504c2e09 pq-w87: done
+longhaul ngtcp2 v1.26.0 pq-m44: done
+longhaul ngtcp2 v1.26.0 pq-m65: done
+longhaul ngtcp2 v1.26.0 pq-m87: done
+longhaul ngtcp2 v1.26.0 pq-w44: done
+longhaul ngtcp2 v1.26.0 pq-w65: done
+longhaul ngtcp2 v1.26.0 pq-w87: done
+lte quiche tree 504c2e09 pq-m44: done
+lte quiche tree 504c2e09 pq-m65: done
+lte quiche tree 504c2e09 pq-m87: done
+lte quiche tree 504c2e09 pq-w44: done
+lte quiche tree 504c2e09 pq-w65: done
+lte quiche tree 504c2e09 pq-w87: done
+lte ngtcp2 v1.26.0 pq-m44: done
+lte ngtcp2 v1.26.0 pq-m65: done
+lte ngtcp2 v1.26.0 pq-m87: done
+lte ngtcp2 v1.26.0 pq-w44: done
+lte ngtcp2 v1.26.0 pq-w65: done
+lte ngtcp2 v1.26.0 pq-w87: done
+longhaul ngtcp2 pq-m44
+    draft                  20/20   206.3 ms = 1.03 RTT, flight   7263 B, 0 PTOs
+    none                   20/20   205.4 ms = 1.03 RTT, flight   7200 B, 0 PTOs
+    padding     ch-first   20/20   206.1 ms = 1.03 RTT, flight   7263 B, 0 PTOs
+    token                  20/20   205.4 ms = 1.03 RTT, flight   7263 B, 0 PTOs
+longhaul ngtcp2 pq-m65
+    draft                  20/20   206.1 ms = 1.03 RTT, flight   9663 B, 0 PTOs
+    none                   20/20   407.8 ms = 2.04 RTT, flight   9600 B, 0 PTOs
+    padding     ch-first   20/20   206.0 ms = 1.03 RTT, flight   9663 B, 0 PTOs
+    token                  20/20   205.5 ms = 1.03 RTT, flight   9663 B, 0 PTOs
+longhaul ngtcp2 pq-m87
+    draft                  20/20   206.0 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+    none                   20/20   407.8 ms = 2.04 RTT, flight  10800 B, 0 PTOs
+    padding     ch-first   20/20   206.4 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+    token                  20/20   205.7 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+longhaul ngtcp2 pq-w44
+    draft                  20/20   408.0 ms = 2.04 RTT, flight  19263 B, 0 PTOs
+    none                   20/20   407.8 ms = 2.04 RTT, flight  19200 B, 0 PTOs
+    padding     ch-first   20/20   408.1 ms = 2.04 RTT, flight  19263 B, 0 PTOs
+    token                  20/20   407.7 ms = 2.04 RTT, flight  19263 B, 0 PTOs
+longhaul ngtcp2 pq-w65
+    draft                  20/20   498.1 ms = 2.49 RTT, flight  25263 B, 0 PTOs
+    none                   20/20   608.7 ms = 3.04 RTT, flight  25200 B, 20 PTOs
+    padding     ch-first   20/20   498.0 ms = 2.49 RTT, flight  25263 B, 0 PTOs
+    token                  20/20   498.0 ms = 2.49 RTT, flight  25263 B, 1 PTOs
+longhaul ngtcp2 pq-w87
+    draft                  20/20   609.9 ms = 3.05 RTT, flight  33663 B, 20 PTOs
+    none                   20/20   659.5 ms = 3.30 RTT, flight  33600 B, 20 PTOs
+    padding     ch-first   20/20   609.8 ms = 3.05 RTT, flight  33663 B, 20 PTOs
+    token                  20/20   609.8 ms = 3.05 RTT, flight  33663 B, 20 PTOs
+longhaul quiche pq-m44
+    draft                  20/20   205.7 ms = 1.03 RTT, flight   6611 B, 0 PTOs
+    none                   20/20   204.8 ms = 1.02 RTT, flight   6612 B, 0 PTOs
+    padding     ch-first   20/20   205.7 ms = 1.03 RTT, flight   6611 B, 0 PTOs
+    token                  20/20   204.8 ms = 1.02 RTT, flight   6612 B, 0 PTOs
+longhaul quiche pq-m65
+    draft                  20/20   205.9 ms = 1.03 RTT, flight   8199 B, 0 PTOs
+    none                   20/20   407.5 ms = 2.04 RTT, flight   8200 B, 0 PTOs
+    padding     ch-first   20/20   205.7 ms = 1.03 RTT, flight   8199 B, 0 PTOs
+    token                  20/20   407.5 ms = 2.04 RTT, flight   8200 B, 0 PTOs
+longhaul quiche pq-m87
+    draft                  20/20   205.8 ms = 1.03 RTT, flight  10275 B, 0 PTOs
+    none                   20/20   407.9 ms = 2.04 RTT, flight  10276 B, 0 PTOs
+    padding     ch-first   20/20   205.8 ms = 1.03 RTT, flight  10275 B, 0 PTOs
+    token                  20/20   407.7 ms = 2.04 RTT, flight  10276 B, 0 PTOs
+longhaul quiche pq-w44
+    draft                  20/20   408.3 ms = 2.04 RTT, flight  18388 B, 0 PTOs
+    none                   20/20   407.9 ms = 2.04 RTT, flight  18330 B, 0 PTOs
+    padding     ch-first   20/20   408.1 ms = 2.04 RTT, flight  18388 B, 0 PTOs
+    token                  20/20   407.8 ms = 2.04 RTT, flight  18330 B, 0 PTOs
+longhaul quiche pq-w65
+    draft                  20/20   408.9 ms = 2.04 RTT, flight  24418 B, 0 PTOs
+    none                   20/20   608.9 ms = 3.04 RTT, flight  24421 B, 10 PTOs
+    padding     ch-first   20/20   408.5 ms = 2.04 RTT, flight  24418 B, 0 PTOs
+    token                  20/20   608.8 ms = 3.04 RTT, flight  24421 B, 11 PTOs
+longhaul quiche pq-w87
+    draft                  20/20   409.5 ms = 2.05 RTT, flight  32654 B, 0 PTOs
+    none                   20/20   608.8 ms = 3.04 RTT, flight  32657 B, 11 PTOs
+    padding     ch-first   20/20   409.3 ms = 2.05 RTT, flight  32654 B, 0 PTOs
+    token                  20/20   608.7 ms = 3.04 RTT, flight  32688 B, 7 PTOs
+lte ngtcp2 pq-m44
+    draft                  20/20    82.3 ms = 1.18 RTT, flight   9915 B, 0 PTOs
+    none                   20/20    81.5 ms = 1.16 RTT, flight   7200 B, 0 PTOs
+    padding     ch-first   20/20    81.8 ms = 1.17 RTT, flight   7263 B, 0 PTOs
+    token                  20/20    81.6 ms = 1.17 RTT, flight   7263 B, 0 PTOs
+lte ngtcp2 pq-m65
+    draft                  20/20    83.3 ms = 1.19 RTT, flight  10863 B, 0 PTOs
+    none                   20/20   149.8 ms = 2.14 RTT, flight   9600 B, 0 PTOs
+    padding     ch-first   20/20    83.2 ms = 1.19 RTT, flight   9663 B, 0 PTOs
+    token                  20/20    83.0 ms = 1.19 RTT, flight   9663 B, 0 PTOs
+lte ngtcp2 pq-m87
+    draft                  20/20    85.4 ms = 1.22 RTT, flight  13484 B, 0 PTOs
+    none                   20/20   151.7 ms = 2.17 RTT, flight  10800 B, 0 PTOs
+    padding     ch-first   20/20    84.7 ms = 1.21 RTT, flight  10800 B, 0 PTOs
+    token                  20/20    84.4 ms = 1.21 RTT, flight  10863 B, 0 PTOs
+lte ngtcp2 pq-w44
+    draft                  20/20   158.7 ms = 2.27 RTT, flight  20841 B, 0 PTOs
+    none                   20/20   157.0 ms = 2.24 RTT, flight  19200 B, 0 PTOs
+    padding     ch-first   20/20   157.2 ms = 2.25 RTT, flight  19200 B, 0 PTOs
+    token                  20/20   158.7 ms = 2.27 RTT, flight  19263 B, 0 PTOs
+lte ngtcp2 pq-w65
+    draft                  20/20   166.0 ms = 2.37 RTT, flight  26715 B, 0 PTOs
+    none                   20/20   222.2 ms = 3.17 RTT, flight  25200 B, 20 PTOs
+    padding     ch-first   20/20   161.7 ms = 2.31 RTT, flight  25200 B, 0 PTOs
+    token                  20/20   163.0 ms = 2.33 RTT, flight  25263 B, 1 PTOs
+lte ngtcp2 pq-w87
+    draft                  20/20   181.7 ms = 2.60 RTT, flight  35115 B, 0 PTOs
+    none                   20/20   232.2 ms = 3.32 RTT, flight  33600 B, 20 PTOs
+    padding     ch-first   20/20   179.0 ms = 2.56 RTT, flight  33600 B, 0 PTOs
+    token                  20/20   179.2 ms = 2.56 RTT, flight  33663 B, 1 PTOs
+lte quiche pq-m44
+    draft                  20/20    81.3 ms = 1.16 RTT, flight  10212 B, 0 PTOs
+    none                   20/20    80.8 ms = 1.15 RTT, flight   7812 B, 0 PTOs
+    padding     ch-first   20/20    81.0 ms = 1.16 RTT, flight   7811 B, 0 PTOs
+    token                  20/20    80.8 ms = 1.15 RTT, flight   7812 B, 0 PTOs
+lte quiche pq-m65
+    draft                  20/20    82.7 ms = 1.18 RTT, flight  11800 B, 0 PTOs
+    none                   20/20   149.2 ms = 2.13 RTT, flight   9400 B, 0 PTOs
+    padding     ch-first   20/20    82.3 ms = 1.18 RTT, flight   9399 B, 0 PTOs
+    token                  20/20   149.3 ms = 2.13 RTT, flight   9400 B, 0 PTOs
+lte quiche pq-m87
+    draft                  20/20    84.3 ms = 1.20 RTT, flight  13935 B, 0 PTOs
+    none                   20/20   150.8 ms = 2.15 RTT, flight  11476 B, 0 PTOs
+    padding     ch-first   20/20    83.9 ms = 1.20 RTT, flight  11475 B, 0 PTOs
+    token                  20/20   150.8 ms = 2.15 RTT, flight  11476 B, 0 PTOs
+lte quiche pq-w44
+    draft                  20/20   153.3 ms = 2.19 RTT, flight  24984 B, 0 PTOs
+    none                   20/20   156.1 ms = 2.23 RTT, flight  19589 B, 0 PTOs
+    padding     ch-first   20/20   152.8 ms = 2.18 RTT, flight  19589 B, 0 PTOs
+    token                  20/20   156.0 ms = 2.23 RTT, flight  19589 B, 0 PTOs
+lte quiche pq-w65
+    draft                  20/20   157.7 ms = 2.25 RTT, flight  31015 B, 0 PTOs
+    none                   20/20   221.3 ms = 3.16 RTT, flight  25680 B, 20 PTOs
+    padding     ch-first   20/20   157.4 ms = 2.25 RTT, flight  25679 B, 0 PTOs
+    token                  20/20   221.5 ms = 3.16 RTT, flight  25680 B, 19 PTOs
+lte quiche pq-w87
+    draft                  20/20   163.9 ms = 2.34 RTT, flight  39557 B, 0 PTOs
+    none                   20/20   227.5 ms = 3.25 RTT, flight  34160 B, 20 PTOs
+    padding     ch-first   20/20   163.3 ms = 2.33 RTT, flight  34220 B, 0 PTOs
+    token                  20/20   227.5 ms = 3.25 RTT, flight  34160 B, 20 PTOs
+exit 0

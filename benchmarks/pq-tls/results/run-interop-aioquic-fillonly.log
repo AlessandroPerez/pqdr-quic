@@ -1,0 +1,61 @@
+longhaul quiche tree 504c2e09 small: done
+longhaul ngtcp2 v1.26.0 small: done
+longhaul quic-go v0.66.0 small: done
+longhaul aioquic 1.9.3 (PyPI) small: done
+longhaul quinn quinn-0.11.12 small: done
+longhaul picoquic v2026.12.15.b561872 small: done
+longhaul lsquic v4.13.0 small: done
+longhaul neqo v0.37.0 small: done
+longhaul s2n-quic v1.93.0 small: done
+longhaul tquic v1.6.0 small: done
+longhaul aioquic small
+    none                   10/10   408.9 ms = 2.04 RTT, flight  10247 B, 0 PTOs
+    padding     fill-only  10/10   872.1 ms = 4.36 RTT, flight  10247 B, 10 PTOs
+    renumbered  fill-only  10/10   207.0 ms = 1.04 RTT, flight  17642 B, 0 PTOs
+    renumbered+padding fill-only  10/10   206.8 ms = 1.03 RTT, flight  10248 B, 0 PTOs
+longhaul lsquic small
+    none                   10/10   406.8 ms = 2.03 RTT, flight   9097 B, 0 PTOs
+    padding     fill-only  10/10   406.1 ms = 2.03 RTT, flight   9199 B, 0 PTOs
+    renumbered  fill-only  10/10   205.3 ms = 1.03 RTT, flight   9050 B, 0 PTOs
+    renumbered+padding fill-only  10/10   205.2 ms = 1.03 RTT, flight   9050 B, 0 PTOs
+longhaul neqo small
+    none                   10/10   408.9 ms = 2.04 RTT, flight  10236 B, 0 PTOs
+    padding     fill-only  10/10   906.3 ms = 4.53 RTT, flight  10236 B, 10 PTOs
+    renumbered  fill-only  10/10   409.5 ms = 2.05 RTT, flight  13040 B, 0 PTOs
+    renumbered+padding fill-only  10/10   241.1 ms = 1.21 RTT, flight  10236 B, 0 PTOs
+longhaul ngtcp2 small
+    none                   10/10   407.1 ms = 2.04 RTT, flight  10800 B, 0 PTOs
+    padding     fill-only  10/10  1073.1 ms = 5.37 RTT, flight  10800 B, 10 PTOs
+    renumbered  fill-only  10/10   205.7 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+    renumbered+padding fill-only  10/10   205.6 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+longhaul picoquic small
+    none                   10/10   407.1 ms = 2.04 RTT, flight  10254 B, 0 PTOs
+    padding     fill-only  10/10   871.6 ms = 4.36 RTT, flight  12163 B, 10 PTOs
+    renumbered  fill-only  10/10   205.3 ms = 1.03 RTT, flight  13364 B, 0 PTOs
+    renumbered+padding fill-only  10/10   205.3 ms = 1.03 RTT, flight  13364 B, 0 PTOs
+longhaul quic-go small
+    none                   10/10   407.4 ms = 2.04 RTT, flight  10290 B, 0 PTOs
+    padding     fill-only  10/10   871.1 ms = 4.36 RTT, flight  10296 B, 10 PTOs
+    renumbered  fill-only  10/10   205.7 ms = 1.03 RTT, flight  10579 B, 0 PTOs
+    renumbered+padding fill-only  10/10   205.7 ms = 1.03 RTT, flight  10290 B, 0 PTOs
+longhaul quiche small
+    none                   10/10   407.0 ms = 2.04 RTT, flight  10274 B, 0 PTOs
+    padding     fill-only  10/10   870.8 ms = 4.35 RTT, flight  10275 B, 10 PTOs
+    renumbered  fill-only  10/10   205.4 ms = 1.03 RTT, flight  11474 B, 0 PTOs
+    renumbered+padding fill-only  10/10   205.3 ms = 1.03 RTT, flight  10274 B, 0 PTOs
+longhaul quinn small
+    none                   10/10   407.3 ms = 2.04 RTT, flight   9441 B, 0 PTOs
+    padding     fill-only  10/10   871.4 ms = 4.36 RTT, flight   9348 B, 10 PTOs
+    renumbered  fill-only  10/10   205.9 ms = 1.03 RTT, flight   9425 B, 0 PTOs
+    renumbered+padding fill-only  10/10   205.9 ms = 1.03 RTT, flight   9350 B, 0 PTOs
+longhaul s2n-quic small
+    none                   10/10   407.2 ms = 2.04 RTT, flight  11442 B, 0 PTOs
+    padding     fill-only  10/10   871.6 ms = 4.36 RTT, flight  11438 B, 10 PTOs
+    renumbered  fill-only  10/10   205.8 ms = 1.03 RTT, flight  12759 B, 0 PTOs
+    renumbered+padding fill-only  10/10   205.8 ms = 1.03 RTT, flight  11437 B, 0 PTOs
+longhaul tquic small
+    none                   10/10   406.4 ms = 2.03 RTT, flight   9029 B, 0 PTOs
+    padding     fill-only  10/10   870.7 ms = 4.35 RTT, flight  10229 B, 10 PTOs
+    renumbered  fill-only  10/10   204.8 ms = 1.02 RTT, flight  12629 B, 0 PTOs
+    renumbered+padding fill-only  10/10   204.9 ms = 1.02 RTT, flight   9029 B, 0 PTOs
+exit 0

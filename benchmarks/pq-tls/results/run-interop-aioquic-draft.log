@@ -1,0 +1,115 @@
+longhaul quiche tree 504c2e09 small: done
+longhaul quiche tree 504c2e09 large: done
+longhaul ngtcp2 v1.26.0 small: done
+longhaul ngtcp2 v1.26.0 large: done
+longhaul quic-go v0.66.0 small: done
+longhaul quic-go v0.66.0 large: done
+longhaul aioquic 1.9.3 (PyPI) small: done
+longhaul quinn quinn-0.11.12 small: done
+longhaul quinn quinn-0.11.12 large: done
+longhaul picoquic v2026.12.15.b561872 small: done
+longhaul picoquic v2026.12.15.b561872 large: done
+longhaul lsquic v4.13.0 small: done
+longhaul lsquic v4.13.0 large: done
+longhaul neqo v0.37.0 small: done
+longhaul neqo v0.37.0 large: done
+longhaul s2n-quic v1.93.0 small: done
+longhaul s2n-quic v1.93.0 large: done
+longhaul tquic v1.6.0 small: done
+longhaul tquic v1.6.0 large: done
+longhaul aioquic small
+    draft                  30/30   206.6 ms = 1.03 RTT, flight  20689 B, 0 PTOs
+    none                   30/30   408.4 ms = 2.04 RTT, flight  10247 B, 0 PTOs
+    padding     ch-first   30/30   206.5 ms = 1.03 RTT, flight  10248 B, 0 PTOs
+    token                  30/30   408.5 ms = 2.04 RTT, flight  10247 B, 0 PTOs
+longhaul lsquic large
+    draft                  30/30   205.1 ms = 1.03 RTT, flight  23080 B, 0 PTOs
+    none                   30/30   407.6 ms = 2.04 RTT, flight  23127 B, 0 PTOs
+    padding     ch-first   30/30   205.0 ms = 1.03 RTT, flight  23080 B, 0 PTOs
+    token                  30/30   407.7 ms = 2.04 RTT, flight  23127 B, 0 PTOs
+longhaul lsquic small
+    draft                  30/30   204.9 ms = 1.02 RTT, flight   9050 B, 0 PTOs
+    none                   30/30   406.5 ms = 2.03 RTT, flight   9097 B, 0 PTOs
+    padding     ch-first   30/30   205.0 ms = 1.02 RTT, flight   9050 B, 0 PTOs
+    token                  30/30   406.5 ms = 2.03 RTT, flight   9097 B, 0 PTOs
+longhaul neqo large
+    draft                  30/30   467.4 ms = 2.34 RTT, flight  27040 B, 30 PTOs
+    none                   30/30   486.3 ms = 2.43 RTT, flight  24286 B, 0 PTOs
+    padding     ch-first   30/30   453.3 ms = 2.27 RTT, flight  24286 B, 0 PTOs
+    token                  30/30   486.2 ms = 2.43 RTT, flight  24286 B, 0 PTOs
+longhaul neqo small
+    draft                  30/30   409.1 ms = 2.05 RTT, flight  12990 B, 30 PTOs
+    none                   30/30   408.5 ms = 2.04 RTT, flight  10236 B, 0 PTOs
+    padding     ch-first   30/30   240.8 ms = 1.20 RTT, flight  10236 B, 0 PTOs
+    token                  30/30   408.5 ms = 2.04 RTT, flight  10236 B, 0 PTOs
+longhaul ngtcp2 large
+    draft                  30/30   498.1 ms = 2.49 RTT, flight  25263 B, 0 PTOs
+    none                   30/30   608.4 ms = 3.04 RTT, flight  25200 B, 30 PTOs
+    padding     ch-first   30/30   498.1 ms = 2.49 RTT, flight  25263 B, 0 PTOs
+    token                  30/30   497.8 ms = 2.49 RTT, flight  25263 B, 1 PTOs
+longhaul ngtcp2 small
+    draft                  30/30   205.7 ms = 1.03 RTT, flight  10926 B, 0 PTOs
+    none                   30/30   407.2 ms = 2.04 RTT, flight  10800 B, 0 PTOs
+    padding     ch-first   30/30   205.5 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+    token                  30/30   205.0 ms = 1.02 RTT, flight  10863 B, 0 PTOs
+longhaul picoquic large
+    draft                  30/30   408.7 ms = 2.04 RTT, flight  28012 B, 19 PTOs
+    none                   30/30   408.2 ms = 2.04 RTT, flight  24314 B, 0 PTOs
+    padding     ch-first   30/30   408.7 ms = 2.04 RTT, flight  28629 B, 0 PTOs
+    token                  30/30   407.9 ms = 2.04 RTT, flight  24314 B, 0 PTOs
+longhaul picoquic small
+    draft                  30/30   205.1 ms = 1.03 RTT, flight  15868 B, 0 PTOs
+    none                   30/30   406.9 ms = 2.03 RTT, flight  10253 B, 0 PTOs
+    padding     ch-first   30/30   205.0 ms = 1.02 RTT, flight  15868 B, 0 PTOs
+    token                  30/30   204.7 ms = 1.02 RTT, flight  12112 B, 0 PTOs
+longhaul quic-go large
+    draft                  30/30   205.7 ms = 1.03 RTT, flight  24475 B, 0 PTOs
+    none                   30/30   417.4 ms = 2.09 RTT, flight  24282 B, 0 PTOs
+    padding     ch-first   30/30   205.3 ms = 1.03 RTT, flight  24283 B, 0 PTOs
+    token                  30/30   233.9 ms = 1.17 RTT, flight  24248 B, 0 PTOs
+longhaul quic-go small
+    draft                  30/30   205.9 ms = 1.03 RTT, flight  10484 B, 0 PTOs
+    none                   30/30   407.4 ms = 2.04 RTT, flight  10290 B, 0 PTOs
+    padding     ch-first   30/30   205.6 ms = 1.03 RTT, flight  10289 B, 0 PTOs
+    token                  30/30   205.0 ms = 1.02 RTT, flight  10292 B, 0 PTOs
+longhaul quiche large
+    draft                  30/30   408.6 ms = 2.04 RTT, flight  25752 B, 4 PTOs
+    none                   30/30   607.9 ms = 3.04 RTT, flight  24554 B, 30 PTOs
+    padding     ch-first   30/30   408.2 ms = 2.04 RTT, flight  24552 B, 0 PTOs
+    token                  30/30   608.0 ms = 3.04 RTT, flight  24554 B, 30 PTOs
+longhaul quiche small
+    draft                  30/30   205.3 ms = 1.03 RTT, flight  13274 B, 0 PTOs
+    none                   30/30   407.0 ms = 2.03 RTT, flight  10274 B, 0 PTOs
+    padding     ch-first   30/30   205.2 ms = 1.03 RTT, flight  10274 B, 0 PTOs
+    token                  30/30   406.9 ms = 2.03 RTT, flight  10274 B, 0 PTOs
+longhaul quinn large
+    draft                  30/30   409.0 ms = 2.05 RTT, flight  23612 B, 17 PTOs
+    none                   30/30   609.6 ms = 3.05 RTT, flight  23481 B, 29 PTOs
+    padding     ch-first   30/30   494.1 ms = 2.47 RTT, flight  23476 B, 0 PTOs
+    token                  30/30   493.9 ms = 2.47 RTT, flight  23478 B, 1 PTOs
+longhaul quinn small
+    draft                  30/30   205.8 ms = 1.03 RTT, flight   9444 B, 0 PTOs
+    none                   30/30   407.2 ms = 2.04 RTT, flight   9402 B, 0 PTOs
+    padding     ch-first   30/30   205.5 ms = 1.03 RTT, flight   9308 B, 0 PTOs
+    token                  30/30   205.3 ms = 1.03 RTT, flight   9425 B, 0 PTOs
+longhaul s2n-quic large
+    draft                  30/30   452.7 ms = 2.26 RTT, flight  29383 B, 29 PTOs
+    none                   30/30   466.4 ms = 2.33 RTT, flight  25558 B, 0 PTOs
+    padding     ch-first   30/30   467.2 ms = 2.34 RTT, flight  25558 B, 0 PTOs
+    token                  30/30   466.3 ms = 2.33 RTT, flight  25558 B, 0 PTOs
+longhaul s2n-quic small
+    draft                  30/30   205.7 ms = 1.03 RTT, flight  15262 B, 0 PTOs
+    none                   30/30   407.1 ms = 2.04 RTT, flight  11442 B, 0 PTOs
+    padding     ch-first   30/30   205.6 ms = 1.03 RTT, flight  11437 B, 0 PTOs
+    token                  30/30   407.0 ms = 2.04 RTT, flight  11442 B, 0 PTOs
+longhaul tquic large
+    draft                  30/30   241.1 ms = 1.21 RTT, flight  26704 B, 0 PTOs
+    none                   30/30   407.5 ms = 2.04 RTT, flight  23104 B, 0 PTOs
+    padding     ch-first   30/30   241.1 ms = 1.21 RTT, flight  23104 B, 0 PTOs
+    token                  30/30   240.4 ms = 1.20 RTT, flight  23104 B, 0 PTOs
+longhaul tquic small
+    draft                  30/30   204.9 ms = 1.02 RTT, flight  13828 B, 0 PTOs
+    none                   30/30   406.5 ms = 2.03 RTT, flight   9029 B, 0 PTOs
+    padding     ch-first   30/30   204.8 ms = 1.02 RTT, flight   9029 B, 0 PTOs
+    token                  30/30   204.5 ms = 1.02 RTT, flight   9029 B, 0 PTOs
+exit 0

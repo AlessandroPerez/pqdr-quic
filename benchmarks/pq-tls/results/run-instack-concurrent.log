@@ -1,0 +1,7 @@
+slow4g deep plain cubic  : done
+slow4g deep pq-w65 cubic  : done
+lte deep plain cubic  : done
+lte deep pq-w65 cubic  : done
+broadband deep plain cubic  : done
+broadband deep pq-w65 cubic  : done
+exit 0

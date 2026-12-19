@@ -33,6 +33,7 @@ datagrams and the state of its congestion control at that moment.
 """
 
 import argparse
+import errno
 import os
 import collections
 import json
@@ -42,6 +43,10 @@ import sys
 import time
 
 from aioquic import tls
+from aioquic.buffer import Buffer
+from aioquic.h3.connection import H3Connection
+from aioquic.h3.events import DataReceived
+from aioquic.h3.events import HeadersReceived
 from aioquic.quic import events
 from aioquic.quic.configuration import QuicConfiguration
 from aioquic.quic.connection import QuicConnection
@@ -83,12 +88,20 @@ def verify_by_openssl(certificate, chain=[], server_name=None, cadata=None,
         raise tls.AlertBadCertificate(str(exc)) from exc
 
 
+# --fill draft: the client's first flight of draft-seemann-quic-ppdplpmtud-00,
+# section 4.1: seven probes of these sizes, largest first, that carry copies
+# of the ClientHello's CRYPTO data, then the ClientHello in 1,200-byte
+# datagrams; 11,888 bytes with a two-datagram ClientHello.
+DRAFT_PROBES = (1472, 1433, 1394, 1355, 1317, 1278, 1239)
+
+
 class FillConnection(QuicConnection):
     """aioquic's connection, with a first flight filled to `fill_to`
     datagrams or to the congestion window, whichever is less."""
 
     fill = None
     fill_to = 10
+    probe_sizes = DRAFT_PROBES
     fill_packets = 0
     offer_mldsa = False
     _fill_done = False
@@ -127,6 +140,14 @@ class FillConnection(QuicConnection):
             and self._cryptos[epoch].send.is_valid()
             and not self._crypto_streams[epoch].sender.buffer_is_empty
         )
+        if first and self.fill == "draft":
+            self._fill_done = True
+            try:
+                self._write_draft_probes(builder)
+            except QuicPacketBuilderStop:
+                pass
+            super()._write_handshake(builder, epoch, now)
+            return
         super()._write_handshake(builder, epoch, now)
         if first:
             # Once: a client that answers a Retry does not fill again.
@@ -146,6 +167,41 @@ class FillConnection(QuicConnection):
         if builder._packet is not None:
             builder._end_packet()
         builder._flush_current_datagram()
+
+    def _write_draft_probes(self, builder):
+        """Probes ahead of the ClientHello, each a datagram of its size:
+        an Initial packet with the next range of the ClientHello's CRYPTO
+        data (the whole of it again once it has all been copied) and
+        PADDING frames."""
+        epoch = tls.Epoch.INITIAL
+        crypto = self._cryptos[epoch]
+        stream = self._crypto_streams[epoch]
+        space = self._spaces[epoch]
+        length = stream.sender._buffer_stop
+        first = builder.packet_number
+        normal = builder._buffer_capacity
+        builder._buffer = Buffer(capacity=max(self.probe_sizes))
+        try:
+            for size in self.probe_sizes:
+                builder._buffer_capacity = size
+                builder.start_packet(QuicPacketType.INITIAL, crypto)
+                if stream.sender.buffer_is_empty:
+                    stream.sender.on_data_delivery(
+                        QuicDeliveryState.LOST, 0, length, False)
+                self._write_crypto_frame(
+                    builder=builder, space=space, stream=stream)
+                room = builder.remaining_flight_space
+                if room > 1:
+                    buf = builder.start_frame(QuicFrameType.PADDING,
+                                              capacity=room)
+                    buf.push_bytes(bytes(room - 1))
+                self._close_datagram(builder)
+        finally:
+            builder._buffer_capacity = normal
+            # The ClientHello itself follows, whole.
+            stream.sender.on_data_delivery(
+                QuicDeliveryState.LOST, 0, length, False)
+            self.fill_packets = builder.packet_number - first
 
     def _write_fill(self, builder):
         epoch = tls.Epoch.INITIAL
@@ -280,23 +336,47 @@ def main():
     p.add_argument("--server-name", default="localhost")
     p.add_argument("--alpn", default="h3,hq-interop,hq-29")
     p.add_argument("--fill", choices=["padding", "renumbered",
-                                      "renumbered+padding"])
+                                      "renumbered+padding", "draft"])
     p.add_argument("--fill-to", type=int, default=10)
     p.add_argument("--deadline", type=float, default=8.0)
     p.add_argument("--initial-rtt", type=float,
                    help="initial RTT in seconds [default: aioquic's, 0.1]")
     p.add_argument("--mldsa", action="store_true",
                    help="offer and verify ML-DSA signatures")
-    p.add_argument("--order", choices=["ch-first", "between", "fill-first"],
+    p.add_argument("--order", choices=["ch-first", "between", "fill-first",
+                                       "fill-only"],
                    default="ch-first",
                    help="send the fill after the ClientHello (as the stack "
                    "writes it), between its datagrams or ahead of it, as "
-                   "a path that reorders would deliver it")
+                   "a path that reorders would deliver it; fill-only drops "
+                   "the ClientHello's datagrams of the first flight, as a "
+                   "path that loses them would")
     p.add_argument("--delay", type=float, default=0.0,
                    help="hold every datagram this many seconds before it "
                    "is sent and before it is delivered to the stack: a "
                    "delay line at the client, so that round trips can be "
                    "counted on a short path")
+    p.add_argument("--token-file", help="a JSON file of NEW_TOKEN tokens "
+                   "per server: the client presents the one it holds for "
+                   "this server and stores the one it receives")
+    p.add_argument("--token-key", help="the server's key in --token-file "
+                   "[default: the server name and address]")
+    p.add_argument("--request", metavar="PATH",
+                   help="after the handshake, GET this path over HTTP/3 "
+                   "(sent with the client's Finished) and report the time "
+                   "to the response's headers (ttfb_ms) and to its end "
+                   "(ttlb_ms), from the start of the connection")
+    p.add_argument("--probe-sizes", metavar="LIST",
+                   help="with --fill draft: the probes' sizes in bytes, "
+                   "comma-separated, in the order sent [default: the "
+                   "draft's seven, 1472 to 1239]")
+    p.add_argument("--start-at", type=float, metavar="EPOCH",
+                   help="wait until this time (seconds since the epoch) "
+                   "before connecting, so that several clients start "
+                   "together")
+    p.add_argument("--linger", type=float, default=0.0,
+                   help="seconds to stay connected after the handshake, "
+                   "or until a NEW_TOKEN arrives [default: 0]")
     p.add_argument("--cache", help="a JSON file of what earlier visits "
                    "found per server; with it the client decides the fill "
                    "itself (see cache_decide) and --fill is ignored")
@@ -325,14 +405,40 @@ def main():
     if args.initial_rtt:
         config.initial_rtt = args.initial_rtt
     config.load_verify_locations(cafile=args.ca)
+    tokens, received = {}, []
+    token_key = args.token_key or f"{args.server_name} {args.connect}"
+    if args.token_file and os.path.exists(args.token_file):
+        with open(args.token_file) as fh:
+            tokens = json.load(fh)
+    if tokens.get(token_key):
+        config.token = bytes.fromhex(tokens[token_key])
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.connect(addr)
     sock.setblocking(False)
+    if args.fill == "draft":
+        # Probes above the path's MTU are to be lost on the path, not
+        # refused by the kernel: set DF and ignore the route's cached MTU
+        # (IP_MTU_DISCOVER = IP_PMTUDISC_PROBE).
+        sock.setsockopt(socket.IPPROTO_IP, 10, 3)
 
+    def send(data):
+        try:
+            sock.send(data)
+        except OSError as exc:
+            # EMSGSIZE, from an ICMP "fragmentation needed": a lost probe.
+            if exc.errno != errno.EMSGSIZE:
+                raise
+            out["emsgsize"] = out.get("emsgsize", 0) + 1
+
+    if args.start_at:
+        time.sleep(max(0.0, args.start_at - time.time()))
     start = time.monotonic()
-    conn = FillConnection(configuration=config)
+    conn = FillConnection(configuration=config,
+                          token_handler=received.append)
     conn.fill = args.fill
+    if args.probe_sizes:
+        conn.probe_sizes = tuple(int(n) for n in args.probe_sizes.split(","))
     conn.fill_to = args.fill_to
     conn.offer_mldsa = args.mldsa
     if args.mldsa:
@@ -368,6 +474,9 @@ def main():
     conn.connect(addr, now=time.monotonic())
     first_flight = None
     done_at = None
+    closed_at = None
+    close_by = None
+    h3 = None
     record = False
     sent_at = None
     arrivals = []
@@ -393,12 +502,13 @@ def main():
             hello = datagrams[:len(datagrams) - conn.fill_packets]
             fill = datagrams[len(hello):]
             datagrams = (fill + hello if args.order == "fill-first"
+                         else fill if args.order == "fill-only"
                          else hello[:1] + fill + hello[1:])
         for data in datagrams:
             if args.delay:
                 outq.append((now + args.delay, data))
             else:
-                sock.send(data)
+                send(data)
             if sent_at is None:
                 sent_at = now
             if done_at is None:
@@ -417,9 +527,14 @@ def main():
                 ssthresh=cc.ssthresh,
                 rtt_ms=round(conn._loss._rtt_smoothed * 1000, 3),
             )
+            if h3 is None:
+                close_by = now + args.linger
+        if close_by is not None and closed_at is None and (
+                received or now >= close_by):
             conn.close()
+            closed_at = now
             continue
-        if done_at is not None and now > done_at + 0.05:
+        if closed_at is not None and now > closed_at + 0.05:
             break
         if now - start > args.deadline:
             out["local_error"] = "deadline"
@@ -434,7 +549,7 @@ def main():
         readable, _, _ = select.select([sock], [], [], min(wait, 0.2))
         now = time.monotonic()
         while outq and outq[0][0] <= now:
-            sock.send(outq.popleft()[1])
+            send(outq.popleft()[1])
         got = False
         if readable:
             while True:
@@ -445,6 +560,11 @@ def main():
                 except ConnectionRefusedError:
                     out["local_error"] = "connection refused"
                     break
+                except OSError as exc:
+                    if exc.errno != errno.EMSGSIZE:
+                        raise
+                    out["emsgsize"] = out.get("emsgsize", 0) + 1
+                    continue
                 if args.delay:
                     inq.append((now + args.delay, data))
                 else:
@@ -463,16 +583,43 @@ def main():
                 out["established"] = True
                 out["handshake_ms"] = round((now - start) * 1000, 3)
                 record = True
+                if args.request:
+                    h3 = H3Connection(conn)
+                    h3.send_headers(
+                        conn.get_next_available_stream_id(),
+                        [(b":method", b"GET"), (b":scheme", b"https"),
+                         (b":authority", args.server_name.encode()),
+                         (b":path", args.request.encode())],
+                        end_stream=True)
+                    out.update(ttfb_ms=None, first_body_ms=None,
+                               ttlb_ms=None, body_bytes=0)
+            elif h3 is not None and not isinstance(
+                    event, events.ConnectionTerminated):
+                for answer in h3.handle_event(event):
+                    at = round((now - start) * 1000, 3)
+                    if isinstance(answer, HeadersReceived):
+                        if out["ttfb_ms"] is None:
+                            out["ttfb_ms"] = at
+                    elif isinstance(answer, DataReceived):
+                        if answer.data and out["first_body_ms"] is None:
+                            out["first_body_ms"] = at
+                        out["body_bytes"] += len(answer.data)
+                    else:
+                        continue
+                    if answer.stream_ended and out["ttlb_ms"] is None:
+                        out["ttlb_ms"] = at
+                        close_by = now
             elif isinstance(event, events.ConnectionTerminated):
                 if done_at is None:
                     out["peer_error"] = (f"{event.error_code}: "
                                          f"{event.reason_phrase}")
                     done_at = now - 1
+                    closed_at = now - 1
         if out["local_error"]:
             break
 
     for _, data in outq:
-        sock.send(data)
+        send(data)
     out.update(stats)
     out.update(order=args.order, delay_ms=round(args.delay * 1000, 3))
     # The server's first round: what arrives within 0.4 of the time to its
@@ -489,6 +636,14 @@ def main():
     out.update(fill_packets=conn.fill_packets,
                first_flight_datagrams=first_flight[0] if first_flight else 0,
                first_flight_in_flight=first_flight[1] if first_flight else 0)
+    out.update(token_presented=len(config.token),
+               token_received=len(received[-1]) if received else 0)
+    if args.token_file and received:
+        tokens[token_key] = received[-1].hex()
+        tmp = args.token_file + ".tmp"
+        with open(tmp, "w") as fh:
+            json.dump(tokens, fh, indent=1, sort_keys=True)
+        os.replace(tmp, args.token_file)
     if args.cache:
         out["policy"] = state
         cache[key] = cache_record(cache.get(key), bool(args.fill), out)

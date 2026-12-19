@@ -218,6 +218,11 @@ def aioquic_client(net, port, fill, order, chain=None):
     if fill == "policy":
         # The client decides: its cache of earlier visits to this server.
         cmd += ["--cache", str(POLICY_CACHE), "--cache-key", POLICY_KEY[0]]
+    elif fill == "token":
+        # No fill: the client presents the NEW_TOKEN that its last visit
+        # to this server received, and waits for the next one.
+        cmd += ["--token-file", str(TOKEN_FILE), "--token-key",
+                POLICY_KEY[0], "--linger", "0.7"]
     elif fill:
         cmd += ["--fill", fill, "--order", order or "ch-first"]
     if INITIAL_RTT:
@@ -230,6 +235,8 @@ def aioquic_client(net, port, fill, order, chain=None):
     return None, proc.stderr
 
 
+# --fills token: the file of NEW_TOKEN tokens per cell.
+TOKEN_FILE = None
 # --policy: the cache file and the current cell's key in it.
 POLICY_CACHE = None
 POLICY_KEY = [""]
@@ -307,7 +314,18 @@ def main():
         POLICY_CACHE = pathlib.Path(args.out).with_suffix(".cache.json")
         POLICY_CACHE.unlink(missing_ok=True)
     elif args.fills:
-        extra = [] if args.client == "aioquic" else EXTRA
+        # --client aioquic, on request: the path MTU draft's flight
+        # (larger probes with CRYPTO copies ahead of the ClientHello), and
+        # no fill but a NEW_TOKEN from the previous visit.
+        extra = ([("draft", None), ("token", None)]
+                 if args.client == "aioquic" else EXTRA)
+        if args.client == "aioquic" and {"draft", "token"} & set(
+                args.fills.split(",")):
+            global TOKEN_FILE
+            FIELDS = FIELDS + ["token_presented", "token_received",
+                               "first_recv_ms", "wave1_bytes"]
+            TOKEN_FILE = pathlib.Path(args.out).with_suffix(".tokens.json")
+            TOKEN_FILE.unlink(missing_ok=True)
         CONFIGS = [c for c in CONFIGS + extra
                    if c[0] is None or c[0] in args.fills.split(",")]
     rng = random.Random(args.seed)
