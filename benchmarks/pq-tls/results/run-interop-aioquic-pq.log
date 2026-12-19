@@ -1,0 +1,321 @@
+broadband quiche tree 504c2e09 pq-m44: done
+broadband quiche tree 504c2e09 pq-m65: done
+broadband quiche tree 504c2e09 pq-m87: done
+broadband quiche tree 504c2e09 pq-b44: done
+broadband quiche tree 504c2e09 pq-b65: done
+broadband quiche tree 504c2e09 pq-b87: done
+broadband quiche tree 504c2e09 pq-mix: done
+broadband quiche tree 504c2e09 pq-w44: done
+broadband quiche tree 504c2e09 pq-w65: done
+broadband quiche tree 504c2e09 pq-w87: done
+broadband ngtcp2 v1.26.0 pq-m44: done
+broadband ngtcp2 v1.26.0 pq-m65: done
+broadband ngtcp2 v1.26.0 pq-m87: done
+broadband ngtcp2 v1.26.0 pq-b44: done
+broadband ngtcp2 v1.26.0 pq-b65: done
+broadband ngtcp2 v1.26.0 pq-b87: done
+broadband ngtcp2 v1.26.0 pq-mix: done
+broadband ngtcp2 v1.26.0 pq-w44: done
+broadband ngtcp2 v1.26.0 pq-w65: done
+broadband ngtcp2 v1.26.0 pq-w87: done
+lte quiche tree 504c2e09 pq-m44: done
+lte quiche tree 504c2e09 pq-m65: done
+lte quiche tree 504c2e09 pq-m87: done
+lte quiche tree 504c2e09 pq-b44: done
+lte quiche tree 504c2e09 pq-b65: done
+lte quiche tree 504c2e09 pq-b87: done
+lte quiche tree 504c2e09 pq-mix: done
+lte quiche tree 504c2e09 pq-w44: done
+lte quiche tree 504c2e09 pq-w65: done
+lte quiche tree 504c2e09 pq-w87: done
+lte ngtcp2 v1.26.0 pq-m44: done
+lte ngtcp2 v1.26.0 pq-m65: done
+lte ngtcp2 v1.26.0 pq-m87: done
+lte ngtcp2 v1.26.0 pq-b44: done
+lte ngtcp2 v1.26.0 pq-b65: done
+lte ngtcp2 v1.26.0 pq-b87: done
+lte ngtcp2 v1.26.0 pq-mix: done
+lte ngtcp2 v1.26.0 pq-w44: done
+lte ngtcp2 v1.26.0 pq-w65: done
+lte ngtcp2 v1.26.0 pq-w87: done
+longhaul quiche tree 504c2e09 pq-m44: done
+longhaul quiche tree 504c2e09 pq-m65: done
+longhaul quiche tree 504c2e09 pq-m87: done
+longhaul quiche tree 504c2e09 pq-b44: done
+longhaul quiche tree 504c2e09 pq-b65: done
+longhaul quiche tree 504c2e09 pq-b87: done
+longhaul quiche tree 504c2e09 pq-mix: done
+longhaul quiche tree 504c2e09 pq-w44: done
+longhaul quiche tree 504c2e09 pq-w65: done
+longhaul quiche tree 504c2e09 pq-w87: done
+longhaul ngtcp2 v1.26.0 pq-m44: done
+longhaul ngtcp2 v1.26.0 pq-m65: done
+longhaul ngtcp2 v1.26.0 pq-m87: done
+longhaul ngtcp2 v1.26.0 pq-b44: done
+longhaul ngtcp2 v1.26.0 pq-b65: done
+longhaul ngtcp2 v1.26.0 pq-b87: done
+longhaul ngtcp2 v1.26.0 pq-mix: done
+longhaul ngtcp2 v1.26.0 pq-w44: done
+longhaul ngtcp2 v1.26.0 pq-w65: done
+longhaul ngtcp2 v1.26.0 pq-w87: done
+slow4g quiche tree 504c2e09 pq-m44: done
+slow4g quiche tree 504c2e09 pq-m65: done
+slow4g quiche tree 504c2e09 pq-m87: done
+slow4g quiche tree 504c2e09 pq-b44: done
+slow4g quiche tree 504c2e09 pq-b65: done
+slow4g quiche tree 504c2e09 pq-b87: done
+slow4g quiche tree 504c2e09 pq-mix: done
+slow4g quiche tree 504c2e09 pq-w44: done
+slow4g quiche tree 504c2e09 pq-w65: done
+slow4g quiche tree 504c2e09 pq-w87: done
+slow4g ngtcp2 v1.26.0 pq-m44: done
+slow4g ngtcp2 v1.26.0 pq-m65: done
+slow4g ngtcp2 v1.26.0 pq-m87: done
+slow4g ngtcp2 v1.26.0 pq-b44: done
+slow4g ngtcp2 v1.26.0 pq-b65: done
+slow4g ngtcp2 v1.26.0 pq-b87: done
+slow4g ngtcp2 v1.26.0 pq-mix: done
+slow4g ngtcp2 v1.26.0 pq-w44: done
+slow4g ngtcp2 v1.26.0 pq-w65: done
+slow4g ngtcp2 v1.26.0 pq-w87: done
+broadband ngtcp2 pq-b44
+    none                   40/40    68.4 ms = 2.28 RTT, flight  13200 B, 0 PTOs
+    renumbered+padding ch-first   40/40    36.2 ms = 1.21 RTT, flight  12737 B, 0 PTOs
+broadband ngtcp2 pq-b65
+    none                   40/40    69.0 ms = 2.30 RTT, flight  18000 B, 0 PTOs
+    renumbered+padding ch-first   40/40    69.5 ms = 2.32 RTT, flight  18063 B, 0 PTOs
+broadband ngtcp2 pq-b87
+    none                   40/40    99.7 ms = 3.32 RTT, flight  22800 B, 40 PTOs
+    renumbered+padding ch-first   40/40    70.0 ms = 2.33 RTT, flight  22863 B, 0 PTOs
+broadband ngtcp2 pq-m44
+    none                   40/40    36.1 ms = 1.20 RTT, flight   7200 B, 0 PTOs
+    renumbered+padding ch-first   40/40    36.5 ms = 1.22 RTT, flight   7326 B, 0 PTOs
+broadband ngtcp2 pq-m65
+    none                   40/40    68.8 ms = 2.29 RTT, flight   9600 B, 0 PTOs
+    renumbered+padding ch-first   40/40    36.7 ms = 1.22 RTT, flight   9663 B, 0 PTOs
+broadband ngtcp2 pq-m87
+    none                   40/40    69.0 ms = 2.30 RTT, flight  10800 B, 0 PTOs
+    renumbered+padding ch-first   40/40    36.7 ms = 1.22 RTT, flight  10863 B, 0 PTOs
+broadband ngtcp2 pq-mix
+    none                   40/40    99.3 ms = 3.31 RTT, flight  22800 B, 40 PTOs
+    renumbered+padding ch-first   40/40    69.7 ms = 2.32 RTT, flight  22863 B, 0 PTOs
+broadband ngtcp2 pq-w44
+    none                   40/40    68.8 ms = 2.29 RTT, flight  19200 B, 0 PTOs
+    renumbered+padding ch-first   40/40    69.4 ms = 2.31 RTT, flight  19263 B, 0 PTOs
+broadband ngtcp2 pq-w65
+    none                   40/40    99.7 ms = 3.32 RTT, flight  25200 B, 40 PTOs
+    renumbered+padding ch-first   40/40    84.8 ms = 2.83 RTT, flight  25263 B, 31 PTOs
+broadband ngtcp2 pq-w87
+    none                   40/40   108.1 ms = 3.60 RTT, flight  33600 B, 40 PTOs
+    renumbered+padding ch-first   40/40   100.8 ms = 3.36 RTT, flight  33663 B, 40 PTOs
+broadband quiche pq-b44
+    none                   40/40    68.1 ms = 2.27 RTT, flight  13762 B, 0 PTOs
+    renumbered+padding ch-first   40/40    36.1 ms = 1.20 RTT, flight  13821 B, 0 PTOs
+broadband quiche pq-b65
+    none                   40/40    68.6 ms = 2.29 RTT, flight  17886 B, 0 PTOs
+    renumbered+padding ch-first   40/40    69.4 ms = 2.31 RTT, flight  18004 B, 0 PTOs
+broadband quiche pq-b87
+    none                   40/40    99.6 ms = 3.32 RTT, flight  23482 B, 40 PTOs
+    renumbered+padding ch-first   40/40    69.5 ms = 2.32 RTT, flight  23509 B, 0 PTOs
+broadband quiche pq-m44
+    none                   40/40    35.7 ms = 1.19 RTT, flight   7812 B, 0 PTOs
+    renumbered+padding ch-first   40/40    36.0 ms = 1.20 RTT, flight   9011 B, 0 PTOs
+broadband quiche pq-m65
+    none                   40/40    68.3 ms = 2.28 RTT, flight   9400 B, 0 PTOs
+    renumbered+padding ch-first   40/40    36.2 ms = 1.21 RTT, flight  10599 B, 0 PTOs
+broadband quiche pq-m87
+    none                   40/40    68.5 ms = 2.28 RTT, flight  11476 B, 0 PTOs
+    renumbered+padding ch-first   40/40    36.4 ms = 1.21 RTT, flight  12075 B, 0 PTOs
+broadband quiche pq-mix
+    none                   40/40    99.2 ms = 3.31 RTT, flight  23552 B, 37 PTOs
+    renumbered+padding ch-first   40/40    69.4 ms = 2.31 RTT, flight  23609 B, 1 PTOs
+broadband quiche pq-w44
+    none                   40/40    68.5 ms = 2.28 RTT, flight  19530 B, 0 PTOs
+    renumbered+padding ch-first   40/40    69.1 ms = 2.30 RTT, flight  19648 B, 4 PTOs
+broadband quiche pq-w65
+    none                   40/40    99.2 ms = 3.31 RTT, flight  25621 B, 39 PTOs
+    renumbered+padding ch-first   40/40    69.6 ms = 2.32 RTT, flight  25678 B, 0 PTOs
+broadband quiche pq-w87
+    none                   40/40   100.0 ms = 3.33 RTT, flight  33918 B, 39 PTOs
+    renumbered+padding ch-first   40/40    70.4 ms = 2.35 RTT, flight  33884 B, 0 PTOs
+longhaul ngtcp2 pq-b44
+    none                   40/40   407.2 ms = 2.04 RTT, flight  13200 B, 0 PTOs
+    renumbered+padding ch-first   40/40   408.2 ms = 2.04 RTT, flight  13263 B, 0 PTOs
+longhaul ngtcp2 pq-b65
+    none                   40/40   407.8 ms = 2.04 RTT, flight  18000 B, 0 PTOs
+    renumbered+padding ch-first   40/40   408.3 ms = 2.04 RTT, flight  18063 B, 0 PTOs
+longhaul ngtcp2 pq-b87
+    none                   40/40   608.7 ms = 3.04 RTT, flight  22800 B, 40 PTOs
+    renumbered+padding ch-first   40/40   408.5 ms = 2.04 RTT, flight  22863 B, 0 PTOs
+longhaul ngtcp2 pq-m44
+    none                   40/40   205.4 ms = 1.03 RTT, flight   7200 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.8 ms = 1.03 RTT, flight   7263 B, 0 PTOs
+longhaul ngtcp2 pq-m65
+    none                   40/40   407.6 ms = 2.04 RTT, flight   9600 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.8 ms = 1.03 RTT, flight   9663 B, 0 PTOs
+longhaul ngtcp2 pq-m87
+    none                   40/40   408.0 ms = 2.04 RTT, flight  10800 B, 0 PTOs
+    renumbered+padding ch-first   40/40   206.4 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+longhaul ngtcp2 pq-mix
+    none                   40/40   608.2 ms = 3.04 RTT, flight  22800 B, 40 PTOs
+    renumbered+padding ch-first   40/40   408.3 ms = 2.04 RTT, flight  22863 B, 0 PTOs
+longhaul ngtcp2 pq-w44
+    none                   40/40   407.7 ms = 2.04 RTT, flight  19200 B, 0 PTOs
+    renumbered+padding ch-first   40/40   408.1 ms = 2.04 RTT, flight  19263 B, 0 PTOs
+longhaul ngtcp2 pq-w65
+    none                   40/40   608.5 ms = 3.04 RTT, flight  25200 B, 40 PTOs
+    renumbered+padding ch-first   40/40   498.1 ms = 2.49 RTT, flight  25263 B, 0 PTOs
+longhaul ngtcp2 pq-w87
+    none                   40/40   663.8 ms = 3.32 RTT, flight  33600 B, 40 PTOs
+    renumbered+padding ch-first   40/40   609.7 ms = 3.05 RTT, flight  33663 B, 40 PTOs
+longhaul quiche pq-b44
+    none                   40/40   406.8 ms = 2.03 RTT, flight  12562 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.3 ms = 1.03 RTT, flight  12561 B, 0 PTOs
+longhaul quiche pq-b65
+    none                   40/40   407.3 ms = 2.04 RTT, flight  16686 B, 0 PTOs
+    renumbered+padding ch-first   40/40   408.3 ms = 2.04 RTT, flight  16744 B, 0 PTOs
+longhaul quiche pq-b87
+    none                   40/40   608.2 ms = 3.04 RTT, flight  22282 B, 4 PTOs
+    renumbered+padding ch-first   40/40   408.6 ms = 2.04 RTT, flight  22279 B, 0 PTOs
+longhaul quiche pq-m44
+    none                   40/40   204.9 ms = 1.02 RTT, flight   6612 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.3 ms = 1.03 RTT, flight   6611 B, 0 PTOs
+longhaul quiche pq-m65
+    none                   40/40   407.1 ms = 2.04 RTT, flight   8200 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.4 ms = 1.03 RTT, flight   8199 B, 0 PTOs
+longhaul quiche pq-m87
+    none                   40/40   407.2 ms = 2.04 RTT, flight  10276 B, 0 PTOs
+    renumbered+padding ch-first   40/40   205.6 ms = 1.03 RTT, flight  10275 B, 0 PTOs
+longhaul quiche pq-mix
+    none                   40/40   607.9 ms = 3.04 RTT, flight  22352 B, 22 PTOs
+    renumbered+padding ch-first   40/40   408.4 ms = 2.04 RTT, flight  22349 B, 0 PTOs
+longhaul quiche pq-w44
+    none                   40/40   407.4 ms = 2.04 RTT, flight  18330 B, 0 PTOs
+    renumbered+padding ch-first   40/40   408.1 ms = 2.04 RTT, flight  18388 B, 0 PTOs
+longhaul quiche pq-w65
+    none                   40/40   608.2 ms = 3.04 RTT, flight  24421 B, 9 PTOs
+    renumbered+padding ch-first   40/40   408.6 ms = 2.04 RTT, flight  24418 B, 0 PTOs
+longhaul quiche pq-w87
+    none                   40/40   608.3 ms = 3.04 RTT, flight  32718 B, 3 PTOs
+    renumbered+padding ch-first   40/40   409.6 ms = 2.05 RTT, flight  32654 B, 0 PTOs
+lte ngtcp2 pq-b44
+    none                   40/40   152.8 ms = 2.18 RTT, flight  13200 B, 0 PTOs
+    renumbered+padding ch-first   40/40   149.4 ms = 2.13 RTT, flight  13263 B, 0 PTOs
+lte ngtcp2 pq-b65
+    none                   40/40   155.6 ms = 2.22 RTT, flight  18000 B, 0 PTOs
+    renumbered+padding ch-first   40/40   156.5 ms = 2.24 RTT, flight  18000 B, 0 PTOs
+lte ngtcp2 pq-b87
+    none                   40/40   163.0 ms = 2.33 RTT, flight  22800 B, 1 PTOs
+    renumbered+padding ch-first   40/40   160.5 ms = 2.29 RTT, flight  22863 B, 0 PTOs
+lte ngtcp2 pq-m44
+    none                   40/40    81.5 ms = 1.16 RTT, flight   7200 B, 0 PTOs
+    renumbered+padding ch-first   40/40    81.9 ms = 1.17 RTT, flight   7326 B, 0 PTOs
+lte ngtcp2 pq-m65
+    none                   40/40   150.1 ms = 2.14 RTT, flight   9600 B, 0 PTOs
+    renumbered+padding ch-first   40/40    83.0 ms = 1.19 RTT, flight   9726 B, 0 PTOs
+lte ngtcp2 pq-m87
+    none                   40/40   151.4 ms = 2.16 RTT, flight  10800 B, 0 PTOs
+    renumbered+padding ch-first   40/40    84.9 ms = 1.21 RTT, flight  10863 B, 0 PTOs
+lte ngtcp2 pq-mix
+    none                   40/40   162.6 ms = 2.32 RTT, flight  22800 B, 1 PTOs
+    renumbered+padding ch-first   40/40   159.9 ms = 2.28 RTT, flight  22800 B, 0 PTOs
+lte ngtcp2 pq-w44
+    none                   40/40   157.1 ms = 2.24 RTT, flight  19200 B, 0 PTOs
+    renumbered+padding ch-first   40/40   157.6 ms = 2.25 RTT, flight  19263 B, 0 PTOs
+lte ngtcp2 pq-w65
+    none                   40/40   221.3 ms = 3.16 RTT, flight  25200 B, 40 PTOs
+    renumbered+padding ch-first   40/40   162.2 ms = 2.32 RTT, flight  25200 B, 0 PTOs
+lte ngtcp2 pq-w87
+    none                   40/40   230.7 ms = 3.30 RTT, flight  33600 B, 40 PTOs
+    renumbered+padding ch-first   40/40   179.4 ms = 2.56 RTT, flight  33663 B, 1 PTOs
+lte quiche pq-b44
+    none                   40/40   152.3 ms = 2.18 RTT, flight  13762 B, 0 PTOs
+    renumbered+padding ch-first   40/40    85.4 ms = 1.22 RTT, flight  13882 B, 0 PTOs
+lte quiche pq-b65
+    none                   40/40   155.2 ms = 2.22 RTT, flight  17886 B, 0 PTOs
+    renumbered+padding ch-first   40/40   152.1 ms = 2.17 RTT, flight  18064 B, 0 PTOs
+lte quiche pq-b87
+    none                   40/40   159.4 ms = 2.28 RTT, flight  23541 B, 7 PTOs
+    renumbered+padding ch-first   40/40   156.2 ms = 2.23 RTT, flight  23600 B, 0 PTOs
+lte quiche pq-m44
+    none                   40/40    80.7 ms = 1.15 RTT, flight   7812 B, 0 PTOs
+    renumbered+padding ch-first   40/40    81.1 ms = 1.16 RTT, flight  10211 B, 0 PTOs
+lte quiche pq-m65
+    none                   40/40   149.3 ms = 2.13 RTT, flight   9400 B, 0 PTOs
+    renumbered+padding ch-first   40/40    82.4 ms = 1.18 RTT, flight  10740 B, 0 PTOs
+lte quiche pq-m87
+    none                   40/40   150.8 ms = 2.15 RTT, flight  11476 B, 0 PTOs
+    renumbered+padding ch-first   40/40    83.9 ms = 1.20 RTT, flight  12675 B, 0 PTOs
+lte quiche pq-mix
+    none                   40/40   159.1 ms = 2.27 RTT, flight  23611 B, 5 PTOs
+    renumbered+padding ch-first   40/40   155.8 ms = 2.23 RTT, flight  23850 B, 0 PTOs
+lte quiche pq-w44
+    none                   40/40   156.1 ms = 2.23 RTT, flight  19589 B, 0 PTOs
+    renumbered+padding ch-first   40/40   153.0 ms = 2.19 RTT, flight  19767 B, 0 PTOs
+lte quiche pq-w65
+    none                   40/40   220.5 ms = 3.15 RTT, flight  25680 B, 27 PTOs
+    renumbered+padding ch-first   40/40   157.6 ms = 2.25 RTT, flight  25739 B, 0 PTOs
+lte quiche pq-w87
+    none                   40/40   226.6 ms = 3.24 RTT, flight  34160 B, 40 PTOs
+    renumbered+padding ch-first   40/40   163.6 ms = 2.34 RTT, flight  34280 B, 0 PTOs
+slow4g ngtcp2 pq-b44
+    none                   40/40   382.4 ms = 2.55 RTT, flight  13200 B, 0 PTOs
+    renumbered+padding ch-first   40/40   358.1 ms = 2.39 RTT, flight  14400 B, 0 PTOs
+slow4g ngtcp2 pq-b65
+    none                   40/40   401.3 ms = 2.68 RTT, flight  16800 B, 0 PTOs
+    renumbered+padding ch-first   40/40   383.9 ms = 2.56 RTT, flight  19200 B, 0 PTOs
+slow4g ngtcp2 pq-b87
+    none                   40/40   432.5 ms = 2.88 RTT, flight  22800 B, 0 PTOs
+    renumbered+padding ch-first   40/40   412.1 ms = 2.75 RTT, flight  24000 B, 0 PTOs
+slow4g ngtcp2 pq-m44
+    none                   40/40   218.5 ms = 1.46 RTT, flight   7200 B, 0 PTOs
+    renumbered+padding ch-first   40/40   218.8 ms = 1.46 RTT, flight   7200 B, 0 PTOs
+slow4g ngtcp2 pq-m65
+    none                   40/40   358.0 ms = 2.39 RTT, flight   8400 B, 0 PTOs
+    renumbered+padding ch-first   40/40   231.3 ms = 1.54 RTT, flight   9600 B, 0 PTOs
+slow4g ngtcp2 pq-m87
+    none                   40/40   370.4 ms = 2.47 RTT, flight  10800 B, 0 PTOs
+    renumbered+padding ch-first   40/40   243.9 ms = 1.63 RTT, flight  12000 B, 0 PTOs
+slow4g ngtcp2 pq-mix
+    none                   40/40   432.3 ms = 2.88 RTT, flight  22800 B, 0 PTOs
+    renumbered+padding ch-first   40/40   411.7 ms = 2.74 RTT, flight  24000 B, 0 PTOs
+slow4g ngtcp2 pq-w44
+    none                   40/40   413.6 ms = 2.76 RTT, flight  19200 B, 0 PTOs
+    renumbered+padding ch-first   40/40   393.1 ms = 2.62 RTT, flight  20400 B, 0 PTOs
+slow4g ngtcp2 pq-w65
+    none                   40/40   515.8 ms = 3.44 RTT, flight  25200 B, 40 PTOs
+    renumbered+padding ch-first   40/40   424.4 ms = 2.83 RTT, flight  26400 B, 0 PTOs
+slow4g ngtcp2 pq-w87
+    none                   40/40   559.2 ms = 3.73 RTT, flight  33600 B, 40 PTOs
+    renumbered+padding ch-first   40/40   467.7 ms = 3.12 RTT, flight  34800 B, 40 PTOs
+slow4g quiche pq-b44
+    none                   40/40   379.2 ms = 2.53 RTT, flight  13762 B, 0 PTOs
+    renumbered+padding ch-first   40/40   247.0 ms = 1.65 RTT, flight  13882 B, 0 PTOs
+slow4g quiche pq-b65
+    none                   40/40   401.3 ms = 2.68 RTT, flight  17945 B, 0 PTOs
+    renumbered+padding ch-first   40/40   375.4 ms = 2.50 RTT, flight  18065 B, 0 PTOs
+slow4g quiche pq-b87
+    none                   40/40   431.1 ms = 2.87 RTT, flight  23602 B, 0 PTOs
+    renumbered+padding ch-first   40/40   405.9 ms = 2.71 RTT, flight  23781 B, 0 PTOs
+slow4g quiche pq-m44
+    none                   40/40   215.4 ms = 1.44 RTT, flight   7812 B, 0 PTOs
+    renumbered+padding ch-first   40/40   215.6 ms = 1.44 RTT, flight   7812 B, 0 PTOs
+slow4g quiche pq-m65
+    none                   40/40   356.8 ms = 2.38 RTT, flight   9400 B, 0 PTOs
+    renumbered+padding ch-first   40/40   224.7 ms = 1.50 RTT, flight   9540 B, 0 PTOs
+slow4g quiche pq-m87
+    none                   40/40   367.7 ms = 2.45 RTT, flight  11476 B, 0 PTOs
+    renumbered+padding ch-first   40/40   235.2 ms = 1.57 RTT, flight  11536 B, 0 PTOs
+slow4g quiche pq-mix
+    none                   40/40   431.1 ms = 2.87 RTT, flight  23672 B, 0 PTOs
+    renumbered+padding ch-first   40/40   405.9 ms = 2.71 RTT, flight  23851 B, 0 PTOs
+slow4g quiche pq-w44
+    none                   40/40   409.0 ms = 2.73 RTT, flight  19589 B, 0 PTOs
+    renumbered+padding ch-first   40/40   383.9 ms = 2.56 RTT, flight  19709 B, 0 PTOs
+slow4g quiche pq-w65
+    none                   40/40   441.6 ms = 2.94 RTT, flight  25680 B, 1 PTOs
+    renumbered+padding ch-first   40/40   416.3 ms = 2.78 RTT, flight  25859 B, 0 PTOs
+slow4g quiche pq-w87
+    none                   40/40   553.4 ms = 3.69 RTT, flight  34221 B, 40 PTOs
+    renumbered+padding ch-first   40/40   461.5 ms = 3.08 RTT, flight  34400 B, 0 PTOs
+exit 0

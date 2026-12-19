@@ -187,3 +187,9 @@ listening on 10.99.0.1:4443
 [2m2026-12-18T14:04:40.467032Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
 [2m2026-12-18T14:04:45.023509Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: timed out
 [2m2026-12-18T14:04:54.204560Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
+listening on 10.98.0.1:4446
+listening on 10.98.0.1:4447
+listening on 10.98.0.1:4448
+listening on 10.98.0.1:4446
+listening on 10.98.0.1:4447
+listening on 10.98.0.1:4448

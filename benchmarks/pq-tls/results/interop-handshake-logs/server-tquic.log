@@ -133,3 +133,9 @@
 [2026-12-18T14:17:50.313Z INFO  tquic::connection] SERVER-a5a4ccff9b925045 idle timeout
 [2026-12-18T14:18:19.626Z INFO  tquic::connection] SERVER-4b3ad618143b43f3 idle timeout
 [2026-12-18T14:18:24.322Z INFO  tquic::connection] SERVER-8fb8f579c376563f idle timeout
+[2026-12-18T22:34:56.938Z INFO  tquic_server] SERVER listen on 10.98.0.1:4461
+[2026-12-18T22:35:39.550Z INFO  tquic_server] SERVER listen on 10.98.0.1:4462
+[2026-12-18T22:36:27.930Z INFO  tquic_server] SERVER listen on 10.98.0.1:4463
+[2026-12-18T23:12:06.321Z INFO  tquic_server] SERVER listen on 10.98.0.1:4461
+[2026-12-18T23:13:14.723Z INFO  tquic_server] SERVER listen on 10.98.0.1:4462
+[2026-12-18T23:14:26.333Z INFO  tquic_server] SERVER listen on 10.98.0.1:4463

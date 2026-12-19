@@ -10,6 +10,12 @@ ten 1,200-byte datagrams), are acknowledged or declared lost by its loss
 recovery, and move its congestion window as RFC 9002 has them do. aioquic
 itself is not modified.
 
+With --mldsa the client also offers ML-DSA-44, -65 and -87 as signature
+algorithms and verifies an ML-DSA CertificateVerify (aioquic 1.9 has no
+ML-DSA scheme). The chain and the server's name are then verified by
+OpenSSL alone: aioquic reads the name through cryptography's parser, which
+rejects the embedded SCTs of the WebPKI-shaped ML-DSA chains.
+
 Fills, after the ClientHello's datagrams, each packet in a datagram of its
 own:
 
@@ -42,6 +48,37 @@ from aioquic.quic.packet import QuicPacketType
 from aioquic.quic.packet_builder import QuicDeliveryState
 from aioquic.quic.packet_builder import QuicPacketBuilderStop
 from aioquic.quic.rangeset import RangeSet
+from cryptography.exceptions import InvalidSignature
+from OpenSSL import crypto
+from OpenSSL._util import ffi as _ffi
+from OpenSSL._util import lib as _lib
+from cryptography.hazmat.primitives.asymmetric import mldsa
+
+# TLS 1.3 signature schemes of ML-DSA-44, -65 and -87.
+MLDSA = {0x0904: mldsa.MLDSA44PublicKey, 0x0905: mldsa.MLDSA65PublicKey,
+         0x0906: mldsa.MLDSA87PublicKey}
+
+
+def verify_by_openssl(certificate, chain=[], server_name=None, cadata=None,
+                      cafile=None, capath=None):
+    """tls.verify_certificate, with validity period, chain and host name
+    all checked by OpenSSL (X509_verify_cert with the host set)."""
+    store = crypto.X509Store()
+    store.load_locations(cafile, capath)
+    if server_name is not None:
+        param = _ffi.gc(_lib.X509_VERIFY_PARAM_new(),
+                        _lib.X509_VERIFY_PARAM_free)
+        name = server_name.encode()
+        if _lib.X509_VERIFY_PARAM_set1_host(param, name, len(name)) != 1 \
+                or _lib.X509_STORE_set1_param(store._store, param) != 1:
+            raise tls.AlertInternalError("cannot set the host to verify")
+    try:
+        crypto.X509StoreContext(
+            store, crypto.X509.from_cryptography(certificate),
+            [crypto.X509.from_cryptography(c) for c in chain],
+        ).verify_certificate()
+    except crypto.X509StoreContextError as exc:
+        raise tls.AlertBadCertificate(str(exc)) from exc
 
 
 class FillConnection(QuicConnection):
@@ -51,7 +88,33 @@ class FillConnection(QuicConnection):
     fill = None
     fill_to = 10
     fill_packets = 0
+    offer_mldsa = False
     _fill_done = False
+
+    def _initialize(self, peer_cid):
+        super()._initialize(peer_cid)
+        if not self.offer_mldsa:
+            return
+        ctx = self.tls
+        ctx._signature_algorithms = list(MLDSA) + ctx._signature_algorithms
+        check = ctx._check_certificate_verify_signature
+
+        def check_mldsa(verify):
+            if verify.algorithm not in MLDSA:
+                return check(verify)
+            key = ctx._peer_certificate.public_key()
+            if not isinstance(key, MLDSA[verify.algorithm]):
+                raise tls.AlertDecryptError(
+                    "CertificateVerify's algorithm does not match the "
+                    "certificate's key")
+            try:
+                key.verify(verify.signature,
+                           ctx.key_schedule.certificate_verify_data(
+                               tls.SERVER_CONTEXT_STRING))
+            except InvalidSignature:
+                raise tls.AlertDecryptError
+
+        ctx._check_certificate_verify_signature = check_mldsa
 
     def _write_handshake(self, builder, epoch, now):
         first = (
@@ -142,6 +205,8 @@ def main():
     p.add_argument("--deadline", type=float, default=8.0)
     p.add_argument("--initial-rtt", type=float,
                    help="initial RTT in seconds [default: aioquic's, 0.1]")
+    p.add_argument("--mldsa", action="store_true",
+                   help="offer and verify ML-DSA signatures")
     args = p.parse_args()
     host, port = args.connect.rsplit(":", 1)
     addr = (host, int(port))
@@ -165,6 +230,9 @@ def main():
     conn = FillConnection(configuration=config)
     conn.fill = args.fill
     conn.fill_to = args.fill_to
+    conn.offer_mldsa = args.mldsa
+    if args.mldsa:
+        tls.verify_certificate = verify_by_openssl
 
     # Count what the stack's recovery does with the first flight.
     stats = {"lost_packets": 0, "lost_bytes": 0, "pto_count": 0,
@@ -197,10 +265,14 @@ def main():
     first_flight = None
     done_at = None
     record = False
+    sent_at = None
+    arrivals = []
     while True:
         now = time.monotonic()
         for data, _ in conn.datagrams_to_send(now=now):
             sock.send(data)
+            if sent_at is None:
+                sent_at = now
             if done_at is None:
                 out["hs_sent_datagrams"] += 1
                 out["hs_sent_udp_bytes"] += len(data)
@@ -242,6 +314,7 @@ def main():
                 if done_at is None:
                     out["hs_recv_datagrams"] += 1
                     out["hs_recv_udp_bytes"] += len(data)
+                    arrivals.append((now - sent_at, len(data)))
                 conn.receive_datagram(data, addr, now=now)
         else:
             timer = conn.get_timer()
@@ -262,6 +335,14 @@ def main():
             break
 
     out.update(stats)
+    # The server's first round: what arrives within 0.4 of the time to its
+    # first datagram (about one round trip) after that datagram.
+    if arrivals:
+        first = arrivals[0][0]
+        wave = [n for t, n in arrivals if t <= 1.4 * first]
+        out.update(first_recv_ms=round(first * 1000, 3),
+                   wave1_datagrams=len(wave), wave1_bytes=sum(wave))
+    out["retries"] = conn._retry_count
     out.update(fill_packets=conn.fill_packets,
                first_flight_datagrams=first_flight[0] if first_flight else 0,
                first_flight_in_flight=first_flight[1] if first_flight else 0)

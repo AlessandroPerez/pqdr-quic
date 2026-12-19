@@ -86,6 +86,21 @@ CONFIGS = [(None, None)] + [
 EXTRA = [(fill, order) for fill in ("padding", "renumbered+padding")
          for order in ORDERS]
 BIN = HERE / "harness" / "target" / "release"
+# Chains of run.py with ML-DSA signatures (served by quiche and ngtcp2, to
+# --client aioquic, which then verifies ML-DSA): name -> (directory under
+# work/, certificate).
+PQ_CHAINS = {
+    "pq-w44": ("certs-webpki", "mldsa44"),
+    "pq-w65": ("certs-webpki", "mldsa65"),
+    "pq-w87": ("certs-webpki", "mldsa87"),
+    "pq-mix": ("certs-webpki", "mldsa44-mixed"),
+    "pq-b44": ("certs", "mldsa44"),
+    "pq-b65": ("certs", "mldsa65"),
+    "pq-b87": ("certs", "mldsa87"),
+    "pq-m44": ("certs-webpki", "mldsa44-mtc"),
+    "pq-m65": ("certs-webpki", "mldsa65-mtc"),
+    "pq-m87": ("certs-webpki", "mldsa87-mtc"),
+}
 # --server-cwnd: quiche's initial window in packets (its default otherwise).
 SERVER_CWND = None
 # --initial-rtt: the aioquic client's initial RTT in seconds (its default,
@@ -135,11 +150,18 @@ class Server(ic.Server):
 
     def __init__(self, net, stack, port, log_dir, chain):
         super().__init__(net, stack, port, log_dir)
+        new_chain = str(CERTS / f"chain-{chain}.pem")
+        new_key = str(CERTS / f"leaf-{chain}.key")
+        if chain in PQ_CHAINS:
+            if stack not in ("quiche", "ngtcp2"):
+                sys.exit(f"{chain}: an ML-DSA chain, for quiche and ngtcp2")
+            d = HERE / "work" / PQ_CHAINS[chain][0] / PQ_CHAINS[chain][1]
+            new_chain, new_key = str(d / "chain.pem"), str(d / "leaf.key")
         swaps = {
-            str(CERTS / "chain.pem"): str(CERTS / f"chain-{chain}.pem"),
-            str(CERTS / "chain-small.pem"): str(CERTS / f"chain-{chain}.pem"),
-            str(CERTS / "leaf.key"): str(CERTS / f"leaf-{chain}.key"),
-            str(CERTS / "leaf-small.key"): str(CERTS / f"leaf-{chain}.key"),
+            str(CERTS / "chain.pem"): new_chain,
+            str(CERTS / "chain-small.pem"): new_chain,
+            str(CERTS / "leaf.key"): new_key,
+            str(CERTS / "leaf-small.key"): new_key,
             str(CERTS / "nssdb"): str(CERTS / f"nssdb-{chain}"),
         }
         # One pass, longest first: lsquic names chain and key in one
@@ -148,11 +170,14 @@ class Server(ic.Server):
             re.escape(old) for old in sorted(swaps, key=len, reverse=True)))
         self.cmd = [pattern.sub(lambda m: swaps[m.group(0)], arg)
                     for arg in self.cmd]
+        if chain in PQ_CHAINS and stack == "quiche":
+            i = self.cmd.index("--sigalgs")
+            self.cmd[i + 1] = run.SIGALGS[PQ_CHAINS[chain][1]]
         if SERVER_CWND and stack == "quiche":
             self.cmd += ["--cwnd", str(SERVER_CWND)]
 
 
-def client(net, port, fill, order):
+def client(net, port, fill, order, chain=None):
     cmd = net.client_prefix() + [
         str(BIN / "pq-client"),
         "--connect", f"{net.server_ip}:{port}",
@@ -175,15 +200,21 @@ def client(net, port, fill, order):
     return None, proc.stderr
 
 
-def aioquic_client(net, port, fill, order):
+def aioquic_client(net, port, fill, order, chain=None):
     """The same handshake by aioquic, with the fill written by its stack."""
+    ca = CERTS / "root.pem"
+    if chain in PQ_CHAINS:
+        ca = HERE / "work" / PQ_CHAINS[chain][0] / PQ_CHAINS[chain][1] \
+            / "root.pem"
     cmd = net.client_prefix() + [
         str(ic.STACKS_DIR / "venv" / "bin" / "python"),
         str(ic.STACKS_DIR / "aioquic_fill_client.py"),
         "--connect", f"{net.server_ip}:{port}",
-        "--ca", str(CERTS / "root.pem"), "--alpn", ic.ALPN,
+        "--ca", str(ca), "--alpn", ic.ALPN,
         "--fill-to", str(FILL_TO),
     ]
+    if chain in PQ_CHAINS:
+        cmd += ["--mldsa"]
     if fill:
         cmd += ["--fill", fill]
     if INITIAL_RTT:
@@ -262,6 +293,9 @@ def main():
     ic.gen_certs(net.server_ip)
     for name, size in CHAINS.items():
         gen_chain(name, size, net.server_ip)
+    if args.client != "aioquic" and set(args.chains.split(",")) & set(
+            PQ_CHAINS):
+        sys.exit("the pq- chains are for --client aioquic")
     ic.WWW.mkdir(parents=True, exist_ok=True)
     if not (ic.WWW / "1KB.bin").exists():
         (ic.WWW / "1KB.bin").write_bytes(os.urandom(1000))
@@ -295,7 +329,7 @@ def run_cell(net, network, rtt, stack, chain, port, args, rng, writer, f,
     server.start()
     version = ic.stack_version(stack)
     # One unrecorded handshake, for first-time costs.
-    client(net, port, None, None)
+    client(net, port, None, None, chain)
     for rep in range(args.reps):
         order = CONFIGS[:]
         rng.shuffle(order)
@@ -311,7 +345,7 @@ def run_cell(net, network, rtt, stack, chain, port, args, rng, writer, f,
                 server.start()
                 row["error"] = "server had exited; restarted before this run"
             try:
-                timing, err = client(net, port, fill, fill_order)
+                timing, err = client(net, port, fill, fill_order, chain)
             except subprocess.TimeoutExpired:
                 timing, err = None, "client hung"
             row["server_alive"] = server.alive()
