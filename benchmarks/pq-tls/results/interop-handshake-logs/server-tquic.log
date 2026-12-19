@@ -738,3 +738,5 @@
 [2026-12-19T03:28:02.742Z INFO  tquic_server] SERVER listen on 10.98.0.1:4443
 [2026-12-19T03:45:37.777Z INFO  tquic_server] SERVER listen on 10.98.0.1:4452
 [2026-12-19T03:46:54.035Z INFO  tquic_server] SERVER listen on 10.98.0.1:4453
+[2026-12-19T07:17:22.520Z INFO  tquic_server] SERVER listen on 10.98.0.1:4452
+[2026-12-19T07:18:16.618Z INFO  tquic_server] SERVER listen on 10.98.0.1:4453

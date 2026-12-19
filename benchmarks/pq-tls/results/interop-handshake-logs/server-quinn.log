@@ -800,3 +800,5 @@ listening on 10.98.0.1:4438
 [2m2026-12-19T03:25:56.889269Z[0m [31mERROR[0m [2mserver[0m[2m:[0m connection failed: aborted by peer: the application or application protocol caused the connection to be closed during the handshake
 listening on 10.98.0.1:4442
 listening on 10.98.0.1:4443
+listening on 10.98.0.1:4442
+listening on 10.98.0.1:4443

@@ -479,6 +479,7 @@ the two sets compare directly.
 | `interop-aioquic-draft`, `-pq` (`--client aioquic --fills padding,draft,token`) | The path MTU draft's first flight and a NEW_TOKEN from the previous visit, against the PADDING fill | two ECDSA chains (10.5 and 24.6 KB flights), ten servers; six ML-DSA chains, quiche and ngtcp2 | longhaul; longhaul, lte | none | none, padding, draft, token | 30; 20 | 2,280; 1,920 |
 | `interop-aioquic-fillonly` (`--client aioquic --orders fill-only`) | The fill arrives alone: the ClientHello's two datagrams are lost | one ECDSA chain (10.5 KB flight), ten servers | longhaul | the ClientHello's first copies dropped at the client | none; padding, renumbered, renumbered+padding | 10 | 400 |
 | `internet-fill-token` (`internet_fill.py --configs none,token,draft,pads-10 --delay 0.05`) | Tokens and the draft's flight at public servers | 33 public HTTP/3 servers | the Internet, one vantage point | none | none, token, draft, pads-10 | 10 | 1,320 |
+| `interop-aioquic-pq-fill5`, `interop-aioquic-client-fill5`, `interop-aioquic-pq-loss-fill5`, `instack-thin-uplink-fill5`, `instack-concurrent-fill5` (`--fill-to 5`) | A first flight filled to five datagrams instead of ten: gains, the ten servers, loss, a thin uplink, six connections at once | ML-DSA chains at quiche and ngtcp2; ECDSA chains at ten servers | longhaul, lte; thinup; slow4g | none; bern5, ge3 | none, padding, renumbered+padding | 40; 30; 300; 100; 30 loads | 12,510 |
 | `instack-thin-uplink`, `instack-concurrent`, `instack-queue` (`instack_costs.py`) | The fill's costs again, by the client that writes it inside its stack and makes the same HTTP/3 request | a classical chain and ML-DSA chains (MTC-sized and WebPKI), quiche | thinup; slow4g, lte, broadband; lte behind no queue limit and 16 packets | none | none, padding, renumbered+padding; quiche with Cubic or BBRv2, default window or 30 packets | 100; 30 loads of 1, 3, 6; 40 | 1,200; 3,600; 4,800 |
 | `stall-trace-quiche-client`, `stall-trace-aioquic-client` (`run.py fill-loss3 --pcap`, `interop_handshake.py --client aioquic --loss bern5` under tcpdump; `trace_serverhello.py`) | Why do handshakes at quiche's server stall under loss, and why more often behind a fill? | L3-pq (WebPKI); one ECDSA chain (24.6 KB flight) | lte | bern5 | strict, renum-pads-10; none, renumbered+padding | 300; 250 | 600; 500 |
 | `bottleneck-short` | Is the 30-packet window safe behind a queue shorter than the handshake flight? | L1-classical, L3-pq, L5-pq | lte, broadband | drop-tail of 8, 16 and 32 packets; no competing flow | strict, renum-pads-10, renum-pads-10-iw30, renum-pads-10-iw30-app10 | 60 (1 KB), 40 (35 KB) | 7,200 |
@@ -4063,3 +4064,52 @@ Median TTLB of a 35 KB response behind the 16-packet queue, no fill → fill:
   leaves at once and lost two packets in 34 of 40 runs. pq-client, whose
   acknowledgements come in several datagrams, lost none there
   (`bottleneck-short`: 232 ms).
+
+#### A first flight of five datagrams
+
+An unmodified server's initial window is at most 14,720 bytes (RFC 9002,
+section 7.2), which five client datagrams cover at a factor of three
+(18,000 bytes): datagrams six to ten can pay only at a server with a
+larger window. `--fill-to 5` (`interop_handshake.py`, `instack_costs.py`)
+fills the first flight to five datagrams, 3.6 KB beyond the ClientHello,
+by the client that fills inside aioquic's stack:
+
+    ./interop_handshake.py --client aioquic --fill-to 5 --fills padding,renumbered+padding \
+        --stacks quiche,ngtcp2 --chains pq-m44,...,pq-w87 --networks longhaul,lte --reps 40
+    ./interop_handshake.py --client aioquic --fill-to 5 --fills padding,renumbered+padding \
+        --chains small,large --networks longhaul --reps 30
+    ./interop_handshake.py --client aioquic --fill-to 5 --fills padding,renumbered+padding \
+        --stacks ngtcp2,quiche --chains pq-w65 --networks lte --loss bern5 --reps 300   # and ge3
+    ./instack_costs.py --experiment thin-uplink --fill-to 5
+    ./instack_costs.py --experiment concurrent --networks slow4g --fill-to 5
+
+- **Gains: as with ten.** Over the ten ML-DSA chains at quiche and ngtcp2
+  on longhaul and lte (4,800 handshakes, none failed), the median
+  handshake behind five datagrams lay within 1 ms of the one behind ten
+  in 39 of 40 cells; the exception is the bare ML-DSA-44 chain at ngtcp2
+  on lte, at the edge of its window, where PADDING gave one round trip
+  and a renumbered copy two. Without a fill, quiche's handshakes for the
+  22-25 KB flights on longhaul are bimodal between two and three round
+  trips from run to run (whether its window grows after the first round).
+- **Ten servers** (1,710 handshakes, none failed). The 10.5 KB flight
+  took one round trip behind five datagrams of PADDING at all ten (1.2 at
+  neqo); behind a renumbered copy and PADDING at eight: neqo and aioquic
+  resent their flight and took two (aioquic sent 17.5 KB, not 10.3). The
+  24.6 KB flight went from three round trips to two at quiche and quinn
+  and to 2.5 at ngtcp2 and neqo; quic-go, lsquic and tquic, whose windows
+  cover it, need more than five datagrams for their one round trip (2.0
+  behind five, 1.0-1.2 behind ten).
+- **Under loss** (ML-DSA-65 WebPKI chain, lte, 300 runs per cell, 3,600
+  handshakes). At ngtcp2 under 5% random loss the share over 300 ms fell
+  from 30.3% to 20.3% (PADDING) and 15.7% (copy), the median stayed at
+  229-232 ms and the share over 500 ms did not fall (6.0% against
+  8.0-8.7%); under bursts of three the median fell from 222 to 161-162 ms.
+  One ngtcp2 handshake failed. At quiche 9 of 600 failed without a fill
+  and 41 of 1,200 behind one (its stall, see above).
+- **A thin uplink** (1,200 runs, none failed). Five datagrams cost a
+  classical handshake nothing (TTFB 160 ms with and without; ten: 214 ms)
+  and cut the MTC-sized ML-DSA-65 chain's TTFB from 203 to 166 ms (ten:
+  221 ms) and the WebPKI chain's from 256 to 224 ms (ten: 278 ms).
+- **Six connections at once on slow4g** (1,200 handshakes, none failed).
+  Median TTFB at a classical server 450 -> 571 ms (ten: 1,049 ms); with
+  ML-DSA-65, 1,018 -> 1,032 ms (ten: 1,369 ms).

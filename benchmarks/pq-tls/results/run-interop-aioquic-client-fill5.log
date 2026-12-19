@@ -1,0 +1,96 @@
+longhaul quiche tree 504c2e09 small: done
+longhaul quiche tree 504c2e09 large: done
+longhaul ngtcp2 v1.26.0 small: done
+longhaul ngtcp2 v1.26.0 large: done
+longhaul quic-go v0.66.0 small: done
+longhaul quic-go v0.66.0 large: done
+longhaul aioquic 1.9.3 (PyPI) small: done
+longhaul quinn quinn-0.11.12 small: done
+longhaul quinn quinn-0.11.12 large: done
+longhaul picoquic v2026.12.15.b561872 small: done
+longhaul picoquic v2026.12.15.b561872 large: done
+longhaul lsquic v4.13.0 small: done
+longhaul lsquic v4.13.0 large: done
+longhaul neqo v0.37.0 small: done
+longhaul neqo v0.37.0 large: done
+longhaul s2n-quic v1.93.0 small: done
+longhaul s2n-quic v1.93.0 large: done
+longhaul tquic v1.6.0 small: done
+longhaul tquic v1.6.0 large: done
+longhaul aioquic small
+    none                   30/30   408.3 ms = 2.04 RTT, flight  10248 B, 14 PTOs
+    padding     ch-first   30/30   206.2 ms = 1.03 RTT, flight  10247 B, 4 PTOs
+    renumbered+padding ch-first   30/30   409.0 ms = 2.04 RTT, flight  17446 B, 31 PTOs
+longhaul lsquic large
+    none                   30/30   407.6 ms = 2.04 RTT, flight  23127 B, 8 PTOs
+    padding     ch-first   30/30   407.2 ms = 2.04 RTT, flight  23127 B, 6 PTOs
+    renumbered+padding ch-first   30/30   407.3 ms = 2.04 RTT, flight  23127 B, 12 PTOs
+longhaul lsquic small
+    none                   30/30   406.4 ms = 2.03 RTT, flight   9097 B, 5 PTOs
+    padding     ch-first   30/30   204.7 ms = 1.02 RTT, flight   9050 B, 5 PTOs
+    renumbered+padding ch-first   30/30   204.7 ms = 1.02 RTT, flight   9050 B, 2 PTOs
+longhaul neqo large
+    none                   30/30   606.5 ms = 3.03 RTT, flight  31616 B, 60 PTOs
+    padding     ch-first   30/30   494.1 ms = 2.47 RTT, flight  33150 B, 58 PTOs
+    renumbered+padding ch-first   30/30   470.9 ms = 2.35 RTT, flight  26990 B, 59 PTOs
+longhaul neqo small
+    none                   30/30   435.4 ms = 2.18 RTT, flight  15138 B, 58 PTOs
+    padding     ch-first   30/30   240.5 ms = 1.20 RTT, flight  10236 B, 30 PTOs
+    renumbered+padding ch-first   30/30   408.2 ms = 2.04 RTT, flight  12940 B, 60 PTOs
+longhaul ngtcp2 large
+    none                   30/30   608.1 ms = 3.04 RTT, flight  25200 B, 31 PTOs
+    padding     ch-first   30/30   497.9 ms = 2.49 RTT, flight  25263 B, 2 PTOs
+    renumbered+padding ch-first   30/30   497.8 ms = 2.49 RTT, flight  25263 B, 6 PTOs
+longhaul ngtcp2 small
+    none                   30/30   406.8 ms = 2.03 RTT, flight  10800 B, 3 PTOs
+    padding     ch-first   30/30   205.1 ms = 1.03 RTT, flight  10863 B, 3 PTOs
+    renumbered+padding ch-first   30/30   205.1 ms = 1.03 RTT, flight  10863 B, 4 PTOs
+longhaul picoquic large
+    none                   30/30   408.0 ms = 2.04 RTT, flight  24314 B, 8 PTOs
+    padding     ch-first   30/30   407.8 ms = 2.04 RTT, flight  24314 B, 8 PTOs
+    renumbered+padding ch-first   30/30   407.5 ms = 2.04 RTT, flight  24314 B, 18 PTOs
+longhaul picoquic small
+    none                   30/30   406.8 ms = 2.03 RTT, flight  10253 B, 7 PTOs
+    padding     ch-first   30/30   204.7 ms = 1.02 RTT, flight  12112 B, 3 PTOs
+    renumbered+padding ch-first   30/30   204.7 ms = 1.02 RTT, flight  12112 B, 4 PTOs
+longhaul quic-go large
+    none                   30/30   407.9 ms = 2.04 RTT, flight  26890 B, 60 PTOs
+    padding     ch-first   30/30   407.7 ms = 2.04 RTT, flight  26889 B, 57 PTOs
+    renumbered+padding ch-first   30/30   408.0 ms = 2.04 RTT, flight  26952 B, 32 PTOs
+longhaul quic-go small
+    none                   30/30   405.9 ms = 2.03 RTT, flight  12868 B, 35 PTOs
+    padding     ch-first   30/30   205.3 ms = 1.03 RTT, flight  10290 B, 29 PTOs
+    renumbered+padding ch-first   30/30   205.3 ms = 1.03 RTT, flight  10352 B, 30 PTOs
+longhaul quiche large
+    none                   30/30   607.8 ms = 3.04 RTT, flight  24554 B, 17 PTOs
+    padding     ch-first   30/30   408.1 ms = 2.04 RTT, flight  24552 B, 8 PTOs
+    renumbered+padding ch-first   30/30   407.9 ms = 2.04 RTT, flight  24552 B, 12 PTOs
+longhaul quiche small
+    none                   30/30   406.7 ms = 2.03 RTT, flight  10274 B, 3 PTOs
+    padding     ch-first   30/30   204.8 ms = 1.02 RTT, flight  10274 B, 5 PTOs
+    renumbered+padding ch-first   30/30   204.8 ms = 1.02 RTT, flight  10274 B, 5 PTOs
+longhaul quinn large
+    none                   30/30   609.1 ms = 3.05 RTT, flight  23534 B, 43 PTOs
+    padding     ch-first   30/30   409.2 ms = 2.05 RTT, flight  23562 B, 36 PTOs
+    renumbered+padding ch-first   30/30   454.4 ms = 2.27 RTT, flight  23528 B, 25 PTOs
+longhaul quinn small
+    none                   30/30   405.8 ms = 2.03 RTT, flight   9518 B, 23 PTOs
+    padding     ch-first   30/30   205.4 ms = 1.03 RTT, flight   9309 B, 17 PTOs
+    renumbered+padding ch-first   30/30   205.3 ms = 1.03 RTT, flight   9350 B, 21 PTOs
+longhaul s2n-quic large
+    none                   30/30   466.5 ms = 2.33 RTT, flight  25558 B, 4 PTOs
+    padding     ch-first   30/30   467.3 ms = 2.34 RTT, flight  25558 B, 4 PTOs
+    renumbered+padding ch-first   30/30   452.8 ms = 2.26 RTT, flight  25628 B, 2 PTOs
+longhaul s2n-quic small
+    none                   30/30   406.8 ms = 2.03 RTT, flight  11442 B, 1 PTOs
+    padding     ch-first   30/30   205.2 ms = 1.03 RTT, flight  11437 B, 0 PTOs
+    renumbered+padding ch-first   30/30   205.4 ms = 1.03 RTT, flight  11507 B, 2 PTOs
+longhaul tquic large
+    none                   30/30   407.5 ms = 2.04 RTT, flight  23104 B, 8 PTOs
+    padding     ch-first   30/30   407.1 ms = 2.04 RTT, flight  23104 B, 3 PTOs
+    renumbered+padding ch-first   30/30   407.3 ms = 2.04 RTT, flight  23104 B, 2 PTOs
+longhaul tquic small
+    none                   30/30   406.4 ms = 2.03 RTT, flight   9029 B, 2 PTOs
+    padding     ch-first   30/30   204.6 ms = 1.02 RTT, flight   9029 B, 1 PTOs
+    renumbered+padding ch-first   30/30   204.6 ms = 1.02 RTT, flight   9029 B, 4 PTOs
+exit 0

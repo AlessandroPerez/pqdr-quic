@@ -81,7 +81,7 @@ def client_cmd(net, port, chain, fill, size, initial_rtt):
         str(ic.STACKS_DIR / "venv" / "bin" / "python"),
         str(ic.STACKS_DIR / "aioquic_fill_client.py"),
         "--connect", f"{net.server_ip}:{port}", "--ca", str(ca),
-        "--alpn", "h3", "--fill-to", "10", "--request", f"/{size}.bin",
+        "--alpn", "h3", "--fill-to", str(ih.FILL_TO), "--request", f"/{size}.bin",
         "--deadline", "12", "--initial-rtt", str(initial_rtt)]
     if chain in ih.PQ_CHAINS:
         cmd += ["--mldsa"]
@@ -133,7 +133,11 @@ def main():
                    help="the client's initial RTT in seconds [default: "
                    "0.333, RFC 9002's]")
     p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--fill-to", type=int, default=ih.FILL_TO,
+                   help="datagrams in a filled first flight [default: "
+                   "%(default)s]")
     args = p.parse_args()
+    ih.FILL_TO = args.fill_to
     (networks, bottlenecks, chains, servers, fills, sizes, loads,
      reps) = EXPERIMENTS[args.experiment]
     reps = args.reps or reps

@@ -1,0 +1,22 @@
+lte ngtcp2 v1.26.0 pq-w65: done
+lte quiche tree 504c2e09 pq-w65: done
+lte ngtcp2 pq-w65
+    none                   300/300   232.5 ms = 3.32 RTT, flight  25200 B, 231 PTOs
+    padding     ch-first   300/300   230.7 ms = 3.30 RTT, flight  25261 B, 107 PTOs
+    renumbered+padding ch-first   300/300   229.2 ms = 3.27 RTT, flight  25263 B, 135 PTOs
+lte quiche pq-w65
+    none                   296/300   228.1 ms = 3.26 RTT, flight  25741 B, 183 PTOs
+    padding     ch-first   291/300   224.3 ms = 3.21 RTT, flight  25739 B, 110 PTOs
+    renumbered+padding ch-first   286/300   222.9 ms = 3.18 RTT, flight  25803 B, 67 PTOs
+exit 0
+lte ngtcp2 v1.26.0 pq-w65: done
+lte quiche tree 504c2e09 pq-w65: done
+lte ngtcp2 pq-w65
+    none                   600/600   224.1 ms = 3.20 RTT, flight  25200 B, 528 PTOs
+    padding     ch-first   600/600   163.9 ms = 2.34 RTT, flight  25200 B, 155 PTOs
+    renumbered+padding ch-first   599/600   164.2 ms = 2.35 RTT, flight  25263 B, 189 PTOs
+lte quiche pq-w65
+    none                   591/600   222.8 ms = 3.18 RTT, flight  25680 B, 422 PTOs
+    padding     ch-first   582/600   157.9 ms = 2.26 RTT, flight  25685 B, 154 PTOs
+    renumbered+padding ch-first   577/600   157.8 ms = 2.25 RTT, flight  25800 B, 117 PTOs
+exit 0

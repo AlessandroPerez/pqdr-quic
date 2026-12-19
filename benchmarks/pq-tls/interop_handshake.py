@@ -254,7 +254,7 @@ EXTRA_FIELDS = ["loss", "client", "cwnd", "bytes_in_flight", "ssthresh",
 
 
 def main():
-    global BIN, CONFIGS, FIELDS, client, SERVER_CWND, INITIAL_RTT
+    global BIN, CONFIGS, FIELDS, client, SERVER_CWND, INITIAL_RTT, FILL_TO
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--stacks", default=",".join(ic.STACKS))
@@ -287,8 +287,12 @@ def main():
                    "per run)")
     p.add_argument("--initial-rtt", type=float,
                    help="--client aioquic: its initial RTT in seconds")
+    p.add_argument("--fill-to", type=int, default=FILL_TO,
+                   help="datagrams in a filled first flight [default: "
+                   "%(default)s]")
     args = p.parse_args()
     SERVER_CWND, INITIAL_RTT = args.server_cwnd, args.initial_rtt
+    FILL_TO = args.fill_to
     for item in (args.sizes or "").split(","):
         if item:
             name, size = item.split("=")
