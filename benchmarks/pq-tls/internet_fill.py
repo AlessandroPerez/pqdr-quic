@@ -69,10 +69,11 @@ FIELDS = ["time", "host", "ip", "config", "rep", "established",
           "hs_recv_datagrams", "hs_recv_udp_bytes", "pto_count",
           "lost_packets", "acked_packets", "fill_packets", "rtt_ms", "cwnd",
           "first_flight_datagrams", "local_error", "peer_error", "error",
-          "delay_ms", "arrival_ms", "arrival_types"]
+          "delay_ms", "arrival_ms", "arrival_types", "policy"]
 
 
 DELAY = 0.0
+POLICY = ""
 
 
 def handshake(host, ip, fill, fill_to, ca, mldsa=False):
@@ -81,7 +82,10 @@ def handshake(host, ip, fill, fill_to, ca, mldsa=False):
            "--fill-to", str(fill_to), "--delay", str(DELAY)]
     if mldsa:
         cmd.append("--mldsa")
-    if fill:
+    if fill == "policy":
+        # The client decides, from its cache of earlier visits (POLICY).
+        cmd += ["--cache", POLICY, "--cache-key", host]
+    elif fill:
         cmd += ["--fill", fill]
     try:
         proc = subprocess.run(cmd, stdout=subprocess.DEVNULL,
@@ -126,10 +130,19 @@ def main():
                    "trips can be counted at nearby servers [default: 0]")
     p.add_argument("--configs", help="only these first flights, "
                    "comma-separated [default: all]")
+    p.add_argument("--policy", action="store_true",
+                   help="--reps successive visits per host by a client "
+                   "that decides the fill from its cache of earlier "
+                   "visits (a new cache, beside --out)")
     args = p.parse_args()
-    global DELAY, CONFIGS
+    global DELAY, CONFIGS, POLICY
     DELAY = args.delay
-    if args.configs:
+    if args.policy:
+        CONFIGS = [("policy", "policy", 10)]
+        cache = pathlib.Path(args.out).with_suffix(".cache.json")
+        cache.unlink(missing_ok=True)
+        POLICY = str(cache)
+    elif args.configs:
         CONFIGS = [c for c in CONFIGS if c[0] in args.configs.split(",")]
     ca = args.ca or subprocess.run(
         [str(PY), "-c", "import certifi; print(certifi.where())"],

@@ -731,3 +731,7 @@
 [2026-12-19T01:21:39.057Z INFO  tquic::connection] SERVER-b2cec58a6442700c handshake timeout
 [2026-12-19T01:21:39.277Z INFO  tquic::connection] SERVER-06db66b16a70b0de handshake timeout
 [2026-12-19T01:21:39.497Z INFO  tquic::connection] SERVER-824cb0e3ab638d4f handshake timeout
+[2026-12-19T02:30:21.602Z INFO  tquic_server] SERVER listen on 10.98.0.1:4470
+[2026-12-19T02:30:29.056Z INFO  tquic_server] SERVER listen on 10.98.0.1:4471
+[2026-12-19T02:30:37.103Z INFO  tquic_server] SERVER listen on 10.98.0.1:4472
+[2026-12-19T02:30:45.448Z INFO  tquic_server] SERVER listen on 10.98.0.1:4473

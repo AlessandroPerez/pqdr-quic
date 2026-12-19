@@ -1,0 +1,504 @@
+{
+ "blog.cloudflare.com": {
+  "filled": [],
+  "flight": 6527,
+  "hello": 2,
+  "unfilled": [
+   1.05,
+   1.06,
+   1.03,
+   1.03,
+   1.06,
+   1.05,
+   1.06,
+   1.04
+  ]
+ },
+ "caddyserver.com": {
+  "filled": [],
+  "flight": 5292,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.01,
+   1.01,
+   1.01,
+   1.02,
+   1.02,
+   1.01,
+   1.02
+  ]
+ },
+ "cloudflare-quic.com": {
+  "filled": [],
+  "flight": 8378,
+  "hello": 2,
+  "unfilled": [
+   5.03,
+   1.04,
+   1.04,
+   1.05,
+   1.04,
+   1.03,
+   1.03,
+   1.04
+  ]
+ },
+ "discord.com": {
+  "filled": [],
+  "flight": 9461,
+  "hello": 2,
+  "unfilled": [
+   1.03,
+   4.54,
+   1.05,
+   3.52,
+   1.04,
+   1.04,
+   5.05,
+   1.03
+  ]
+ },
+ "h2o.examp1e.net": {
+  "filled": [],
+  "flight": 10836,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.02,
+   1.02,
+   2.14,
+   1.02,
+   1.02,
+   1.02,
+   2.14
+  ]
+ },
+ "nghttp2.org": {
+  "filled": [],
+  "flight": 6000,
+  "hello": 2,
+  "unfilled": [
+   1.01,
+   1.01,
+   1.01,
+   1.01,
+   1.01,
+   1.01,
+   1.01,
+   1.01
+  ]
+ },
+ "quic.aiortc.org": {
+  "filled": [],
+  "flight": 5260,
+  "hello": 2,
+  "unfilled": [
+   1.05,
+   1.04,
+   1.05,
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.04
+  ]
+ },
+ "quic.nginx.org": {
+  "filled": [],
+  "flight": 5532,
+  "hello": 2,
+  "unfilled": [
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.04
+  ]
+ },
+ "www.akamai.com": {
+  "filled": [],
+  "flight": 6457,
+  "hello": 2,
+  "unfilled": [
+   1.04,
+   1.05,
+   1.05,
+   1.05,
+   1.05,
+   1.05,
+   1.23,
+   1.05
+  ]
+ },
+ "www.alibaba.com": {
+  "filled": [],
+  "flight": 8370,
+  "hello": 2,
+  "unfilled": [
+   1.05,
+   1.04,
+   1.05,
+   1.04,
+   1.04,
+   1.04,
+   1.06,
+   1.04
+  ]
+ },
+ "www.bing.com": {
+  "filled": [],
+  "flight": 8031,
+  "hello": 2,
+  "unfilled": [
+   1.17,
+   1.06,
+   1.07,
+   1.08,
+   1.05,
+   1.05,
+   1.05,
+   1.05
+  ]
+ },
+ "www.cloudflare.com": {
+  "filled": [],
+  "flight": 8444,
+  "hello": 2,
+  "unfilled": [
+   1.03,
+   1.03,
+   1.03,
+   1.03,
+   1.04,
+   1.04,
+   1.04,
+   5.03
+  ]
+ },
+ "www.dropbox.com": {
+  "filled": [],
+  "flight": 6279,
+  "hello": 2,
+  "unfilled": [
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.04
+  ]
+ },
+ "www.ebay.com": {
+  "filled": [],
+  "flight": 11534,
+  "hello": 2,
+  "unfilled": [
+   1.06,
+   1.07,
+   1.07,
+   1.08,
+   1.11,
+   1.08,
+   1.07,
+   1.06
+  ]
+ },
+ "www.facebook.com": {
+  "filled": [],
+  "flight": 4729,
+  "hello": 2,
+  "unfilled": [
+   1.04,
+   1.04,
+   1.04,
+   1.03,
+   1.04,
+   1.04,
+   1.04,
+   1.03
+  ]
+ },
+ "www.fastly.com": {
+  "filled": [],
+  "flight": 6012,
+  "hello": 2,
+  "unfilled": [
+   1.06,
+   1.05,
+   1.05,
+   1.06,
+   1.05,
+   1.05,
+   1.05,
+   1.05
+  ]
+ },
+ "www.google.com": {
+  "filled": [
+   1.18,
+   1.19,
+   1.18,
+   1.18,
+   1.18,
+   1.18,
+   1.19,
+   1.19
+  ],
+  "flight": 9117,
+  "hello": 2,
+  "unfilled": [
+   2.04,
+   2.03
+  ]
+ },
+ "www.haproxy.org": {
+  "filled": [],
+  "flight": 5746,
+  "hello": 2,
+  "unfilled": [
+   1.04,
+   1.03,
+   1.04,
+   1.04,
+   1.04,
+   1.03,
+   1.03,
+   1.03
+  ]
+ },
+ "www.instagram.com": {
+  "filled": [],
+  "flight": 4995,
+  "hello": 2,
+  "unfilled": [
+   1.04,
+   1.04,
+   1.06,
+   1.05,
+   1.04,
+   1.05,
+   1.05,
+   1.05
+  ]
+ },
+ "www.linkedin.com": {
+  "filled": [],
+  "flight": 8923,
+  "hello": 2,
+  "unfilled": [
+   1.04,
+   1.05,
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.05,
+   1.04
+  ]
+ },
+ "www.litespeedtech.com": {
+  "filled": [],
+  "flight": 12046,
+  "hello": 2,
+  "unfilled": [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.01,
+   1.01,
+   1.0,
+   1.0
+  ]
+ },
+ "www.mozilla.org": {
+  "filled": [],
+  "flight": 7587,
+  "hello": 2,
+  "unfilled": [
+   1.05,
+   1.06,
+   1.06,
+   1.06,
+   1.05,
+   1.05,
+   1.05,
+   1.05
+  ]
+ },
+ "www.paypal.com": {
+  "filled": [],
+  "flight": 8469,
+  "hello": 2,
+  "unfilled": [
+   1.06,
+   1.05,
+   1.06,
+   1.05,
+   1.06,
+   1.06,
+   1.05,
+   1.06
+  ]
+ },
+ "www.pinterest.com": {
+  "filled": [],
+  "flight": 13017,
+  "hello": 2,
+  "unfilled": [
+   1.05,
+   2.17,
+   2.17,
+   1.05,
+   1.05,
+   1.05,
+   2.18,
+   1.05
+  ]
+ },
+ "www.reddit.com": {
+  "filled": [],
+  "flight": 9789,
+  "hello": 2,
+  "unfilled": [
+   1.05,
+   1.05,
+   1.05,
+   1.06,
+   2.17,
+   1.05,
+   1.05,
+   1.05
+  ]
+ },
+ "www.shopify.com": {
+  "filled": [],
+  "flight": 7820,
+  "hello": 2,
+  "unfilled": [
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   1.04,
+   4.53,
+   1.03,
+   1.03
+  ]
+ },
+ "www.snapchat.com": {
+  "filled": [],
+  "flight": 6817,
+  "hello": 2,
+  "unfilled": [
+   1.05,
+   1.05,
+   1.06,
+   1.06,
+   1.05,
+   1.05,
+   1.05,
+   1.05
+  ]
+ },
+ "www.spotify.com": {
+  "filled": [],
+  "flight": 7595,
+  "hello": 2,
+  "unfilled": [
+   1.05,
+   1.06,
+   1.05,
+   1.05,
+   1.05,
+   1.05,
+   1.05,
+   1.05
+  ]
+ },
+ "www.taobao.com": {
+  "filled": [],
+  "flight": 6071,
+  "hello": 2,
+  "unfilled": [
+   1.05,
+   1.04,
+   1.05,
+   1.05,
+   1.04,
+   1.07,
+   1.03,
+   1.03
+  ]
+ },
+ "www.theguardian.com": {
+  "filled": [],
+  "flight": 15269,
+  "hello": 2,
+  "unfilled": [
+   1.05,
+   1.05,
+   1.05,
+   2.18,
+   1.06,
+   2.19,
+   1.06,
+   1.05
+  ]
+ },
+ "www.wordpress.com": {
+  "filled": [],
+  "flight": 5394,
+  "hello": 2,
+  "unfilled": [
+   1.04,
+   4.04,
+   4.03,
+   4.05,
+   4.04,
+   4.04,
+   4.04,
+   4.66
+  ]
+ },
+ "www.youtube.com": {
+  "filled": [
+   1.17,
+   1.19,
+   1.18,
+   1.18,
+   1.19,
+   1.19,
+   1.18,
+   1.19
+  ],
+  "flight": 9119,
+  "hello": 2,
+  "unfilled": [
+   2.04,
+   2.04
+  ]
+ },
+ "yandex.ru": {
+  "filled": [],
+  "flight": 5144,
+  "hello": 2,
+  "retry": true,
+  "unfilled": [
+   2.03,
+   2.03,
+   2.02,
+   2.02,
+   2.03,
+   2.02,
+   2.02,
+   2.07
+  ]
+ }
+}

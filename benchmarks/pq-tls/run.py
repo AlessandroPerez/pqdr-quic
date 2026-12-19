@@ -112,6 +112,10 @@ NETWORKS = {
     # Lighthouse's default and Chrome DevTools "Slow 4G" (WebPageTest
     # "3G Fast"): "roughly the 75th percentile of 4G connections".
     "slow4g": (150, 1_600, 750),
+    # A thin uplink on a short path: a ten-datagram first flight (12 KB)
+    # takes 128 ms to cross it, more than two round trips, so the client's
+    # Finished and request queue behind its own fill.
+    "thinup": (50, 12_000, 750),
     # WebPageTest "3G".
     "3g": (300, 1_600, 768),
     # Paquin et al. 195.7 ms; Kampanakis & Childs-Klein 200 ms.
@@ -428,6 +432,18 @@ VARIANTS = {
     "lax-bbr2": {"amp": 20, "cwnd": 30, "cc": "bbr2_gcongestion"},
     "padded-bbr2": {"amp": 6, "cwnd": 30, "pad": "auto",
                     "cc": "bbr2_gcongestion"},
+    # The fill at a server that paces: quiche's BBRv2 sends a burst of ten
+    # packets and paces the rest of its window from the initial RTT.
+    "renum-pads-10-bbr2": {"pad": 10, "pad_with": "renumbered+padding",
+                           "cc": "bbr2_gcongestion"},
+    "renum-pads-10-iw30-bbr2": {"cwnd": 30, "pad": 10,
+                                "pad_with": "renumbered+padding",
+                                "cc": "bbr2_gcongestion"},
+    # ... and with the initial RTT set to 100 ms, which triples the rate.
+    "renum-pads-10-iw30-bbr2-irtt100": {"cwnd": 30, "pad": 10,
+                                        "pad_with": "renumbered+padding",
+                                        "cc": "bbr2_gcongestion",
+                                        "irtt": 100},
 }
 
 
@@ -1131,6 +1147,33 @@ EXPERIMENTS = {
         "chain": "webpki",
         "bottlenecks": ["pkt8", "pkt16", "pkt32"],
         "competing": [0],
+    },
+    # The same short queues with a server that paces its flight: quiche's
+    # BBRv2 (a burst of ten packets, then 2.885 windows per initial RTT)
+    # against Cubic, which sends its window at once. "deep" has no queue
+    # limit: what the pacing costs by itself.
+    "bottleneck-paced": {
+        "suites": ["L1-classical", "L3-pq", "L5-pq"],
+        "networks": ["lte"],
+        "loss": ["none"],
+        "sizes": {"1KB": 60, "35KB": 40},
+        "knobs": ["strict", "renum-pads-10", "renum-pads-10-iw30",
+                  "strict-bbr2", "renum-pads-10-bbr2",
+                  "renum-pads-10-iw30-bbr2",
+                  "renum-pads-10-iw30-bbr2-irtt100"],
+        "chain": "webpki",
+        "bottlenecks": ["deep", "pkt16"],
+        "competing": [0],
+    },
+    # A path on which the fill takes longer to send than a round trip.
+    "thin-uplink": {
+        "suites": ["L1-classical", "L1-pq-kex", "L3-pq", "L3-pq-mtc",
+                   "L5-pq-mtc"],
+        "networks": ["thinup"],
+        "loss": ["none"],
+        "sizes": {"1KB": 100},
+        "knobs": ["strict", "pads-10", "renum-pads-10"],
+        "chain": "webpki",
     },
     "bottleneck-competing": {
         "suites": ["L1-classical", "L1-pq", "L5-pq"],

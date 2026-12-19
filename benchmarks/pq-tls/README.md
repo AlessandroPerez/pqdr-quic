@@ -473,6 +473,9 @@ the two sets compare directly.
 | `interop-aioquic-smtc` (`--client aioquic --sizes smtc=8460`) | A flight the size of a standalone Merkle Tree Certificate's (11.3 KB) | one ECDSA chain, quiche and ngtcp2 | broadband, lte, slow4g, longhaul | none | none, renumbered+padding | 40 | 640 |
 | `interop-aioquic-pq-loss-b` (`--chains pq-w65 --loss ... --reps 700`) | 700 more runs per cell at ngtcp2, for intervals on the tail | ML-DSA-65 WebPKI chain, ngtcp2 | lte | bern5, ge3-b10 | none, renumbered+padding | 700 | 2,800 |
 | `internet-fill-delay`, `internet-fill-order` (`internet_fill.py --delay 0.05`) | Round trips at public servers, behind a delay added at the client; why some handshakes meet a probe timeout | 33 public HTTP/3 servers; three of them | the Internet, one vantage point, IPv4, 50 ms held at the client each way | as found | ClientHello alone, once-4, once-10, pads-10; ClientHello alone | 20 | 2,640; 60 |
+| `bottleneck-paced` | A 30-packet window paced by quiche's BBRv2 against Cubic's burst, behind no queue limit and 16 packets | L1-classical, L3-pq, L5-pq | lte | none | strict, renum-pads-10, renum-pads-10-iw30, each with Cubic and BBRv2; BBRv2 with a 100 ms initial RTT | 60 (1 KB), 40 (35 KB) | 4,200 |
+| `thin-uplink` | The fill on an uplink it takes longer than a round trip to cross | L1-classical, L1-pq-kex, L3-pq, L3-pq-mtc, L5-pq-mtc | thinup (50 ms, 12 Mbit/s down, 750 kbit/s up) | none | strict, pads-10, renum-pads-10 | 100 | 1,500 |
+| `interop-aioquic-policy`, `-pq`, `internet-fill-policy`, `-mldsa` (`--policy`) | A client that fills only where its cache of earlier visits shows a gain | ten servers with four ECDSA chains; quiche and ngtcp2 with ten ML-DSA chains; 33 public servers and the ML-DSA-87 host | longhaul; lte, longhaul; the Internet | none | decided by the client per visit | 10 visits | 370; 400; 330; 10 |
 | `stall-trace-quiche-client`, `stall-trace-aioquic-client` (`run.py fill-loss3 --pcap`, `interop_handshake.py --client aioquic --loss bern5` under tcpdump; `trace_serverhello.py`) | Why do handshakes at quiche's server stall under loss, and why more often behind a fill? | L3-pq (WebPKI); one ECDSA chain (24.6 KB flight) | lte | bern5 | strict, renum-pads-10; none, renumbered+padding | 300; 250 | 600; 500 |
 | `bottleneck-short` | Is the 30-packet window safe behind a queue shorter than the handshake flight? | L1-classical, L3-pq, L5-pq | lte, broadband | drop-tail of 8, 16 and 32 packets; no competing flow | strict, renum-pads-10, renum-pads-10-iw30, renum-pads-10-iw30-app10 | 60 (1 KB), 40 (35 KB) | 7,200 |
 | `interop-picoquic-nofill`, `interop-picoquic-fill` | When does picoquic answer with a Retry, and what does a fill meet then? | one ECDSA chain (10.5 KB flight), picoquic | broadband | none | none; renumbered+padding in three orders | 120; 40 | 120; 160 |
@@ -3715,3 +3718,109 @@ to the first datagram and met no Retry.
 
 Limits: one vantage point, IPv4, classical chains, and a delay added
 at the client, not a longer path.
+
+#### A paced 30-packet window behind a short queue
+
+`bottleneck-short` showed that a 30-packet window sent at once loses the
+tail of an ML-DSA flight behind a 16-packet queue on lte. `bottleneck-paced`
+repeats those cells at a server that paces: quiche's BBRv2, which sends ten
+packets at once and paces the rest at 2.885 initial windows per initial RTT
+(333 ms by default; see [BBRv2 against Cubic](#bbrv2-against-cubic)),
+against Cubic, which sends its window at once (lte; no queue limit and 16
+packets; 60 runs per cell for 1 KB and 40 for 35 KB; 4,200 runs, none
+failed; medians in ms):
+
+    ./run.py bottleneck-paced --bin-dir <current build>
+
+| Server | L3-pq TTFB, deep / 16 packets | L5-pq TTFB, deep / 16 packets | packets lost (L3, L5), 16 packets | 35 KB TTLB behind 16 packets: classical, L3-pq, L5-pq |
+|---|---|---|---|---|
+| Cubic, defaults (`strict`) | 289 / 289 | 296 / 296 | 0, 0 | 231, 430, 440 |
+| Cubic, fill (`renum-pads-10`) | 226 / 226 | 232 / 232 | 0, 0 | 231, 368, 378 |
+| Cubic, fill, 30 packets (`renum-pads-10-iw30`) | 163 / 246 | 169 / 307 | 1.5, 6.6 | 350, 394, 455 |
+| BBRv2, defaults (`strict-bbr2`) | 286 / 286 | 315 / 315 | 0, 0 | 301, 393, 390 |
+| BBRv2, fill (`renum-pads-10-bbr2`) | 283 / 283 | 339 / 339 | 0, 0 | 305, 418, 430 |
+| BBRv2, fill, 30 packets (`renum-pads-10-iw30-bbr2`) | 198 / 198 | 223 / 223 | 0, 0 | 217, 277, 278 |
+| BBRv2, fill, 30 packets, initial RTT 100 ms (`renum-pads-10-iw30-bbr2-irtt100`) | 169 / 169 | 185 / 185 | 0, 0 | 217, 248, 261 |
+
+- **Pacing keeps the window's gain behind the short queue.** BBRv2 lost no
+  packet in any run. Behind 16 packets its 30-packet window took 198 and
+  223 ms to the first byte for L3-pq and L5-pq, where the same window sent
+  at once took 246 and 307 (1.5 and 6.6 packets lost) and the defaults 289
+  and 296.
+- **The initial RTT sets the price.** The pacing rate comes from the
+  333 ms default, the server having no sample: 29 and 38 ms against an
+  unlimited queue's unpaced flight. With `--irtt 100` the paced flight
+  takes what the deep queue gives (169 and 185 ms).
+- **The response gains too.** Paced, the 35 KB response behind 16 packets
+  takes 217, 277 and 278 ms, against 231, 430 and 440 under the defaults
+  and 350, 394 and 455 for the unpaced 30-packet window.
+- **At the default window, this pacer takes the fill's gain away.** With
+  BBRv2 and ten packets, the fill lifts the amplification limit, the first
+  round is the window, and BBRv2 spreads the second round over most of a
+  round trip: 283 ms against 286 without a fill for L3-pq, and 339 against
+  315 for L5-pq, where Cubic gives 226 and 232 against 289 and 296.
+
+#### A thin uplink: the fill takes longer than a round trip
+
+On the four paths the fill crosses the uplink within a round trip. `thinup`
+is a 50 ms path with a 750 kbit/s uplink (12 Mbit/s down): a ten-datagram
+first flight takes 128 ms to cross it. `thin-uplink` (five suites, `strict`,
+`pads-10`, `renum-pads-10`, 1 KB, 100 runs per cell; 1,500 runs, none
+failed; medians in ms):
+
+    ./run.py thin-uplink --bin-dir <current build>
+
+| Suite | flight (KB) | handshake: strict → pads-10 | TTFB: strict → pads-10 → renum-pads-10 |
+|---|---|---|---|
+| L1-classical | 2.1 | 66 → 66 | 135 → 203 → 203 |
+| L1-pq-kex | 4.4 | 80 → 80 | 161 → 216 → 216 |
+| L3-pq-mtc | 9.5 | 143 → 91 | 200 → 221 → 222 |
+| L5-pq-mtc | 12.1 | 156 → 104 | 213 → 224 → 225 |
+| L3-pq | 26.1 | 195 → 217 | 252 → 279 → 280 |
+
+The client's Finished and its request queue behind its own fill. Where the
+fill saves a round trip (the MTC-sized chains) the handshake completes
+52 ms sooner and the first byte arrives 11 to 21 ms later; where it saves
+none, the first byte arrives 27 to 68 ms later.
+
+#### A client that fills only where a fill gained
+
+`aioquic_fill_client.py --cache FILE` decides the fill from what earlier
+visits to the same server found (`cache_decide`): two visits without a
+fill; then, if these took more than one round trip and the server's flight
+exceeds three times the ClientHello, two visits behind PADDING to the
+⌈flight / 3,600⌉ datagrams the flight needs and one to spare; then the fill
+stays if the faster filled visit was at least half a round trip shorter
+than the faster unfilled one. After a Retry it does not fill. Round trips
+are the handshake time over the time to the server's first datagram.
+
+    PQTLS_NS=pqd ./interop_handshake.py --client aioquic --policy \
+        --sizes plain=16 --chains plain,small,large,xl --networks longhaul \
+        --reps 10 --initial-rtt 0.333 --out results/interop-aioquic-policy.csv
+    PQTLS_NS=pqd ./interop_handshake.py --client aioquic --policy \
+        --stacks quiche,ngtcp2 --chains pq-w44,...,pq-m87 --networks lte,longhaul \
+        --reps 10 --initial-rtt 0.333 --out results/interop-aioquic-policy-pq.csv
+    ./internet_fill.py --hosts <the 33> --policy --reps 10 --gap 1 --delay 0.05 \
+        --out results/internet-fill-policy.csv
+
+`--policy` makes `--reps` successive visits per server with a new cache
+(written beside the CSV as `.cache.json`); the `policy` column gives the
+state of each visit (`learn`, `none`, `trial`, `keep`, `stop`, `retry`).
+
+- **In emulation** (770 handshakes, none failed): ten servers with a
+  classical chain and the 10.5, 24.6 and 33.5 KB flights on longhaul (37
+  cells; aioquic's server only the first two), and quiche and ngtcp2 with
+  the ten ML-DSA chains on lte and longhaul (40 cells). The client never
+  filled in 13 cells (flight within the ClientHello's budget), tried and
+  stopped in 19 (the fill changed the handshake by at most 0.06 round
+  trips), and kept the fill in 45, with 4 (16 cells), 5 (5), 8 (13), 9 (1)
+  or 10 (10) datagrams, where the later visits were 0.55 to 1.17 round
+  trips shorter than the unfilled ones.
+- **At 33 public servers** behind the 50 ms delay line (330 handshakes,
+  none failed): the client kept a fill at `www.google.com` and
+  `www.youtube.com`, of four datagrams, and took one round trip there from
+  the third visit on (two before); it never filled at 30 others and
+  stopped at `yandex.ru` on its Retry. Settled, it sends two datagrams more
+  at two servers; the window-sized fill sends eight more at each.
+- **At the ML-DSA-87 server** (`internet-fill-policy-mldsa`, 10
+  handshakes): two visits behind eight datagrams, no gain, no fill after.

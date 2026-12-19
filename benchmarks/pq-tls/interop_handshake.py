@@ -215,7 +215,10 @@ def aioquic_client(net, port, fill, order, chain=None):
     ]
     if chain in PQ_CHAINS:
         cmd += ["--mldsa"]
-    if fill:
+    if fill == "policy":
+        # The client decides: its cache of earlier visits to this server.
+        cmd += ["--cache", str(POLICY_CACHE), "--cache-key", POLICY_KEY[0]]
+    elif fill:
         cmd += ["--fill", fill, "--order", order or "ch-first"]
     if INITIAL_RTT:
         cmd += ["--initial-rtt", str(INITIAL_RTT)]
@@ -226,6 +229,10 @@ def aioquic_client(net, port, fill, order, chain=None):
             return json.loads(line[len("TIMING "):]), proc.stderr
     return None, proc.stderr
 
+
+# --policy: the cache file and the current cell's key in it.
+POLICY_CACHE = None
+POLICY_KEY = [""]
 
 FIELDS = ["network", "path_rtt_ms", "stack", "version", "chain", "fill",
           "order", "rep", "established", "handshake_ms", "pto_count",
@@ -266,6 +273,11 @@ def main():
     p.add_argument("--server-cwnd", type=int,
                    help="quiche's initial window in packets, recorded in "
                    "the column server_cwnd [default: quiche's]")
+    p.add_argument("--policy", action="store_true",
+                   help="--client aioquic: --reps successive visits per "
+                   "server, chain and path by a client that decides the "
+                   "fill from its cache of earlier visits (a new cache "
+                   "per run)")
     p.add_argument("--initial-rtt", type=float,
                    help="--client aioquic: its initial RTT in seconds")
     args = p.parse_args()
@@ -286,7 +298,15 @@ def main():
             (fill, order)
             for fill in ("padding", "renumbered", "renumbered+padding")
             for order in args.orders.split(",")]
-    if args.fills:
+    if args.policy:
+        global POLICY_CACHE
+        if args.client != "aioquic":
+            sys.exit("--policy is for --client aioquic")
+        CONFIGS = [("policy", None)]
+        FIELDS = FIELDS + ["policy", "first_recv_ms", "wave1_bytes"]
+        POLICY_CACHE = pathlib.Path(args.out).with_suffix(".cache.json")
+        POLICY_CACHE.unlink(missing_ok=True)
+    elif args.fills:
         extra = [] if args.client == "aioquic" else EXTRA
         CONFIGS = [c for c in CONFIGS + extra
                    if c[0] is None or c[0] in args.fills.split(",")]
@@ -334,6 +354,7 @@ def run_cell(net, network, rtt, stack, chain, port, args, rng, writer, f,
     version = ic.stack_version(stack)
     # One unrecorded handshake, for first-time costs.
     client(net, port, None, None, chain)
+    POLICY_KEY[0] = f"{network} {stack} {chain}"
     for rep in range(args.reps):
         order = CONFIGS[:]
         rng.shuffle(order)

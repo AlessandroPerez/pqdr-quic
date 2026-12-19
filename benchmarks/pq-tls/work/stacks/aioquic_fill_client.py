@@ -33,6 +33,7 @@ datagrams and the state of its congestion control at that moment.
 """
 
 import argparse
+import os
 import collections
 import json
 import select
@@ -228,6 +229,50 @@ def packet_types(data):
     return "+".join(out)
 
 
+# --cache: fill only where an earlier visit showed that it pays. Per server
+# the client remembers the size of the server's first flight and how many
+# round trips its handshakes took: LEARN visits without a fill, then, if
+# those took more than one round trip and the flight exceeds three times the
+# ClientHello, LEARN visits behind a fill of PADDING to the datagrams the
+# flight needs at factor 3 and one to spare. It keeps the fill if the best
+# filled visit was at least half a round trip shorter than the best unfilled
+# one (loss only adds round trips, so the best visit is the path's), and
+# stops otherwise. A Retry validates the address: no fill after one.
+LEARN = 2
+
+
+def cache_decide(entry):
+    """(state, datagrams to fill to, or 0 for no fill)."""
+    if entry is None or len(entry["unfilled"]) < LEARN:
+        return "learn", 0
+    if entry.get("retry"):
+        return "retry", 0
+    need = min(10, -(-entry["flight"] // 3600) + 1)
+    if min(entry["unfilled"]) < 1.5 or need <= entry["hello"] + 1:
+        return "none", 0
+    if len(entry["filled"]) < LEARN:
+        return "trial", need
+    if min(entry["filled"]) <= min(entry["unfilled"]) - 0.5:
+        return "keep", need
+    return "stop", 0
+
+
+def cache_record(entry, filled, out):
+    entry = entry or {"unfilled": [], "filled": [], "flight": 0, "hello": 2}
+    if out.get("retries"):
+        entry["retry"] = True
+    if not out.get("established") or not out.get("first_recv_ms"):
+        return entry
+    rounds = round(out["handshake_ms"] / out["first_recv_ms"], 2)
+    if filled:
+        entry["filled"] = (entry["filled"] + [rounds])[-8:]
+    else:
+        entry["unfilled"] = (entry["unfilled"] + [rounds])[-8:]
+        entry["flight"] = max(entry["flight"], out["hs_recv_udp_bytes"])
+        entry["hello"] = out["first_flight_datagrams"] or entry["hello"]
+    return entry
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--connect", required=True)
@@ -252,7 +297,21 @@ def main():
                    "is sent and before it is delivered to the stack: a "
                    "delay line at the client, so that round trips can be "
                    "counted on a short path")
+    p.add_argument("--cache", help="a JSON file of what earlier visits "
+                   "found per server; with it the client decides the fill "
+                   "itself (see cache_decide) and --fill is ignored")
+    p.add_argument("--cache-key", help="the server's key in --cache "
+                   "[default: the server name and address]")
     args = p.parse_args()
+    cache, key, state = {}, None, ""
+    if args.cache:
+        key = args.cache_key or f"{args.server_name} {args.connect}"
+        if os.path.exists(args.cache):
+            with open(args.cache) as fh:
+                cache = json.load(fh)
+        state, fill_to = cache_decide(cache.get(key))
+        args.fill = "padding" if fill_to else None
+        args.fill_to = fill_to or args.fill_to
     host, port = args.connect.rsplit(":", 1)
     addr = (host, int(port))
 
@@ -430,6 +489,13 @@ def main():
     out.update(fill_packets=conn.fill_packets,
                first_flight_datagrams=first_flight[0] if first_flight else 0,
                first_flight_in_flight=first_flight[1] if first_flight else 0)
+    if args.cache:
+        out["policy"] = state
+        cache[key] = cache_record(cache.get(key), bool(args.fill), out)
+        tmp = args.cache + ".tmp"
+        with open(tmp, "w") as fh:
+            json.dump(cache, fh, indent=1, sort_keys=True)
+        os.replace(tmp, args.cache)
     print("TIMING " + json.dumps(out), file=sys.stderr)
 
 

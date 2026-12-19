@@ -1,0 +1,641 @@
+{
+ "longhaul aioquic small": {
+  "filled": [
+   1.02,
+   1.03,
+   1.02,
+   1.02,
+   1.03,
+   1.03,
+   1.02,
+   1.02
+  ],
+  "flight": 10248,
+  "hello": 2,
+  "unfilled": [
+   2.03,
+   2.03
+  ]
+ },
+ "longhaul lsquic large": {
+  "filled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ],
+  "flight": 23127,
+  "hello": 2,
+  "unfilled": [
+   2.03,
+   2.03
+  ]
+ },
+ "longhaul lsquic plain": {
+  "filled": [],
+  "flight": 1252,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ]
+ },
+ "longhaul lsquic small": {
+  "filled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ],
+  "flight": 9097,
+  "hello": 2,
+  "unfilled": [
+   2.02,
+   2.02
+  ]
+ },
+ "longhaul lsquic xl": {
+  "filled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.03,
+   1.03,
+   1.02,
+   1.02
+  ],
+  "flight": 32419,
+  "hello": 2,
+  "unfilled": [
+   2.03,
+   2.03
+  ]
+ },
+ "longhaul neqo large": {
+  "filled": [
+   2.24,
+   2.24
+  ],
+  "flight": 24287,
+  "hello": 2,
+  "unfilled": [
+   2.41,
+   2.4,
+   2.41,
+   2.41,
+   2.4,
+   2.41,
+   2.4,
+   2.41
+  ]
+ },
+ "longhaul neqo plain": {
+  "filled": [],
+  "flight": 2399,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.03,
+   1.03
+  ]
+ },
+ "longhaul neqo small": {
+  "filled": [
+   1.19,
+   1.19,
+   1.19,
+   1.19,
+   1.19,
+   1.19,
+   1.19,
+   1.19
+  ],
+  "flight": 10237,
+  "hello": 2,
+  "unfilled": [
+   2.02,
+   2.02
+  ]
+ },
+ "longhaul neqo xl": {
+  "filled": [
+   2.43,
+   2.43,
+   2.43,
+   2.42,
+   2.42,
+   2.43,
+   2.42,
+   2.43
+  ],
+  "flight": 33594,
+  "hello": 2,
+  "unfilled": [
+   3.13,
+   3.13
+  ]
+ },
+ "longhaul ngtcp2 large": {
+  "filled": [
+   2.48,
+   2.48,
+   2.48,
+   2.48,
+   2.48,
+   2.48,
+   2.48,
+   2.48
+  ],
+  "flight": 25200,
+  "hello": 2,
+  "unfilled": [
+   3.03,
+   3.03
+  ]
+ },
+ "longhaul ngtcp2 plain": {
+  "filled": [],
+  "flight": 3663,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ]
+ },
+ "longhaul ngtcp2 small": {
+  "filled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ],
+  "flight": 10800,
+  "hello": 2,
+  "unfilled": [
+   2.03,
+   2.03
+  ]
+ },
+ "longhaul ngtcp2 xl": {
+  "filled": [
+   3.03,
+   3.03
+  ],
+  "flight": 34800,
+  "hello": 2,
+  "unfilled": [
+   3.34,
+   3.28,
+   3.34,
+   3.34,
+   3.36,
+   3.28,
+   3.36,
+   3.27
+  ]
+ },
+ "longhaul picoquic large": {
+  "filled": [
+   2.03,
+   2.03
+  ],
+  "flight": 24315,
+  "hello": 2,
+  "unfilled": [
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03
+  ]
+ },
+ "longhaul picoquic plain": {
+  "filled": [],
+  "flight": 4268,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ]
+ },
+ "longhaul picoquic small": {
+  "filled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ],
+  "flight": 10253,
+  "hello": 2,
+  "unfilled": [
+   2.02,
+   2.02
+  ]
+ },
+ "longhaul picoquic xl": {
+  "filled": [
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.04
+  ],
+  "flight": 33598,
+  "hello": 2,
+  "unfilled": [
+   3.04,
+   3.04
+  ]
+ },
+ "longhaul quic-go large": {
+  "filled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ],
+  "flight": 24286,
+  "hello": 2,
+  "unfilled": [
+   2.07,
+   2.07
+  ]
+ },
+ "longhaul quic-go plain": {
+  "filled": [],
+  "flight": 2536,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ]
+ },
+ "longhaul quic-go small": {
+  "filled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ],
+  "flight": 10296,
+  "hello": 2,
+  "unfilled": [
+   2.02,
+   2.02
+  ]
+ },
+ "longhaul quic-go xl": {
+  "filled": [
+   1.02,
+   1.02,
+   1.04,
+   1.02,
+   1.02,
+   1.02,
+   1.03,
+   1.02
+  ],
+  "flight": 33531,
+  "hello": 2,
+  "unfilled": [
+   2.2,
+   2.19
+  ]
+ },
+ "longhaul quiche large": {
+  "filled": [
+   2.03,
+   2.03,
+   2.03,
+   2.02,
+   2.03,
+   2.03,
+   2.02,
+   2.03
+  ],
+  "flight": 24554,
+  "hello": 2,
+  "unfilled": [
+   3.02,
+   3.02
+  ]
+ },
+ "longhaul quiche plain": {
+  "filled": [],
+  "flight": 2400,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ]
+ },
+ "longhaul quiche small": {
+  "filled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ],
+  "flight": 10275,
+  "hello": 2,
+  "unfilled": [
+   2.02,
+   2.03
+  ]
+ },
+ "longhaul quiche xl": {
+  "filled": [
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03,
+   2.03
+  ],
+  "flight": 33881,
+  "hello": 2,
+  "unfilled": [
+   3.03,
+   3.03
+  ]
+ },
+ "longhaul quinn large": {
+  "filled": [
+   2.44,
+   2.45,
+   2.45,
+   2.47,
+   2.45,
+   2.45,
+   2.46,
+   2.45
+  ],
+  "flight": 23521,
+  "hello": 2,
+  "unfilled": [
+   3.04,
+   3.02
+  ]
+ },
+ "longhaul quinn plain": {
+  "filled": [],
+  "flight": 1578,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ]
+ },
+ "longhaul quinn small": {
+  "filled": [
+   1.02,
+   1.03,
+   1.02,
+   1.02,
+   1.03,
+   1.02,
+   1.02,
+   1.02
+  ],
+  "flight": 9439,
+  "hello": 2,
+  "unfilled": [
+   2.02,
+   2.03
+  ]
+ },
+ "longhaul quinn xl": {
+  "filled": [
+   3.04,
+   3.02
+  ],
+  "flight": 32825,
+  "hello": 2,
+  "unfilled": [
+   3.03,
+   3.03,
+   3.04,
+   3.04,
+   3.04,
+   3.04,
+   3.04,
+   3.03
+  ]
+ },
+ "longhaul s2n-quic large": {
+  "filled": [
+   2.33,
+   2.33
+  ],
+  "flight": 25559,
+  "hello": 2,
+  "unfilled": [
+   2.32,
+   2.33,
+   2.33,
+   2.32,
+   2.32,
+   2.32,
+   2.32,
+   2.33
+  ]
+ },
+ "longhaul s2n-quic plain": {
+  "filled": [],
+  "flight": 3558,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.03,
+   1.02
+  ]
+ },
+ "longhaul s2n-quic small": {
+  "filled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ],
+  "flight": 11441,
+  "hello": 2,
+  "unfilled": [
+   2.03,
+   2.03
+  ]
+ },
+ "longhaul s2n-quic xl": {
+  "filled": [
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55,
+   2.55
+  ],
+  "flight": 34872,
+  "hello": 2,
+  "unfilled": [
+   3.18,
+   3.18
+  ]
+ },
+ "longhaul tquic large": {
+  "filled": [
+   1.2,
+   1.2,
+   1.2,
+   1.2,
+   1.2,
+   1.2,
+   1.2,
+   1.2
+  ],
+  "flight": 23105,
+  "hello": 2,
+  "unfilled": [
+   2.03,
+   2.03
+  ]
+ },
+ "longhaul tquic plain": {
+  "filled": [],
+  "flight": 1253,
+  "hello": 2,
+  "unfilled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ]
+ },
+ "longhaul tquic small": {
+  "filled": [
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02,
+   1.02
+  ],
+  "flight": 9029,
+  "hello": 2,
+  "unfilled": [
+   2.02,
+   2.02
+  ]
+ },
+ "longhaul tquic xl": {
+  "filled": [
+   1.33,
+   1.33,
+   1.33,
+   1.32,
+   1.33,
+   1.32,
+   1.33,
+   1.33
+  ],
+  "flight": 32348,
+  "hello": 2,
+  "unfilled": [
+   2.15,
+   2.15
+  ]
+ }
+}

@@ -1,0 +1,233 @@
+longhaul quiche tree 504c2e09 plain: done
+longhaul quiche tree 504c2e09 small: done
+longhaul quiche tree 504c2e09 large: done
+longhaul quiche tree 504c2e09 xl: done
+longhaul ngtcp2 v1.26.0 plain: done
+longhaul ngtcp2 v1.26.0 small: done
+longhaul ngtcp2 v1.26.0 large: done
+longhaul ngtcp2 v1.26.0 xl: done
+longhaul quic-go v0.66.0 plain: done
+longhaul quic-go v0.66.0 small: done
+longhaul quic-go v0.66.0 large: done
+longhaul quic-go v0.66.0 xl: done
+longhaul aioquic 1.9.3 (PyPI) small: done
+longhaul quinn quinn-0.11.12 plain: done
+longhaul quinn quinn-0.11.12 small: done
+longhaul quinn quinn-0.11.12 large: done
+longhaul quinn quinn-0.11.12 xl: done
+longhaul picoquic v2026.12.15.b561872 plain: done
+longhaul picoquic v2026.12.15.b561872 small: done
+longhaul picoquic v2026.12.15.b561872 large: done
+longhaul picoquic v2026.12.15.b561872 xl: done
+longhaul lsquic v4.13.0 plain: done
+longhaul lsquic v4.13.0 small: done
+longhaul lsquic v4.13.0 large: done
+longhaul lsquic v4.13.0 xl: done
+longhaul neqo v0.37.0 plain: done
+longhaul neqo v0.37.0 small: done
+longhaul neqo v0.37.0 large: done
+longhaul neqo v0.37.0 xl: done
+longhaul s2n-quic v1.93.0 plain: done
+longhaul s2n-quic v1.93.0 small: done
+longhaul s2n-quic v1.93.0 large: done
+longhaul s2n-quic v1.93.0 xl: done
+longhaul tquic v1.6.0 plain: done
+longhaul tquic v1.6.0 small: done
+longhaul tquic v1.6.0 large: done
+longhaul tquic v1.6.0 xl: done
+longhaul aioquic small
+    policy                 10/10   206.7 ms = 1.03 RTT, flight  10247 B, 0 PTOs
+longhaul lsquic large
+    policy                 10/10   205.2 ms = 1.03 RTT, flight  23080 B, 0 PTOs
+longhaul lsquic plain
+    policy                 10/10   204.8 ms = 1.02 RTT, flight   1252 B, 0 PTOs
+longhaul lsquic small
+    policy                 10/10   205.0 ms = 1.03 RTT, flight   9051 B, 0 PTOs
+longhaul lsquic xl
+    policy                 10/10   205.4 ms = 1.03 RTT, flight  32372 B, 0 PTOs
+longhaul neqo large
+    policy                 10/10   485.9 ms = 2.43 RTT, flight  24286 B, 0 PTOs
+longhaul neqo plain
+    policy                 10/10   207.0 ms = 1.03 RTT, flight   2398 B, 0 PTOs
+longhaul neqo small
+    policy                 10/10   240.8 ms = 1.20 RTT, flight  10236 B, 0 PTOs
+longhaul neqo xl
+    policy                 10/10   490.9 ms = 2.45 RTT, flight  33543 B, 2 PTOs
+longhaul ngtcp2 large
+    policy                 10/10   498.1 ms = 2.49 RTT, flight  25263 B, 2 PTOs
+longhaul ngtcp2 plain
+    policy                 10/10   205.0 ms = 1.02 RTT, flight   3663 B, 0 PTOs
+longhaul ngtcp2 small
+    policy                 10/10   205.1 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+longhaul ngtcp2 xl
+    policy                 10/10   663.9 ms = 3.32 RTT, flight  34800 B, 10 PTOs
+longhaul picoquic large
+    policy                 10/10   408.3 ms = 2.04 RTT, flight  24314 B, 0 PTOs
+longhaul picoquic plain
+    policy                 10/10   204.9 ms = 1.02 RTT, flight   4267 B, 0 PTOs
+longhaul picoquic small
+    policy                 10/10   205.1 ms = 1.03 RTT, flight  12112 B, 0 PTOs
+longhaul picoquic xl
+    policy                 10/10   409.5 ms = 2.05 RTT, flight  36044 B, 0 PTOs
+longhaul quic-go large
+    policy                 10/10   205.6 ms = 1.03 RTT, flight  24280 B, 0 PTOs
+longhaul quic-go plain
+    policy                 10/10   204.8 ms = 1.02 RTT, flight   2532 B, 0 PTOs
+longhaul quic-go small
+    policy                 10/10   205.2 ms = 1.03 RTT, flight  10294 B, 0 PTOs
+longhaul quic-go xl
+    policy                 10/10   206.3 ms = 1.03 RTT, flight  33524 B, 0 PTOs
+longhaul quiche large
+    policy                 10/10   408.2 ms = 2.04 RTT, flight  24552 B, 2 PTOs
+longhaul quiche plain
+    policy                 10/10   204.6 ms = 1.02 RTT, flight   2400 B, 0 PTOs
+longhaul quiche small
+    policy                 10/10   204.9 ms = 1.02 RTT, flight  10274 B, 0 PTOs
+longhaul quiche xl
+    policy                 10/10   409.4 ms = 2.05 RTT, flight  33879 B, 2 PTOs
+longhaul quinn large
+    policy                 10/10   494.2 ms = 2.47 RTT, flight  23480 B, 2 PTOs
+longhaul quinn plain
+    policy                 10/10   204.9 ms = 1.02 RTT, flight   1531 B, 0 PTOs
+longhaul quinn small
+    policy                 10/10   205.7 ms = 1.03 RTT, flight   9352 B, 0 PTOs
+longhaul quinn xl
+    policy                 10/10   610.3 ms = 3.05 RTT, flight  32766 B, 10 PTOs
+longhaul s2n-quic large
+    policy                 10/10   466.7 ms = 2.33 RTT, flight  25558 B, 0 PTOs
+longhaul s2n-quic plain
+    policy                 10/10   205.0 ms = 1.02 RTT, flight   3557 B, 0 PTOs
+longhaul s2n-quic small
+    policy                 10/10   205.7 ms = 1.03 RTT, flight  11438 B, 0 PTOs
+longhaul s2n-quic xl
+    policy                 10/10   512.1 ms = 2.56 RTT, flight  34858 B, 0 PTOs
+longhaul tquic large
+    policy                 10/10   241.1 ms = 1.21 RTT, flight  23104 B, 0 PTOs
+longhaul tquic plain
+    policy                 10/10   204.7 ms = 1.02 RTT, flight   1252 B, 0 PTOs
+longhaul tquic small
+    policy                 10/10   204.9 ms = 1.02 RTT, flight   9029 B, 0 PTOs
+longhaul tquic xl
+    policy                 10/10   267.0 ms = 1.34 RTT, flight  32347 B, 0 PTOs
+exit-a 0
+lte quiche tree 504c2e09 pq-w44: done
+lte quiche tree 504c2e09 pq-w65: done
+lte quiche tree 504c2e09 pq-w87: done
+lte quiche tree 504c2e09 pq-mix: done
+lte quiche tree 504c2e09 pq-b44: done
+lte quiche tree 504c2e09 pq-b65: done
+lte quiche tree 504c2e09 pq-b87: done
+lte quiche tree 504c2e09 pq-m44: done
+lte quiche tree 504c2e09 pq-m65: done
+lte quiche tree 504c2e09 pq-m87: done
+lte ngtcp2 v1.26.0 pq-w44: done
+lte ngtcp2 v1.26.0 pq-w65: done
+lte ngtcp2 v1.26.0 pq-w87: done
+lte ngtcp2 v1.26.0 pq-mix: done
+lte ngtcp2 v1.26.0 pq-b44: done
+lte ngtcp2 v1.26.0 pq-b65: done
+lte ngtcp2 v1.26.0 pq-b87: done
+lte ngtcp2 v1.26.0 pq-m44: done
+lte ngtcp2 v1.26.0 pq-m65: done
+lte ngtcp2 v1.26.0 pq-m87: done
+longhaul quiche tree 504c2e09 pq-w44: done
+longhaul quiche tree 504c2e09 pq-w65: done
+longhaul quiche tree 504c2e09 pq-w87: done
+longhaul quiche tree 504c2e09 pq-mix: done
+longhaul quiche tree 504c2e09 pq-b44: done
+longhaul quiche tree 504c2e09 pq-b65: done
+longhaul quiche tree 504c2e09 pq-b87: done
+longhaul quiche tree 504c2e09 pq-m44: done
+longhaul quiche tree 504c2e09 pq-m65: done
+longhaul quiche tree 504c2e09 pq-m87: done
+longhaul ngtcp2 v1.26.0 pq-w44: done
+longhaul ngtcp2 v1.26.0 pq-w65: done
+longhaul ngtcp2 v1.26.0 pq-w87: done
+longhaul ngtcp2 v1.26.0 pq-mix: done
+longhaul ngtcp2 v1.26.0 pq-b44: done
+longhaul ngtcp2 v1.26.0 pq-b65: done
+longhaul ngtcp2 v1.26.0 pq-b87: done
+longhaul ngtcp2 v1.26.0 pq-m44: done
+longhaul ngtcp2 v1.26.0 pq-m65: done
+longhaul ngtcp2 v1.26.0 pq-m87: done
+longhaul ngtcp2 pq-b44
+    policy                 10/10   407.6 ms = 2.04 RTT, flight  13200 B, 0 PTOs
+longhaul ngtcp2 pq-b65
+    policy                 10/10   408.6 ms = 2.04 RTT, flight  18000 B, 0 PTOs
+longhaul ngtcp2 pq-b87
+    policy                 10/10   409.0 ms = 2.05 RTT, flight  22863 B, 2 PTOs
+longhaul ngtcp2 pq-m44
+    policy                 10/10   205.7 ms = 1.03 RTT, flight   7200 B, 0 PTOs
+longhaul ngtcp2 pq-m65
+    policy                 10/10   206.3 ms = 1.03 RTT, flight   9663 B, 0 PTOs
+longhaul ngtcp2 pq-m87
+    policy                 10/10   206.0 ms = 1.03 RTT, flight  10863 B, 0 PTOs
+longhaul ngtcp2 pq-mix
+    policy                 10/10   408.7 ms = 2.04 RTT, flight  22863 B, 2 PTOs
+longhaul ngtcp2 pq-w44
+    policy                 10/10   408.3 ms = 2.04 RTT, flight  19200 B, 0 PTOs
+longhaul ngtcp2 pq-w65
+    policy                 10/10   498.0 ms = 2.49 RTT, flight  25263 B, 2 PTOs
+longhaul ngtcp2 pq-w87
+    policy                 10/10   670.1 ms = 3.35 RTT, flight  33600 B, 10 PTOs
+longhaul quiche pq-b44
+    policy                 10/10   205.4 ms = 1.03 RTT, flight  12561 B, 0 PTOs
+longhaul quiche pq-b65
+    policy                 10/10   407.9 ms = 2.04 RTT, flight  16686 B, 0 PTOs
+longhaul quiche pq-b87
+    policy                 10/10   408.2 ms = 2.04 RTT, flight  22279 B, 0 PTOs
+longhaul quiche pq-m44
+    policy                 10/10   205.1 ms = 1.03 RTT, flight   6612 B, 0 PTOs
+longhaul quiche pq-m65
+    policy                 10/10   205.7 ms = 1.03 RTT, flight   8199 B, 0 PTOs
+longhaul quiche pq-m87
+    policy                 10/10   205.5 ms = 1.03 RTT, flight  10275 B, 0 PTOs
+longhaul quiche pq-mix
+    policy                 10/10   408.2 ms = 2.04 RTT, flight  22349 B, 1 PTOs
+longhaul quiche pq-w44
+    policy                 10/10   407.9 ms = 2.04 RTT, flight  18330 B, 0 PTOs
+longhaul quiche pq-w65
+    policy                 10/10   408.4 ms = 2.04 RTT, flight  24418 B, 0 PTOs
+longhaul quiche pq-w87
+    policy                 10/10   409.4 ms = 2.05 RTT, flight  32654 B, 1 PTOs
+lte ngtcp2 pq-b44
+    policy                 10/10    86.1 ms = 1.23 RTT, flight  12674 B, 0 PTOs
+lte ngtcp2 pq-b65
+    policy                 10/10   155.7 ms = 2.22 RTT, flight  18000 B, 0 PTOs
+lte ngtcp2 pq-b87
+    policy                 10/10   163.1 ms = 2.33 RTT, flight  22800 B, 0 PTOs
+lte ngtcp2 pq-m44
+    policy                 10/10    81.8 ms = 1.17 RTT, flight   7200 B, 0 PTOs
+lte ngtcp2 pq-m65
+    policy                 10/10    83.2 ms = 1.19 RTT, flight   9663 B, 0 PTOs
+lte ngtcp2 pq-m87
+    policy                 10/10    85.1 ms = 1.22 RTT, flight  10800 B, 0 PTOs
+lte ngtcp2 pq-mix
+    policy                 10/10   163.0 ms = 2.33 RTT, flight  22800 B, 1 PTOs
+lte ngtcp2 pq-w44
+    policy                 10/10   157.3 ms = 2.25 RTT, flight  19200 B, 0 PTOs
+lte ngtcp2 pq-w65
+    policy                 10/10   162.0 ms = 2.31 RTT, flight  25200 B, 2 PTOs
+lte ngtcp2 pq-w87
+    policy                 10/10   180.3 ms = 2.58 RTT, flight  33600 B, 2 PTOs
+lte quiche pq-b44
+    policy                 10/10    85.2 ms = 1.22 RTT, flight  13761 B, 0 PTOs
+lte quiche pq-b65
+    policy                 10/10   155.1 ms = 2.22 RTT, flight  17886 B, 0 PTOs
+lte quiche pq-b87
+    policy                 10/10   159.0 ms = 2.27 RTT, flight  23541 B, 0 PTOs
+lte quiche pq-m44
+    policy                 10/10    80.8 ms = 1.15 RTT, flight   7812 B, 0 PTOs
+lte quiche pq-m65
+    policy                 10/10    82.7 ms = 1.18 RTT, flight   9399 B, 0 PTOs
+lte quiche pq-m87
+    policy                 10/10    84.4 ms = 1.21 RTT, flight  11475 B, 0 PTOs
+lte quiche pq-mix
+    policy                 10/10   158.9 ms = 2.27 RTT, flight  23611 B, 1 PTOs
+lte quiche pq-w44
+    policy                 10/10   155.9 ms = 2.23 RTT, flight  19589 B, 0 PTOs
+lte quiche pq-w65
+    policy                 10/10   157.3 ms = 2.25 RTT, flight  25680 B, 2 PTOs
+lte quiche pq-w87
+    policy                 10/10   163.5 ms = 2.34 RTT, flight  34220 B, 2 PTOs
+exit 0

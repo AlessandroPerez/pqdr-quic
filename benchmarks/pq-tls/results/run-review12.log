@@ -1,0 +1,35 @@
+bottleneck-paced: 4200 runs (webpki chains)
+thin-uplink: 1500 runs (webpki chains)
+  bottleneck-paced lte: 200/2100 runs, 0 failed, 8 min left
+  bottleneck-paced lte: 400/2100 runs, 0 failed, 7 min left
+  bottleneck-paced lte: 600/2100 runs, 0 failed, 6 min left
+  bottleneck-paced lte: 800/2100 runs, 0 failed, 6 min left
+  bottleneck-paced lte: 1000/2100 runs, 0 failed, 5 min left
+  bottleneck-paced lte: 1200/2100 runs, 0 failed, 4 min left
+  bottleneck-paced lte: 1400/2100 runs, 0 failed, 3 min left
+  bottleneck-paced lte: 1600/2100 runs, 0 failed, 2 min left
+  bottleneck-paced lte: 1800/2100 runs, 0 failed, 1 min left
+  bottleneck-paced lte: 2000/2100 runs, 0 failed, 0 min left
+  bottleneck-paced lte: 2100/2100 runs, 0 failed, 0 min left
+  bottleneck-paced lte/pkt16/0 competing: 200/2100 runs, 0 failed, 9 min left
+  bottleneck-paced lte/pkt16/0 competing: 400/2100 runs, 0 failed, 8 min left
+  bottleneck-paced lte/pkt16/0 competing: 600/2100 runs, 0 failed, 7 min left
+  bottleneck-paced lte/pkt16/0 competing: 800/2100 runs, 0 failed, 6 min left
+  bottleneck-paced lte/pkt16/0 competing: 1000/2100 runs, 0 failed, 5 min left
+  bottleneck-paced lte/pkt16/0 competing: 1200/2100 runs, 0 failed, 4 min left
+  bottleneck-paced lte/pkt16/0 competing: 1400/2100 runs, 0 failed, 3 min left
+  bottleneck-paced lte/pkt16/0 competing: 1600/2100 runs, 0 failed, 2 min left
+  bottleneck-paced lte/pkt16/0 competing: 1800/2100 runs, 0 failed, 1 min left
+  bottleneck-paced lte/pkt16/0 competing: 2000/2100 runs, 0 failed, 0 min left
+  bottleneck-paced lte/pkt16/0 competing: 2100/2100 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/bottleneck-paced.csv
+  thin-uplink thinup: 200/1500 runs, 0 failed, 5 min left
+  thin-uplink thinup: 400/1500 runs, 0 failed, 4 min left
+  thin-uplink thinup: 600/1500 runs, 0 failed, 4 min left
+  thin-uplink thinup: 800/1500 runs, 0 failed, 3 min left
+  thin-uplink thinup: 1000/1500 runs, 0 failed, 2 min left
+  thin-uplink thinup: 1200/1500 runs, 0 failed, 1 min left
+  thin-uplink thinup: 1400/1500 runs, 0 failed, 0 min left
+  thin-uplink thinup: 1500/1500 runs, 0 failed, 0 min left
+results: /home/dev/pqdr-quic/benchmarks/pq-tls/results/thin-uplink.csv
+exit 0
