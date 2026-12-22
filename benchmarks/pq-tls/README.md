@@ -216,6 +216,21 @@ Each direction loses packets independently. The loss models are:
 - **Configurations are interleaved:** within each round they run in a new
   random order.
 
+### Runs by experiment
+
+The emulated runs behind the paper's results, in handshakes (696 failed):
+
+| Experiments | Runs |
+|---|---:|
+| Main grid: suites, paths, limits | 765,000 |
+| Chains, settings, model, other solutions | 243,200 |
+| Filled first flight: gains, costs, loss | 154,850 |
+| Erasure code, announced size | 96,480 |
+| Queues, windows, RTT estimate | 39,600 |
+| Second client | 44,900 |
+| Ten server stacks | 27,950 |
+| **Total** | **1,371,980** |
+
 ### Transport limits (knob experiments)
 
 Five QUIC transport settings shape how fast a large server flight can leave
