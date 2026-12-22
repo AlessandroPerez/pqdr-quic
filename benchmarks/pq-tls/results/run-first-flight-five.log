@@ -1,0 +1,66 @@
+== part up5-1
+first-flight-five: 1500 runs (webpki chains)
+  first-flight-five lte/bern5-up: 200/1500 runs, 0 failed, 5 min left
+  first-flight-five lte/bern5-up: 400/1500 runs, 0 failed, 4 min left
+  first-flight-five lte/bern5-up: 600/1500 runs, 0 failed, 3 min left
+  first-flight-five lte/bern5-up: 800/1500 runs, 0 failed, 2 min left
+  first-flight-five lte/bern5-up: 1000/1500 runs, 0 failed, 2 min left
+  first-flight-five lte/bern5-up: 1200/1500 runs, 0 failed, 1 min left
+  first-flight-five lte/bern5-up: 1400/1500 runs, 0 failed, 0 min left
+  first-flight-five lte/bern5-up: 1500/1500 runs, 0 failed, 0 min left
+results: /tmp/claude-1000/s/608820696534/scratchpad/five/up5-1/first-flight-five.csv
+== part up5-2
+first-flight-five: 1500 runs (webpki chains)
+  first-flight-five lte/bern5-up: 200/1500 runs, 0 failed, 4 min left
+  first-flight-five lte/bern5-up: 400/1500 runs, 0 failed, 4 min left
+  first-flight-five lte/bern5-up: 600/1500 runs, 0 failed, 3 min left
+  first-flight-five lte/bern5-up: 800/1500 runs, 0 failed, 2 min left
+  first-flight-five lte/bern5-up: 1000/1500 runs, 0 failed, 2 min left
+  first-flight-five lte/bern5-up: 1200/1500 runs, 0 failed, 1 min left
+  first-flight-five lte/bern5-up: 1400/1500 runs, 0 failed, 0 min left
+  first-flight-five lte/bern5-up: 1500/1500 runs, 0 failed, 0 min left
+results: /tmp/claude-1000/s/608820696534/scratchpad/five/up5-2/first-flight-five.csv
+== part both5-1
+first-flight-five: 1500 runs (webpki chains)
+  first-flight-five lte/bern5: 200/1500 runs, 0 failed, 6 min left
+  first-flight-five lte/bern5: 400/1500 runs, 0 failed, 5 min left
+  first-flight-five lte/bern5: 600/1500 runs, 0 failed, 4 min left
+  first-flight-five lte/bern5: 800/1500 runs, 0 failed, 3 min left
+  first-flight-five lte/bern5: 1000/1500 runs, 0 failed, 2 min left
+  first-flight-five lte/bern5: 1200/1500 runs, 0 failed, 1 min left
+  first-flight-five lte/bern5: 1400/1500 runs, 0 failed, 0 min left
+  first-flight-five lte/bern5: 1500/1500 runs, 0 failed, 0 min left
+results: /tmp/claude-1000/s/608820696534/scratchpad/five/both5-1/first-flight-five.csv
+== part both5-2
+first-flight-five: 1500 runs (webpki chains)
+  first-flight-five lte/bern5: 200/1500 runs, 2 failed, 15 min left
+  first-flight-five lte/bern5: 400/1500 runs, 2 failed, 9 min left
+  first-flight-five lte/bern5: 600/1500 runs, 2 failed, 6 min left
+  first-flight-five lte/bern5: 800/1500 runs, 2 failed, 5 min left
+  first-flight-five lte/bern5: 1000/1500 runs, 2 failed, 3 min left
+  first-flight-five lte/bern5: 1200/1500 runs, 2 failed, 2 min left
+  first-flight-five lte/bern5: 1400/1500 runs, 2 failed, 1 min left
+  first-flight-five lte/bern5: 1500/1500 runs, 2 failed, 0 min left
+results: /tmp/claude-1000/s/608820696534/scratchpad/five/both5-2/first-flight-five.csv
+== part ge3-1
+first-flight-five: 1500 runs (webpki chains)
+  first-flight-five lte/ge3: 200/1500 runs, 1 failed, 7 min left
+  first-flight-five lte/ge3: 400/1500 runs, 1 failed, 6 min left
+  first-flight-five lte/ge3: 600/1500 runs, 1 failed, 4 min left
+  first-flight-five lte/ge3: 800/1500 runs, 1 failed, 4 min left
+  first-flight-five lte/ge3: 1000/1500 runs, 1 failed, 2 min left
+  first-flight-five lte/ge3: 1200/1500 runs, 1 failed, 1 min left
+  first-flight-five lte/ge3: 1400/1500 runs, 1 failed, 1 min left
+  first-flight-five lte/ge3: 1500/1500 runs, 1 failed, 0 min left
+results: /tmp/claude-1000/s/608820696534/scratchpad/five/ge3-1/first-flight-five.csv
+== part ge3-2
+first-flight-five: 1500 runs (webpki chains)
+  first-flight-five lte/ge3: 200/1500 runs, 0 failed, 6 min left
+  first-flight-five lte/ge3: 400/1500 runs, 0 failed, 5 min left
+  first-flight-five lte/ge3: 600/1500 runs, 1 failed, 4 min left
+  first-flight-five lte/ge3: 800/1500 runs, 2 failed, 4 min left
+  first-flight-five lte/ge3: 1000/1500 runs, 2 failed, 3 min left
+  first-flight-five lte/ge3: 1200/1500 runs, 2 failed, 1 min left
+  first-flight-five lte/ge3: 1400/1500 runs, 2 failed, 0 min left
+  first-flight-five lte/ge3: 1500/1500 runs, 2 failed, 0 min left
+results: /tmp/claude-1000/s/608820696534/scratchpad/five/ge3-2/first-flight-five.csv

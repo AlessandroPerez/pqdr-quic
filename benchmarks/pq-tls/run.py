@@ -386,6 +386,20 @@ FIRST_FLIGHT = {
     "renum-pads-10": {"pad": 10, "pad_with": "renumbered+padding"},
     "renum-pads-10-iw30": {"cwnd": 30, "pad": 10,
                            "pad_with": "renumbered+padding"},
+    # Five datagrams in all, what a server at RFC 9002's window can use, at
+    # factor 3 and the default window: PADDING, one renumbered copy of each
+    # ClientHello datagram that fits and then PADDING, and parity; with the
+    # two-datagram ClientHello of one post-quantum key share, and with the
+    # three-datagram one of KEY_SHARE_GROUPS, of which two copies fit.
+    "pads-5": {"pad": 5, "pad_with": "padding"},
+    "renum-pads-5": {"pad": 5, "pad_with": "renumbered+padding"},
+    "parity0-5": {"pad": 5, "pad_with": "parity", "fill_type": "0rtt"},
+    "keyshares-pads-5": {"pad": 5, "pad_with": "padding",
+                         "key_shares": "all"},
+    "keyshares-renum-pads-5": {"pad": 5, "pad_with": "renumbered+padding",
+                               "key_shares": "all"},
+    "keyshares-parity0-5": {"pad": 5, "pad_with": "parity",
+                            "key_shares": "all", "fill_type": "0rtt"},
     # Parity with the 0-RTT long-header type, which more servers count than
     # the Handshake type (interop_credit.py): at a server that decodes, at
     # the default window and at 30 packets, and at one that does not.
@@ -993,6 +1007,29 @@ EXPERIMENTS = {
                   "keyshares-parity-3"],
         "chain": "webpki",
     },
+    # What a first flight of five datagrams should carry, at factor 3 and
+    # the default window. The chain's leaf has the size of a Merkle Tree
+    # Certificate (8.3 KB flight), so any three of the five datagrams buy
+    # one round trip, if the server can complete the ClientHello from them.
+    "first-flight-five": {
+        "suites": ["L3-pq-mtc"],
+        "networks": ["lte"],
+        "loss": ["bern5-up", "bern5", "ge3"],
+        "sizes": {"1KB": 500},
+        "knobs": ["pads-5", "renum-pads-5", "parity0-5", "keyshares-pads-5",
+                  "keyshares-renum-pads-5", "keyshares-parity0-5"],
+        "chain": "webpki",
+    },
+    # The same at 1% loss on the uplink, where the losses are rarer.
+    "first-flight-five-1pc": {
+        "suites": ["L3-pq-mtc"],
+        "networks": ["lte"],
+        "loss": ["bern1-up"],
+        "sizes": {"1KB": 1000},
+        "knobs": ["keyshares-pads-5", "keyshares-renum-pads-5",
+                  "keyshares-parity0-5"],
+        "chain": "webpki",
+    },
     # Another QUIC stack's server (ngtcp2, unmodified, with OpenSSL) for the
     # same client: are the round trips the amplification limit's and the
     # window's, as the model says, and not quiche's? Its defaults against
@@ -1329,9 +1366,11 @@ class Netns:
     """Client and server namespaces joined by a veth pair, shaped by netem."""
 
     # PQTLS_NS: another prefix (and subnet), to run beside a run in the
-    # default namespaces.
+    # default namespaces. Runs side by side need a subnet each (PQTLS_NET,
+    # such as 10.97.0): servers and clients are stopped by their address.
     _P = os.environ.get("PQTLS_NS", "pqtls")
-    _NET = "10.99.0" if _P == "pqtls" else "10.98.0"
+    _NET = os.environ.get("PQTLS_NET",
+                          "10.99.0" if _P == "pqtls" else "10.98.0")
     SRV, CLI = f"{_P}-srv", f"{_P}-cli"
     SRV_IF, CLI_IF = f"{_P}-s", f"{_P}-c"
     SRV_IP, CLI_IP = f"{_NET}.1", f"{_NET}.2"

@@ -218,18 +218,18 @@ Each direction loses packets independently. The loss models are:
 
 ### Runs by experiment
 
-The emulated runs behind the paper's results, in handshakes (696 failed):
+The emulated runs behind the paper's results, in handshakes (701 failed):
 
 | Experiments | Runs |
 |---|---:|
 | Main grid: suites, paths, limits | 765,000 |
 | Chains, settings, model, other solutions | 243,200 |
 | Filled first flight: gains, costs, loss | 154,850 |
-| Erasure code, announced size | 96,480 |
+| Erasure code, announced size | 108,480 |
 | Queues, windows, RTT estimate | 39,600 |
 | Second client | 44,900 |
 | Ten server stacks | 27,950 |
-| **Total** | **1,371,980** |
+| **Total** | **1,383,980** |
 
 ### Transport limits (knob experiments)
 
@@ -460,6 +460,7 @@ the two sets compare directly.
 | `cpu` | The handshake's CPU time, client and server | 14, classical and PQ, MTC | lan | none | lax, client and server pinned to a core each | 500 | 7,000 |
 | `first-flight-parity` | Parity datagrams of an erasure code instead of copies | L1-pq, L5-pq | broadband | bern10-up, bern5, ge3 | copies, parity, copies-3, parity-3, keyshares-3, keyshares-parity-3 | 500 | 18,000 |
 | `first-flight-parity-paths` | The same on longer paths, at two rates of uplink loss | L1-pq, L5-pq | lte, longhaul | bern5-up, bern10-up | as `first-flight-parity` | 500 | 24,000 |
+| `first-flight-five`, `first-flight-five-1pc` | What a five-datagram flight should hold, at the default factor and window, with a ClientHello of two or three datagrams | L3-pq-mtc | lte | bern5-up, bern5, ge3; bern1-up | pads-5, renum-pads-5, parity0-5, and each with `--key-shares all` (at 1% only these) | 500; 1,000 | 12,000 |
 | `parity-interop` | Parity at servers without a decoder, and parity that overtakes the ClientHello | L1-pq, L3-pq, L5-pq | lte, longhaul | none | parity-3, parity-3-first, parity-3-nodec, parity-3-nodec-first, ngtcp2-padded-3, ngtcp2-parity-3, ngtcp2-parity-3-first | 100 | 4,200 |
 | `trace` | Do packet traces count the round trips we derive from the duration? And does the fill need the larger window? | the nine of `webpki` | broadband, lte, slow4g, longhaul | none | strict, token, iw30, token-iw30, retry, lax, padded-3, copies-3-iw10, parity-3-iw10; client-side tcpdump (`--pcap`) | 10 (1 KB) | 3,240 |
 | `pessimistic` | The pessimistic fill: every first flight filled to the client's initial window (10 datagrams) with copies, at the server's default window and at 30 packets; parity in the same room | the five of `first-flight` | broadband, lte, slow4g, longhaul | none | strict, copies-10, iw30, copies-10-iw30, parity-10-iw30 | 100 (1 KB, 35 KB) | 20,000 |
@@ -762,6 +763,7 @@ cd benchmarks/pq-tls
 ./run.py cpu                                     # on an idle machine
 ./run.py first-flight-parity                     # about an hour
 ./run.py first-flight-parity-paths               # about 3 hours
+./run.py first-flight-five first-flight-five-1pc # 9 minutes in eight parallel parts
 ./run.py parity-interop                          # about an hour
 (cd harness && cargo test --release decoder_timing -- --ignored --nocapture)
 (cd harness && cargo test --release decoder_flood -- --ignored --nocapture)
@@ -802,7 +804,8 @@ first run. Options:
   certificates and results are, and the servers' first port. With the
   environment variable `PQTLS_NS=<prefix>`, the namespaces get that prefix
   and the subnet 10.98.0.0/24, so that a second run can go beside one in the
-  default namespaces.
+  default namespaces; `PQTLS_NET=<10.x.y>` gives each further run its own
+  subnet.
 
 Each experiment writes `results/<experiment>.csv`, one row per run, and a
 JSON file with the design, the command, the git commit, the git tree hash of `quiche/` (identical to
@@ -2289,6 +2292,50 @@ packet authentication included. Encoding one parity datagram took
 decoder's state was bounded, a pass without loss took 6.8-8.2 µs: it now
 authenticates every ClientHello datagram it sees, to know which
 connection IDs a real Initial vouches for.)
+
+#### Five datagrams at the default factor
+
+`first-flight-five` and `first-flight-five-1pc` (22 December 2026, 12,000
+runs, 5 failed) ask what the five-datagram flight that the paper recommends
+should hold: PADDING, a renumbered copy of each ClientHello datagram that
+fits and then PADDING, or 0-RTT-typed parity. Nothing at the server is
+relaxed (factor 3, 10 packets). The chain is ML-DSA-65's MTC-sized one, whose
+8.3 KB flight needs three of the five datagrams for its budget. The
+ClientHello takes two datagrams with one key share and three with
+`--key-shares all` (X25519MLKEM768, MLKEM1024, X25519), of which copies then
+cover two. Share of handshakes above one round trip (over 1.5 path RTTs, or
+failed), LTE, with the share computed for independent loss in brackets:
+
+| Loss | ClientHello | padding | copies | parity | Runs per cell |
+|---|---|---|---|---|---|
+| 1% up | 3 datagrams | 3.4% (3.0) | 1.2% (1.0) | 0 (0.001) | 1,000 |
+| 5% up | 3 datagrams | 12.8% (14.3) | 5.4% (5.5) | 0 (0.12) | 500 |
+| 5% up | 2 datagrams | 6.8% (9.8) | 0.4% (0.5) | 0 (0.12) | 500 |
+| 5% both ways | 3 datagrams | 44.0% | 32.8% | 31.8% | 500 |
+| 5% both ways | 2 datagrams | 37.6% | 30.2% | 31.2% | 500 |
+| bursts of 3, both ways | 3 datagrams | 13.0% | 14.2% | 13.4% | 500 |
+| bursts of 3, both ways | 2 datagrams | 13.6% | 10.2% | 10.6% | 500 |
+
+- **With loss on the uplink only, the calculation holds** for copies and
+  parity in every cell. Padding with a two-datagram ClientHello came out
+  below it (6.8%, 95% interval 4.9-9.4, against 9.8).
+- **The gain over copies is in the tail and needs a ClientHello of three
+  datagrams:** the 99th-percentile handshake is 259 ms behind copies and 82
+  ms behind parity at 1%, 260 and 81 ms at 5%. With two datagrams, copies do
+  nearly as well. The mean TTFB does not differ between copies and parity
+  beyond its intervals in any cell.
+- **With loss both ways the server's flight decides:** copies and parity do
+  not differ, and both beat padding at 5% random loss with three datagrams.
+  Under bursts none differs.
+- The decoder rebuilt datagrams in 140 handshakes with uplink loss, and all
+  completed. The 5 failures are in the runs with loss both ways, at quiche's
+  server.
+
+The runs were split into eight parts run side by side, each in its own
+namespaces and subnet (`PQTLS_NS`, `PQTLS_NET`); servers and clients are
+stopped by address, so parts must not share a subnet. The four-core machine's
+load average was 0.2 to 0.5 whenever sampled, and the median handshake (80 ms) is that of the
+serial smoke test.
 
 #### The decoder's state, and a flood of forged parity
 

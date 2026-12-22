@@ -1,0 +1,22 @@
+== part up1-1
+first-flight-five-1pc: 1500 runs (webpki chains)
+  first-flight-five-1pc lte/bern1-up: 200/1500 runs, 0 failed, 4 min left
+  first-flight-five-1pc lte/bern1-up: 400/1500 runs, 0 failed, 3 min left
+  first-flight-five-1pc lte/bern1-up: 600/1500 runs, 0 failed, 3 min left
+  first-flight-five-1pc lte/bern1-up: 800/1500 runs, 0 failed, 2 min left
+  first-flight-five-1pc lte/bern1-up: 1000/1500 runs, 0 failed, 1 min left
+  first-flight-five-1pc lte/bern1-up: 1200/1500 runs, 0 failed, 1 min left
+  first-flight-five-1pc lte/bern1-up: 1400/1500 runs, 0 failed, 0 min left
+  first-flight-five-1pc lte/bern1-up: 1500/1500 runs, 0 failed, 0 min left
+results: /tmp/claude-1000/s/608820696534/scratchpad/five/up1-1/first-flight-five-1pc.csv
+== part up1-2
+first-flight-five-1pc: 1500 runs (webpki chains)
+  first-flight-five-1pc lte/bern1-up: 200/1500 runs, 0 failed, 4 min left
+  first-flight-five-1pc lte/bern1-up: 400/1500 runs, 0 failed, 3 min left
+  first-flight-five-1pc lte/bern1-up: 600/1500 runs, 0 failed, 3 min left
+  first-flight-five-1pc lte/bern1-up: 800/1500 runs, 0 failed, 2 min left
+  first-flight-five-1pc lte/bern1-up: 1000/1500 runs, 0 failed, 1 min left
+  first-flight-five-1pc lte/bern1-up: 1200/1500 runs, 0 failed, 1 min left
+  first-flight-five-1pc lte/bern1-up: 1400/1500 runs, 0 failed, 0 min left
+  first-flight-five-1pc lte/bern1-up: 1500/1500 runs, 0 failed, 0 min left
+results: /tmp/claude-1000/s/608820696534/scratchpad/five/up1-2/first-flight-five-1pc.csv
