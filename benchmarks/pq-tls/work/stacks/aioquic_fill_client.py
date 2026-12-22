@@ -224,10 +224,13 @@ class FillConnection(QuicConnection):
                     if self._datagrams(builder) >= self.fill_to:
                         break
                     builder.start_packet(QuicPacketType.INITIAL, crypto)
-                    if not self._write_crypto_frame(
-                            builder=builder, space=space, stream=stream):
-                        break
+                    written = self._write_crypto_frame(
+                        builder=builder, space=space, stream=stream)
+                    # Without a frame, this cancels the packet, which
+                    # would otherwise count as a datagram.
                     self._close_datagram(builder)
+                    if not written:
+                        break
                 if self._datagrams(builder) >= self.fill_to:
                     break
         finally:

@@ -218,7 +218,7 @@ Each direction loses packets independently. The loss models are:
 
 ### Runs by experiment
 
-The emulated runs behind the paper's results, in handshakes (701 failed):
+The emulated runs behind the paper's results, in handshakes (761 failed):
 
 | Experiments | Runs |
 |---|---:|
@@ -227,9 +227,9 @@ The emulated runs behind the paper's results, in handshakes (701 failed):
 | Filled first flight: gains, costs, loss | 154,850 |
 | Erasure code, announced size | 108,480 |
 | Queues, windows, RTT estimate | 39,600 |
-| Second client | 44,900 |
-| Ten server stacks | 27,950 |
-| **Total** | **1,383,980** |
+| Second client | 55,700 |
+| Ten server stacks | 29,660 |
+| **Total** | **1,396,490** |
 
 ### Transport limits (knob experiments)
 
@@ -498,6 +498,7 @@ the two sets compare directly.
 | `interop-aioquic-fillonly` (`--client aioquic --orders fill-only`) | The fill arrives alone: the ClientHello's two datagrams are lost | one ECDSA chain (10.5 KB flight), ten servers | longhaul | the ClientHello's first copies dropped at the client | none; padding, renumbered, renumbered+padding | 10 | 400 |
 | `internet-fill-token` (`internet_fill.py --configs none,token,draft,pads-10 --delay 0.05`) | Tokens and the draft's flight at public servers | 33 public HTTP/3 servers | the Internet, one vantage point | none | none, token, draft, pads-10 | 10 | 1,320 |
 | `interop-aioquic-pq-fill5`, `interop-aioquic-client-fill5`, `interop-aioquic-pq-loss-fill5`, `instack-thin-uplink-fill5`, `instack-concurrent-fill5` (`--fill-to 5`) | A first flight filled to five datagrams instead of ten: gains, the ten servers, loss, a thin uplink, six connections at once | ML-DSA chains at quiche and ngtcp2; ECDSA chains at ten servers | longhaul, lte; thinup; slow4g | none; bern5, ge3 | none, padding, renumbered+padding | 40; 30; 300; 100; 30 loads | 12,510 |
+| `interop-aioquic-pq-copy5`, `interop-aioquic-client-copy5`, `interop-aioquic-pq-loss-copy5`, `instack-thin-uplink-copy5`, `instack-concurrent-copy5` (`--fill-to 5`, corrected client) | The five `-fill5` experiments again: their `renumbered+padding` flights held four datagrams, not five | as `-fill5` | as `-fill5` | as `-fill5` | as `-fill5` | as `-fill5` | 12,510 |
 | `instack-thin-uplink`, `instack-concurrent`, `instack-queue` (`instack_costs.py`) | The fill's costs again, by the client that writes it inside its stack and makes the same HTTP/3 request | a classical chain and ML-DSA chains (MTC-sized and WebPKI), quiche | thinup; slow4g, lte, broadband; lte behind no queue limit and 16 packets | none | none, padding, renumbered+padding; quiche with Cubic or BBRv2, default window or 30 packets | 100; 30 loads of 1, 3, 6; 40 | 1,200; 3,600; 4,800 |
 | `stall-trace-quiche-client`, `stall-trace-aioquic-client` (`run.py fill-loss3 --pcap`, `interop_handshake.py --client aioquic --loss bern5` under tcpdump; `trace_serverhello.py`) | Why do handshakes at quiche's server stall under loss, and why more often behind a fill? | L3-pq (WebPKI); one ECDSA chain (24.6 KB flight) | lte | bern5 | strict, renum-pads-10; none, renumbered+padding | 300; 250 | 600; 500 |
 | `bottleneck-short` | Is the 30-packet window safe behind a queue shorter than the handshake flight? | L1-classical, L3-pq, L5-pq | lte, broadband | drop-tail of 8, 16 and 32 packets; no competing flow | strict, renum-pads-10, renum-pads-10-iw30, renum-pads-10-iw30-app10 | 60 (1 KB), 40 (35 KB) | 7,200 |
@@ -4234,6 +4235,33 @@ by the client that fills inside aioquic's stack:
         --stacks ngtcp2,quiche --chains pq-w65 --networks lte --loss bern5 --reps 300   # and ge3
     ./instack_costs.py --experiment thin-uplink --fill-to 5
     ./instack_costs.py --experiment concurrent --networks slow4g --fill-to 5
+
+**The copies of 19 December held four datagrams.** The client counted a
+packet that it had opened and then left empty, so its
+`renumbered+padding` flights in the five `*-fill5` files stopped at four
+datagrams (`first_flight_datagrams` says so); PADDING flights held five.
+The client is fixed, and the five experiments ran again on 22 December
+as `*-copy5`, with their controls (12,510 handshakes). The bullets below
+describe the `*-fill5` runs; the corrected copies gave:
+
+- **Gains:** the medians behind a copy in five and in ten datagrams lie
+  within 1.1 ms in all 40 cells (4,800 handshakes, none failed).
+- **Ten servers** (1,710, none failed): the 10.5 KB flight took one round
+  trip behind a five-datagram copy at nine servers, aioquic among them;
+  neqo resent its flight and took two. For the 24.6 KB flight quiche and
+  quinn took two round trips without a fill in this session, and three in
+  that of 19 December: the gain there varies from session to session.
+- **Under loss** (3,600): at ngtcp2 under 5% random loss the share over
+  300 ms fell from 29.3% to 16.0% (PADDING) and 19.3% (copy). At quiche
+  8 of 600 failed without a fill and 50 of 1,200 behind one. Over both
+  sessions, with flights of exactly five datagrams: 17 of 1,200 (1.4%)
+  without and 68 of 1,800 (3.8%) with a fill.
+- **A thin uplink** (1,200, none failed): unchanged.
+- **Six connections at once on slow4g** (1,200, none failed): median TTFB
+  at a classical server 451 -> 653 ms, where four datagrams gave 571; with
+  ML-DSA-65, 1,018 -> 1,029 ms.
+
+The runs of 19 December, whose copies are flights of four datagrams:
 
 - **Gains: as with ten.** Over the ten ML-DSA chains at quiche and ngtcp2
   on longhaul and lte (4,800 handshakes, none failed), the median
