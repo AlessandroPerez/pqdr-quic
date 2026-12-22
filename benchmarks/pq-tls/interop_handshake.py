@@ -103,8 +103,10 @@ PQ_CHAINS = {
 }
 # --server-cwnd: quiche's initial window in packets (its default otherwise).
 SERVER_CWND = None
-# --initial-rtt: the aioquic client's initial RTT in seconds (its default,
-# 0.1, puts its first probe timeout at 200 ms, the long-haul path's RTT).
+# --initial-rtt: the aioquic client's initial RTT in seconds. RFC 9002's by
+# default: aioquic's own, 0.1, puts its first probe timeout at 200 ms, the
+# long-haul path's RTT, and probes that leave before the server's first
+# flight arrives buy it further budget.
 INITIAL_RTT = None
 
 
@@ -247,8 +249,8 @@ FIELDS = ["network", "path_rtt_ms", "stack", "version", "chain", "fill",
           "hs_recv_udp_bytes", "peer_error", "local_error", "server_alive",
           "error"]
 # --loss and --client aioquic add columns (to a file of their own).
-EXTRA_FIELDS = ["loss", "client", "cwnd", "bytes_in_flight", "ssthresh",
-                "rtt_ms", "lost_packets", "lost_bytes", "acked_packets",
+EXTRA_FIELDS = ["loss", "client", "initial_rtt", "cwnd", "bytes_in_flight",
+                "ssthresh", "rtt_ms", "lost_packets", "lost_bytes", "acked_packets",
                 "fill_packets", "first_flight_datagrams",
                 "first_flight_in_flight"]
 
@@ -285,8 +287,10 @@ def main():
                    "server, chain and path by a client that decides the "
                    "fill from its cache of earlier visits (a new cache "
                    "per run)")
-    p.add_argument("--initial-rtt", type=float,
-                   help="--client aioquic: its initial RTT in seconds")
+    p.add_argument("--initial-rtt", type=float, default=0.333,
+                   help="--client aioquic: its initial RTT in seconds, "
+                   "recorded in the column initial_rtt [default: "
+                   "%(default)s, RFC 9002's]")
     p.add_argument("--fill-to", type=int, default=FILL_TO,
                    help="datagrams in a filled first flight [default: "
                    "%(default)s]")
@@ -297,7 +301,7 @@ def main():
         if item:
             name, size = item.split("=")
             CHAINS[name] = int(size)
-    if args.server_cwnd or args.sizes or args.initial_rtt:
+    if args.server_cwnd or args.sizes or args.client == "aioquic":
         FIELDS = FIELDS + ["server_cwnd"]
     if args.bin_dir:
         BIN = pathlib.Path(args.bin_dir)
@@ -385,7 +389,9 @@ def run_cell(net, network, rtt, stack, chain, port, args, rng, writer, f,
                    "version": version, "chain": chain, "fill": fill or "none",
                    "order": fill_order or "", "rep": rep, "error": "",
                    "loss": args.loss, "client": args.client,
-                   "server_cwnd": SERVER_CWND or ""}
+                   "server_cwnd": SERVER_CWND or "",
+                   "initial_rtt": INITIAL_RTT
+                   if args.client == "aioquic" else ""}
             row = {k: v for k, v in row.items() if k in FIELDS}
             if not server.alive():
                 server.stop()
