@@ -295,7 +295,12 @@ fn pqdr_tampered_packets_rejected() {
     }
 
     assert!(pipe.client.pqdr_peer_first_pn.is_some());
-    assert!(pipe.client.ratchet_state.as_ref().unwrap().has_precomputed_keys());
+    assert!(pipe
+        .client
+        .ratchet_state
+        .as_ref()
+        .unwrap()
+        .has_precomputed_keys());
 
     pipe.server.stream_send(0, b"genuine", false).unwrap();
     let flight = test_utils::emit_flight(&mut pipe.server).unwrap();
@@ -308,11 +313,11 @@ fn pqdr_tampered_packets_rejected() {
     let pn_off = 1 + pipe.client.source_id().len();
 
     let tampering = [
-        (0, 0x04),                // key phase bit
-        (0, 0x03),                // packet number length
-        (pn_off, 0x80),           // packet number
-        (pkt.len() - 1, 0x01),    // AEAD tag
-        (pkt.len() / 2, 0x10),    // ciphertext
+        (0, 0x04),             // key phase bit
+        (0, 0x03),             // packet number length
+        (pn_off, 0x80),        // packet number
+        (pkt.len() - 1, 0x01), // AEAD tag
+        (pkt.len() / 2, 0x10), // ciphertext
     ];
 
     for (off, mask) in tampering {
@@ -702,4 +707,115 @@ fn chacha20_preference() {
             Some(crypto::Algorithm::ChaCha20_Poly1305)
         );
     }
+}
+
+const PQDR_CIPHERS: [PqdrCipher; 3] = [
+    PqdrCipher::ChaCha20Poly1305,
+    PqdrCipher::Aes256Gcm,
+    PqdrCipher::Aegis256,
+];
+
+#[test]
+fn pqdr_ciphers_across_epochs() {
+    for cipher in PQDR_CIPHERS {
+        let mut config = pqdr_config(Duration::from_millis(150));
+        config.set_pqdr_cipher(cipher);
+
+        let mut pipe = Pipe::with_config(&mut config).unwrap();
+        assert_eq!(pipe.handshake(), Ok(()));
+
+        assert_eq!(pipe.client.pqdr_cipher(), Some(cipher));
+        assert_eq!(pipe.server.pqdr_cipher(), Some(cipher));
+
+        let mut counts = Counts::default();
+        run_until_epoch(&mut pipe, &mut counts, 2, 65535);
+
+        assert_eq!(epoch(&pipe.client), epoch(&pipe.server));
+        assert_healthy(&pipe, &counts);
+
+        // A packet under ratchet keys, changed in its ciphertext or its tag,
+        // is dropped, and the genuine packet still gets through.
+        pipe.server.stream_send(0, b"genuine", false).unwrap();
+        let flight = test_utils::emit_flight(&mut pipe.server).unwrap();
+        assert_eq!(flight.len(), 1);
+
+        let (pkt, info) = &flight[0];
+
+        for off in [pkt.len() / 2, pkt.len() - 1] {
+            let mut bad = pkt.clone();
+            bad[off] ^= 0x01;
+
+            let recv_count = pipe.client.recv_count;
+            let recv_info = RecvInfo {
+                to: info.to,
+                from: info.from,
+            };
+
+            assert!(pipe.client.recv(&mut bad, recv_info).is_ok());
+            assert_eq!(pipe.client.recv_count, recv_count, "{}", cipher.name());
+        }
+
+        deliver(&mut pipe.client, flight);
+
+        let mut buf = [0; 16];
+        assert_eq!(pipe.client.stream_recv(0, &mut buf), Ok((7, false)));
+        assert_eq!(&buf[..7], b"genuine");
+    }
+}
+
+#[test]
+fn pqdr_cipher_agreement() {
+    for client_cipher in PQDR_CIPHERS {
+        for server_cipher in PQDR_CIPHERS {
+            let mut client_config = pqdr_config(Duration::from_secs(60));
+            client_config.set_pqdr_cipher(client_cipher);
+
+            let mut server_config = pqdr_config(Duration::from_secs(60));
+            server_config.set_pqdr_cipher(server_cipher);
+
+            let mut pipe = Pipe::with_client_and_server_config(
+                &mut client_config,
+                &mut server_config,
+            )
+            .unwrap();
+            assert_eq!(pipe.handshake(), Ok(()));
+
+            // The cipher both ask for, or ChaCha20-Poly1305 (which endpoints
+            // without a choice of ciphers ask for).
+            let expected = if client_cipher == server_cipher {
+                client_cipher
+            } else {
+                PqdrCipher::ChaCha20Poly1305
+            };
+
+            assert_eq!(pipe.client.pqdr_cipher(), Some(expected));
+            assert_eq!(pipe.server.pqdr_cipher(), Some(expected));
+
+            let mut counts = Counts::default();
+            for _ in 0..5 {
+                round(&mut pipe, &mut counts, 65535);
+            }
+
+            assert!(pipe.client.pqdr_peer_first_pn.is_some());
+            assert!(pipe.server.pqdr_peer_first_pn.is_some());
+            assert_healthy(&pipe, &counts);
+        }
+    }
+
+    // Without PQDR-QUIC at one end, there is no PQDR cipher at either.
+    let mut client_config = pqdr_config(Duration::from_secs(60));
+    client_config.set_pqdr_cipher(PqdrCipher::Aegis256);
+
+    let mut server_config = pqdr_config(Duration::from_secs(60));
+    server_config.enable_pqdr_quic(false);
+
+    let mut pipe = Pipe::with_client_and_server_config(
+        &mut client_config,
+        &mut server_config,
+    )
+    .unwrap();
+    assert_eq!(pipe.handshake(), Ok(()));
+
+    assert_eq!(pipe.client.pqdr_cipher(), None);
+    assert_eq!(pipe.server.pqdr_cipher(), None);
 }

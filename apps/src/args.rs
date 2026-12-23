@@ -58,6 +58,7 @@ pub struct CommonArgs {
     pub initial_cwnd_packets: u64,
     pub pqdr_ratchet_interval: Duration,
     pub prefer_chacha20: bool,
+    pub pqdr_cipher: quiche::PqdrCipher,
 }
 
 /// Creates a new `CommonArgs` structure using the provided [`Docopt`].
@@ -86,6 +87,7 @@ pub struct CommonArgs {
 /// --initial-cwnd-packets      Size of initial congestion window, in packets.
 /// --pqdr-ratchet-interval MILLIS  PQDR-QUIC epoch length in milliseconds.
 /// --no-chacha20-preference    Don't prefer ChaCha20-Poly1305 in TLS.
+/// --pqdr-cipher NAME          PQDR-QUIC payload cipher.
 ///
 /// [`Docopt`]: https://docs.rs/docopt/1.1.0/docopt/
 impl Args for CommonArgs {
@@ -210,6 +212,16 @@ impl Args for CommonArgs {
 
         let prefer_chacha20 = !args.get_bool("--no-chacha20-preference");
 
+        let pqdr_cipher = match args.get_str("--pqdr-cipher") {
+            "chacha20" => quiche::PqdrCipher::ChaCha20Poly1305,
+            "aes256gcm" => quiche::PqdrCipher::Aes256Gcm,
+            "aegis256" => quiche::PqdrCipher::Aegis256,
+            other => panic!(
+                "unknown PQDR-QUIC cipher {other:?}: use chacha20, aes256gcm \
+                 or aegis256"
+            ),
+        };
+
         CommonArgs {
             alpns,
             max_data,
@@ -236,6 +248,7 @@ impl Args for CommonArgs {
             initial_cwnd_packets,
             pqdr_ratchet_interval,
             prefer_chacha20,
+            pqdr_cipher,
         }
     }
 }
@@ -268,6 +281,7 @@ impl Default for CommonArgs {
             initial_cwnd_packets: 10,
             pqdr_ratchet_interval: Duration::from_secs(60),
             prefer_chacha20: true,
+            pqdr_cipher: quiche::PqdrCipher::ChaCha20Poly1305,
         }
     }
 }
@@ -316,6 +330,7 @@ Options:
   --disable-pqdr           Disable PQDR-QUIC (use standard QUIC only).
   --pqdr-ratchet-interval MILLIS  PQDR-QUIC epoch length in milliseconds [default: 60000].
   --no-chacha20-preference  Let the TLS library pick the cipher (AES-GCM on CPUs with AES instructions) instead of preferring ChaCha20-Poly1305.
+  --pqdr-cipher NAME       PQDR-QUIC payload cipher: chacha20, aes256gcm or aegis256 [default: chacha20].
   --initial-rtt MILLIS     The initial RTT in milliseconds [default: 333].
   --initial-cwnd-packets PACKETS   The initial congestion window size in terms of packet count [default: 10].
   -h --help                Show this screen.
@@ -500,6 +515,7 @@ Options:
   --disable-pqdr              Disable PQDR-QUIC (use standard QUIC only).
   --pqdr-ratchet-interval MILLIS  PQDR-QUIC epoch length in milliseconds [default: 60000].
   --no-chacha20-preference  Let the TLS library pick the cipher (AES-GCM on CPUs with AES instructions) instead of preferring ChaCha20-Poly1305.
+  --pqdr-cipher NAME       PQDR-QUIC payload cipher: chacha20, aes256gcm or aegis256 [default: chacha20].
   --initial-rtt MILLIS     The initial RTT in milliseconds [default: 333].
   --initial-cwnd-packets PACKETS      The initial congestion window size in terms of packet count [default: 10].
   -h --help                   Show this screen.

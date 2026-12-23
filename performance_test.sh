@@ -15,8 +15,11 @@
 #   pipe and hashed on both sides. (Hashing during the timed runs would slow
 #   them down noticeably on machines with few cores.)
 #
-# Both configurations use ChaCha20-Poly1305 (the apps prefer it by default),
-# so the comparison isolates the cost of PQDR-QUIC's per-packet ratchet.
+# Plain QUIC and PQDR-QUIC take turns, PQDR-QUIC once with each of the
+# payload ciphers given with --ciphers. By default TLS, and so plain QUIC,
+# uses ChaCha20-Poly1305 (the apps prefer it), as do PQDR-QUIC payloads, so the
+# comparison isolates the cost of PQDR-QUIC's per-packet ratchet. With
+# --tls-cipher default, TLS picks AES-128-GCM on CPUs with AES instructions.
 
 set -uo pipefail
 
@@ -26,6 +29,8 @@ FILE_SIZE_GB=20
 RUNS=1
 VERIFY=1
 PORT=4433
+CIPHERS="chacha20"
+TLS_CIPHER=chacha20
 
 usage() {
     echo "Usage: $0 [--runs N] [--size GB] [--no-verify] [--port PORT]"
@@ -33,6 +38,10 @@ usage() {
     echo "  --size GB    Transfer size in GiB (default: 20)"
     echo "  --no-verify  Skip the data integrity check"
     echo "  --port PORT  UDP port for the server (default: 4433)"
+    echo "  --ciphers \"C ...\"  PQDR-QUIC payload ciphers to test, from chacha20,"
+    echo "               aes256gcm and aegis256 (default: chacha20)"
+    echo "  --tls-cipher chacha20|default  TLS cipher: ChaCha20-Poly1305, or the"
+    echo "               TLS library's choice (default: chacha20)"
     echo "  --help       Show this help message"
 }
 
@@ -54,6 +63,14 @@ while [[ $# -gt 0 ]]; do
             PORT="$2"
             shift 2
             ;;
+        --ciphers)
+            CIPHERS="$2"
+            shift 2
+            ;;
+        --tls-cipher)
+            TLS_CIPHER="$2"
+            shift 2
+            ;;
         -h|--help)
             usage
             exit 0
@@ -65,6 +82,57 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+# The name that the client prints for each PQDR-QUIC cipher.
+cipher_name() {
+    case $1 in
+        chacha20) echo "ChaCha20-Poly1305" ;;
+        aes256gcm) echo "AES-256-GCM" ;;
+        aegis256) echo "AEGIS-256" ;;
+        *) return 1 ;;
+    esac
+}
+
+CONFIGS=(vanilla)
+for cipher in $CIPHERS; do
+    if ! cipher_name "$cipher" > /dev/null; then
+        echo "Unknown cipher: $cipher"
+        usage
+        exit 1
+    fi
+    CONFIGS+=("pqdr-$cipher")
+done
+
+case $TLS_CIPHER in
+    chacha20 | default) ;;
+    *)
+        echo "Unknown TLS cipher: $TLS_CIPHER"
+        usage
+        exit 1
+        ;;
+esac
+
+# config_label <config>
+config_label() {
+    if [ "$1" = vanilla ]; then
+        echo "Vanilla QUIC"
+    else
+        echo "PQDR-QUIC ($(cipher_name "${1#pqdr-}"))"
+    fi
+}
+
+# config_args <config>: the app options for a configuration, on both ends.
+config_args() {
+    if [ "$TLS_CIPHER" = default ]; then
+        echo --no-chacha20-preference
+    fi
+
+    if [ "$1" = vanilla ]; then
+        echo --disable-pqdr
+    else
+        echo --pqdr-cipher "${1#pqdr-}"
+    fi
+}
 
 SERVER_BIN=./target/release/quiche-server
 CLIENT_BIN=./target/release/quiche-client
@@ -139,16 +207,14 @@ COMMON_ARGS=(
 echo "=============================================="
 echo "QUIC Performance Test - ${FILE_SIZE_GB}GB File Transfer"
 echo "Runs per configuration: $RUNS"
+echo "Configurations: ${CONFIGS[*]} (TLS cipher: $TLS_CIPHER)"
 echo "=============================================="
 echo ""
 
-# start_server <pqdr: true|false>
+# start_server <config>
 start_server() {
-    local extra=()
-
-    if [ "$1" != "true" ]; then
-        extra+=(--disable-pqdr)
-    fi
+    local extra
+    read -r -a extra <<< "$(config_args "$1" | tr '\n' ' ')"
 
     "$SERVER_BIN" \
         --listen "127.0.0.1:$PORT" \
@@ -176,25 +242,44 @@ stop_server() {
     fi
 }
 
-# download <pqdr: true|false> <file>: writes the response body to stdout.
-download() {
-    local extra=()
+# download <config> <file>: writes the response body to stdout, and the
+# client's messages to $CLIENT_LOG.
+CLIENT_LOG="$WWW/client.log"
 
-    if [ "$1" != "true" ]; then
-        extra+=(--disable-pqdr)
-    fi
+download() {
+    local extra
+    read -r -a extra <<< "$(config_args "$1" | tr '\n' ' ')"
 
     "$CLIENT_BIN" \
         --no-verify \
         "${COMMON_ARGS[@]}" \
         "${extra[@]}" \
-        "https://127.0.0.1:$PORT/$2" 2> /dev/null
+        "https://127.0.0.1:$PORT/$2" 2> "$CLIENT_LOG"
 }
 
-# verify_integrity <name> <pqdr: true|false>: sets INTEGRITY to PASS or FAIL.
+# check_cipher <config>: fails if a PQDR-QUIC download did not use the
+# configuration's cipher (the apps fall back to ChaCha20-Poly1305 if the
+# endpoints ask for different ones).
+check_cipher() {
+    if [ "$1" = vanilla ]; then
+        return 0
+    fi
+
+    local expected
+    expected="PQDR-QUIC payload cipher: $(cipher_name "${1#pqdr-}")"
+
+    if ! grep -q -x -F "$expected" "$CLIENT_LOG"; then
+        echo -e "${RED}✗ Expected \"$expected\" from the client${NC}"
+        grep 'payload cipher' "$CLIENT_LOG" || echo "  (no cipher reported)"
+        return 1
+    fi
+}
+
+# verify_integrity <config>: sets INTEGRITY to PASS or FAIL.
 verify_integrity() {
-    local test_name=$1
-    local pqdr_enabled=$2
+    local config=$1
+    local test_name
+    test_name=$(config_label "$config")
 
     echo -e "${BLUE}Checking data integrity: $test_name (${FILE_SIZE_GB}GB of random data)...${NC}"
 
@@ -208,10 +293,10 @@ verify_integrity() {
         "$HASH_TOOL" | awk '{print $1}' > "$WWW/sent.hash" &
     GENERATOR_PID=$!
 
-    start_server "$pqdr_enabled"
+    start_server "$config"
 
     local received
-    received=$(download "$pqdr_enabled" random.bin | "$HASH_TOOL" | awk '{print $1}')
+    received=$(download "$config" random.bin | "$HASH_TOOL" | awk '{print $1}')
 
     # If the transfer was cut short, the generator only stops once the
     # server has closed the pipe.
@@ -221,7 +306,9 @@ verify_integrity() {
     local sent
     sent=$(cat "$WWW/sent.hash" 2> /dev/null)
 
-    if [ -n "$sent" ] && [ "$sent" = "$received" ]; then
+    if ! check_cipher "$config"; then
+        INTEGRITY=FAIL
+    elif [ -n "$sent" ] && [ "$sent" = "$received" ]; then
         echo -e "${GREEN}✓ Hashes match ($HASH_TOOL $sent)${NC}"
         INTEGRITY=PASS
     else
@@ -291,28 +378,33 @@ calculate_stats() {
     echo "$mean $median $stddev $min $max $cv"
 }
 
-# run_test <name> <pqdr: true|false> <run number>: sets DOWNLOAD_TIME,
-# THROUGHPUT and BYTES_RECEIVED.
+# run_test <config> <run number>: sets DOWNLOAD_TIME, THROUGHPUT and
+# BYTES_RECEIVED.
 run_test() {
-    local test_name=$1
-    local pqdr_enabled=$2
-    local run_number=$3
+    local test_name
+    test_name=$(config_label "$1")
+    local config=$1
+    local run_number=$2
 
     echo "=============================================="
     echo -e "${GREEN}Test: $test_name (Run $run_number/$RUNS)${NC}"
     echo "=============================================="
 
-    start_server "$pqdr_enabled"
+    start_server "$config"
 
     echo -e "${BLUE}Downloading ${FILE_SIZE_GB}GB...${NC}"
     echo "Started at: $(date '+%Y-%m-%d %H:%M:%S')"
 
     local start_time end_time
     start_time=$(date +%s.%N)
-    BYTES_RECEIVED=$(download "$pqdr_enabled" zeros.bin | wc -c)
+    BYTES_RECEIVED=$(download "$config" zeros.bin | wc -c)
     end_time=$(date +%s.%N)
 
     stop_server
+
+    if ! check_cipher "$config"; then
+        WRONG_CIPHER=$((WRONG_CIPHER + 1))
+    fi
 
     echo "Download completed at: $(date '+%Y-%m-%d %H:%M:%S')"
 
@@ -344,42 +436,49 @@ echo "========================================" >> "$RESULTS_FILE"
 echo "" >> "$RESULTS_FILE"
 
 # Integrity checks
-vanilla_integrity="SKIPPED"
-pqdr_integrity="SKIPPED"
+declare -A INTEGRITY_OF
+INTEGRITY_FAILED=0
+
+for config in "${CONFIGS[@]}"; do
+    INTEGRITY_OF[$config]=SKIPPED
+done
 
 if [ "$VERIFY" = "1" ]; then
-    verify_integrity "Vanilla QUIC" "false"
-    vanilla_integrity=$INTEGRITY
-
-    verify_integrity "PQDR-QUIC" "true"
-    pqdr_integrity=$INTEGRITY
-    echo ""
-
     echo "Integrity check (random data, $HASH_TOOL):" >> "$RESULTS_FILE"
-    echo "  Vanilla QUIC: $vanilla_integrity" >> "$RESULTS_FILE"
-    echo "  PQDR-QUIC:    $pqdr_integrity" >> "$RESULTS_FILE"
+
+    for config in "${CONFIGS[@]}"; do
+        verify_integrity "$config"
+        INTEGRITY_OF[$config]=$INTEGRITY
+
+        if [ "$INTEGRITY" = FAIL ]; then
+            INTEGRITY_FAILED=1
+        fi
+
+        echo "  $(config_label "$config"): $INTEGRITY" >> "$RESULTS_FILE"
+    done
+
+    echo ""
     echo "" >> "$RESULTS_FILE"
 fi
 
 INCOMPLETE_TRANSFERS=0
+WRONG_CIPHER=0
 
-# Arrays to store results
-declare -a vanilla_download_times
-declare -a vanilla_throughputs
-declare -a pqdr_download_times
-declare -a pqdr_throughputs
+# Results by configuration, as space-separated values.
+declare -A DOWNLOAD_TIMES
+declare -A THROUGHPUTS
 
-# run_and_record <name> <pqdr: true|false> <array prefix> <run number>
+# run_and_record <config> <run number>
 run_and_record() {
-    local name=$1
-    local pqdr_enabled=$2
-    local prefix=$3
-    local i=$4
+    local config=$1
+    local i=$2
+    local name
+    name=$(config_label "$config")
 
-    run_test "$name" "$pqdr_enabled" "$i"
+    run_test "$config" "$i"
 
-    eval "${prefix}_download_times+=(\"$DOWNLOAD_TIME\")"
-    eval "${prefix}_throughputs+=(\"$THROUGHPUT\")"
+    DOWNLOAD_TIMES[$config]+="$DOWNLOAD_TIME "
+    THROUGHPUTS[$config]+="$THROUGHPUT "
 
     # Save individual result
     echo "=== $name - Run $i ===" >> "$RESULTS_FILE"
@@ -389,18 +488,19 @@ run_and_record() {
     echo "" >> "$RESULTS_FILE"
 }
 
-# The two configurations take turns, so that slow changes in machine speed
+# The configurations take turns, so that slow changes in machine speed
 # during the test (thermal throttling, background load, a busy VM host)
-# affect both alike instead of favoring whichever ran first.
+# affect all alike instead of favoring whichever ran first.
 echo ""
 echo "=============================================="
-echo -e "${YELLOW}Running Vanilla QUIC and PQDR-QUIC Tests, alternating${NC}"
+echo -e "${YELLOW}Running ${CONFIGS[*]}, alternating${NC}"
 echo "=============================================="
 echo ""
 
 for i in $(seq 1 "$RUNS"); do
-    run_and_record "Vanilla QUIC" "false" vanilla "$i"
-    run_and_record "PQDR-QUIC" "true" pqdr "$i"
+    for config in "${CONFIGS[@]}"; do
+        run_and_record "$config" "$i"
+    done
 done
 
 # print_stats <name> <throughputs...> -- <download times...>
@@ -460,34 +560,52 @@ echo -e "${GREEN}Aggregate Statistics${NC}"
 echo "=============================================="
 echo ""
 
-print_stats "Vanilla QUIC" "${vanilla_throughputs[@]}" -- "${vanilla_download_times[@]}"
-mean=$LAST_MEAN
-dl_mean=$LAST_DL_MEAN
+declare -A MEAN_OF
+declare -A DL_MEAN_OF
 
-print_stats "PQDR-QUIC" "${pqdr_throughputs[@]}" -- "${pqdr_download_times[@]}"
-pqdr_mean=$LAST_MEAN
-pqdr_dl_mean=$LAST_DL_MEAN
+for config in "${CONFIGS[@]}"; do
+    # The values are split into separate arguments on purpose.
+    # shellcheck disable=SC2086
+    print_stats "$(config_label "$config")" ${THROUGHPUTS[$config]} -- ${DOWNLOAD_TIMES[$config]}
+    MEAN_OF[$config]=$LAST_MEAN
+    DL_MEAN_OF[$config]=$LAST_DL_MEAN
+done
 
 # Performance comparison
 echo -e "${BLUE}Performance Comparison:${NC}"
-# Multiply before dividing: bc truncates every intermediate result to `scale`
-# decimal places.
-overhead=$(echo "scale=2; ($pqdr_dl_mean - $dl_mean) * 100 / $dl_mean" | bc | leading_zero)
-throughput_diff=$(echo "scale=2; ($mean - $pqdr_mean) * 100 / $mean" | bc | leading_zero)
-
-echo "  PQDR vs Vanilla:"
-echo "    Throughput difference: ${throughput_diff}%"
-echo "    Download time overhead: ${overhead}%"
 
 {
     echo ""
     echo "=================================="
     echo "Performance Comparison"
     echo "=================================="
-    echo "PQDR vs Vanilla:"
-    echo "  Throughput difference: ${throughput_diff}%"
-    echo "  Download time overhead: ${overhead}%"
 } >> "$RESULTS_FILE"
+
+mean=${MEAN_OF[vanilla]}
+dl_mean=${DL_MEAN_OF[vanilla]}
+
+for config in "${CONFIGS[@]}"; do
+    if [ "$config" = vanilla ]; then
+        continue
+    fi
+
+    # Multiply before dividing: bc truncates every intermediate result to
+    # `scale` decimal places.
+    overhead=$(echo "scale=2; (${DL_MEAN_OF[$config]} - $dl_mean) * 100 / $dl_mean" | bc | leading_zero)
+    throughput_diff=$(echo "scale=2; ($mean - ${MEAN_OF[$config]}) * 100 / $mean" | bc | leading_zero)
+
+    label=$(config_label "$config")
+
+    echo "  $label vs Vanilla:"
+    echo "    Throughput difference: ${throughput_diff}%"
+    echo "    Download time overhead: ${overhead}%"
+
+    {
+        echo "$label vs Vanilla:"
+        echo "  Throughput difference: ${throughput_diff}%"
+        echo "  Download time overhead: ${overhead}%"
+    } >> "$RESULTS_FILE"
+done
 echo ""
 
 echo "=============================================="
@@ -496,12 +614,17 @@ echo "=============================================="
 echo ""
 echo "Results saved to: $RESULTS_FILE"
 
-if [ "$vanilla_integrity" = "FAIL" ] || [ "$pqdr_integrity" = "FAIL" ]; then
+if [ "$INTEGRITY_FAILED" = 1 ]; then
     echo -e "${RED}Data integrity check FAILED (see above)${NC}"
     exit 1
 fi
 
 if [ "$INCOMPLETE_TRANSFERS" -gt 0 ]; then
     echo -e "${RED}$INCOMPLETE_TRANSFERS timed transfer(s) were incomplete (see above)${NC}"
+    exit 1
+fi
+
+if [ "$WRONG_CIPHER" -gt 0 ]; then
+    echo -e "${RED}$WRONG_CIPHER timed transfer(s) used another cipher (see above)${NC}"
     exit 1
 fi

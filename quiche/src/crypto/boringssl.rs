@@ -360,6 +360,8 @@ extern "C" {
 
     pub fn EVP_aead_chacha20_poly1305() -> *const EVP_AEAD;
 
+    pub fn EVP_aead_aes_256_gcm() -> *const EVP_AEAD;
+
     // HKDF
     fn HKDF_extract(
         out_key: *mut u8, out_len: *mut usize, digest: *const EVP_MD,
@@ -563,6 +565,23 @@ impl EVP_AEAD_CTX_ST {
                 .cast::<[u8; CHACHA20_POLY1305_KEY_LEN]>();
 
             std::ptr::write_volatile(key, [0; CHACHA20_POLY1305_KEY_LEN]);
+        }
+
+        std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Wipes a whole context. Call after `EVP_AEAD_CTX_cleanup()`.
+    ///
+    /// For AES-GCM, whose context holds the expanded key and the GHASH
+    /// table derived from it rather than a copy of the key.
+    pub(crate) fn wipe_all(ctx: *mut Self) {
+        // SAFETY: the caller passes a valid context, whose size is a multiple
+        // of its 8-byte alignment.
+        unsafe {
+            std::ptr::write_volatile(
+                ctx.cast::<[u64; CTX_WORDS]>(),
+                [0; CTX_WORDS],
+            );
         }
 
         std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);

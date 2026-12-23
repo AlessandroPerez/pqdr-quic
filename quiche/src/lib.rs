@@ -1270,6 +1270,16 @@ impl Config {
         self.pqdr_ratchet_interval = interval;
     }
 
+    /// Sets the cipher that protects packet payloads in PQDR-QUIC mode.
+    ///
+    /// Each endpoint asks for a cipher in its transport parameters. That
+    /// cipher is used if both ask for the same one; otherwise, or if the peer
+    /// predates the choice of ciphers, ChaCha20-Poly1305 is used.
+    ///
+    /// The default is ChaCha20-Poly1305.
+    pub fn set_pqdr_cipher(&mut self, cipher: PqdrCipher) {
+        self.local_transport_params.pqdr_cipher = cipher;
+    }
 }
 
 /// Tracks the health of the tx_buffered value.
@@ -1555,6 +1565,9 @@ where
 
     /// PQDR-QUIC epoch length.
     pqdr_ratchet_interval: Duration,
+
+    /// The cipher of PQDR-QUIC packet payloads, agreed with the peer.
+    pqdr_cipher: PqdrCipher,
 
     /// Whether we send 1-RTT packets with ratchet keys.
     /// Server: set once HANDSHAKE_DONE has been sent.
@@ -2073,6 +2086,7 @@ impl<F: BufFactory> Connection<F> {
             ratchet_state: None,
             pqdr_quic_enabled: config.pqdr_quic_enabled,
             pqdr_ratchet_interval: config.pqdr_ratchet_interval,
+            pqdr_cipher: PqdrCipher::default(),
             pqdr_ratchet_ready: false,
             pqdr_peer_first_pn: None,
             pqdr_key_activation_time: None,
@@ -7487,6 +7501,17 @@ impl<F: BufFactory> Connection<F> {
         self.handshake_completed
     }
 
+    /// Returns the cipher that protects packet payloads in PQDR-QUIC mode, or
+    /// `None` if PQDR-QUIC is not in use or the handshake is not complete.
+    #[inline]
+    pub fn pqdr_cipher(&self) -> Option<PqdrCipher> {
+        if !self.pqdr_quic_enabled {
+            return None;
+        }
+
+        self.ratchet_state.as_ref().map(|ratchet| ratchet.cipher())
+    }
+
     /// Returns true if the connection is resumed.
     #[inline]
     pub fn is_resumed(&self) -> bool {
@@ -7774,7 +7799,11 @@ impl<F: BufFactory> Connection<F> {
             );
             self.pqdr_quic_enabled = false;
         } else if self.pqdr_quic_enabled && peer_params.pqdr_quic_supported {
-            // PQDR-QUIC negotiated
+            // PQDR-QUIC negotiated: agree on the cipher of its payloads.
+            self.pqdr_cipher = self
+                .local_transport_params
+                .pqdr_cipher
+                .negotiate(peer_params.pqdr_cipher);
         }
 
         self.peer_transport_params = peer_params;
@@ -7943,6 +7972,7 @@ impl<F: BufFactory> Connection<F> {
                         &handshake_secret[..],
                         !self.is_server,
                         self.pqdr_ratchet_interval,
+                        self.pqdr_cipher,
                     ),
                 );
             }
@@ -9331,6 +9361,8 @@ mod tests;
 
 #[cfg(test)]
 mod pqdr_tests;
+
+pub use crate::crypto::PqdrCipher;
 
 pub use crate::packet::ConnectionId;
 pub use crate::packet::Header;

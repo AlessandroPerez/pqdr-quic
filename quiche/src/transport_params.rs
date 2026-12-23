@@ -187,6 +187,8 @@ pub struct TransportParams {
     pub max_datagram_frame_size: Option<u64>,
     /// PQDR-QUIC support (experimental parameter)
     pub pqdr_quic_supported: bool,
+    /// The cipher that the endpoint asks for in PQDR-QUIC mode.
+    pub pqdr_cipher: crate::PqdrCipher,
     /// Unknown peer transport parameters and values, if any.
     pub unknown_params: Option<UnknownTransportParameters>,
     // pub preferred_address: ...,
@@ -213,6 +215,7 @@ impl Default for TransportParams {
             retry_source_connection_id: None,
             max_datagram_frame_size: None,
             pqdr_quic_supported: false,
+            pqdr_cipher: Default::default(),
             unknown_params: Default::default(),
         }
     }
@@ -378,7 +381,10 @@ impl TransportParams {
                     if val.cap() != 1 {
                         return Err(Error::InvalidTransportParam);
                     }
-                    tp.pqdr_quic_supported = val.get_u8()? != 0;
+                    // Zero, or the cipher that the endpoint asks for.
+                    let value = val.get_u8()?;
+                    tp.pqdr_quic_supported = value != 0;
+                    tp.pqdr_cipher = crate::PqdrCipher::from_wire(value);
                 },
 
                 // Track unknown transport parameters specially.
@@ -569,7 +575,7 @@ impl TransportParams {
         // Encode PQDR-QUIC support parameter (experimental, private range)
         if tp.pqdr_quic_supported {
             TransportParams::encode_param(&mut b, 0xFF00, 1)?;
-            b.put_u8(1)?;
+            b.put_u8(tp.pqdr_cipher.to_wire())?;
         }
 
         let out_len = b.off();

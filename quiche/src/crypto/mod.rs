@@ -519,66 +519,169 @@ pub fn verify_slices_are_equal(a: &[u8], b: &[u8]) -> Result<()> {
     Err(Error::CryptoFail)
 }
 
-/// Runs `f` with a ChaCha20-Poly1305 context set up for a one-time PQDR
-/// packet key. `PqdrAead` falls back to this when it can't re-key a context.
+/// The AEAD that protects packet payloads in PQDR-QUIC mode.
+///
+/// Every packet has a key of its own, so what matters is how fast a cipher is
+/// with a new key for each packet, and not just with a long-lived one.
+///
+/// See `Config::set_pqdr_cipher()` for how the endpoints agree on one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PqdrCipher {
+    /// ChaCha20-Poly1305 (RFC 8439). It has no key schedule, and is the
+    /// fastest of the three on CPUs without AES instructions.
+    #[default]
+    ChaCha20Poly1305,
+
+    /// AES-256-GCM. Its key schedule and GHASH table are computed again for
+    /// every packet.
+    Aes256Gcm,
+
+    /// AEGIS-256 (RFC 10032). It is built from AES rounds, but has no key
+    /// schedule. It is only fast on CPUs with AES instructions.
+    Aegis256,
+}
+
+impl PqdrCipher {
+    /// The cipher's value in the PQDR-QUIC transport parameter.
+    ///
+    /// ChaCha20-Poly1305 has the value that was sent before there was a
+    /// choice of ciphers, so that older endpoints interoperate.
+    pub(crate) const fn to_wire(self) -> u8 {
+        match self {
+            PqdrCipher::ChaCha20Poly1305 => 1,
+            PqdrCipher::Aes256Gcm => 2,
+            PqdrCipher::Aegis256 => 3,
+        }
+    }
+
+    /// The cipher for a value of the PQDR-QUIC transport parameter.
+    ///
+    /// An unknown value is a cipher that we can't agree on, which is the same
+    /// as the peer asking for ChaCha20-Poly1305 (see `negotiate()`).
+    pub(crate) const fn from_wire(value: u8) -> PqdrCipher {
+        match value {
+            2 => PqdrCipher::Aes256Gcm,
+            3 => PqdrCipher::Aegis256,
+            _ => PqdrCipher::ChaCha20Poly1305,
+        }
+    }
+
+    /// The cipher to use, given the ones that the two endpoints ask for: that
+    /// cipher if they ask for the same, and ChaCha20-Poly1305 otherwise.
+    ///
+    /// Both endpoints get the same result, and as transport parameters are
+    /// authenticated by the TLS handshake, an attacker can't change it.
+    pub(crate) fn negotiate(self, peer: PqdrCipher) -> PqdrCipher {
+        if self == peer {
+            self
+        } else {
+            PqdrCipher::ChaCha20Poly1305
+        }
+    }
+
+    /// The cipher's name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            PqdrCipher::ChaCha20Poly1305 => "ChaCha20-Poly1305",
+            PqdrCipher::Aes256Gcm => "AES-256-GCM",
+            PqdrCipher::Aegis256 => "AEGIS-256",
+        }
+    }
+}
+
+/// Runs `f` with a BoringSSL context set up for a one-time PQDR packet key.
+/// AES-256-GCM always needs this; for ChaCha20-Poly1305, `PqdrAead` falls back
+/// to it when it can't re-key a context.
 ///
 /// The context lives on the stack (no allocation per packet) and is wiped
-/// afterwards, since it holds a copy of the key.
+/// afterwards, since it holds a copy of the key, or keys derived from it.
+#[inline]
 fn with_pqdr_aead<T>(
-    key: &[u8; 32], f: impl FnOnce(*const EVP_AEAD_CTX_ST) -> T,
+    aes: bool, key: &[u8; 32], f: impl FnOnce(*const EVP_AEAD_CTX_ST) -> T,
 ) -> Result<T> {
     use std::mem::MaybeUninit;
 
     let mut ctx = MaybeUninit::<EVP_AEAD_CTX_ST>::uninit();
 
+    let wipe = if aes {
+        EVP_AEAD_CTX_ST::wipe_all
+    } else {
+        EVP_AEAD_CTX_ST::wipe_chacha20_poly1305_key
+    };
+
     let rc = unsafe {
+        let aead = if aes {
+            EVP_aead_aes_256_gcm()
+        } else {
+            EVP_aead_chacha20_poly1305()
+        };
+
         EVP_AEAD_CTX_init(
             ctx.as_mut_ptr(),
-            EVP_aead_chacha20_poly1305(),
+            aead,
             key.as_ptr(),
             key.len(),
-            16, // tag length
+            PQDR_TAG_LEN,
             std::ptr::null_mut(),
         )
     };
 
     if rc != 1 {
-        EVP_AEAD_CTX_ST::wipe_chacha20_poly1305_key(ctx.as_mut_ptr());
+        wipe(ctx.as_mut_ptr());
         return Err(Error::CryptoFail);
     }
 
     let out = f(ctx.as_ptr());
 
     unsafe { EVP_AEAD_CTX_cleanup(ctx.as_mut_ptr()) };
-    EVP_AEAD_CTX_ST::wipe_chacha20_poly1305_key(ctx.as_mut_ptr());
+    wipe(ctx.as_mut_ptr());
 
     Ok(out)
 }
+
+/// The length of the authentication tag, the same for every `PqdrCipher`.
+const PQDR_TAG_LEN: usize = aegis256::TAG_LEN;
 
 /// The nonce of every PQDR packet. Each packet key protects a single packet,
 /// so a fixed nonce never repeats under the same key, and no nonce needs to
 /// be sent or derived.
 const PQDR_NONCE: [u8; 12] = [0; 12];
 
-/// ChaCha20-Poly1305 under the one-time PQDR packet keys.
+/// The same, for AEGIS-256, whose nonces are longer.
+const PQDR_AEGIS_NONCE: [u8; 32] = [0; 32];
+
+/// The connection's `PqdrCipher` under the one-time PQDR packet keys.
 ///
-/// Setting up a BoringSSL context for every packet took about 50 ns per
-/// packet, though all it does is copy the key into the context. So, when
-/// `RekeyableChaCha20Poly1305::new()` confirms that is still all it does, a
-/// single context is kept, and each packet's key is written into it, used and
-/// wiped again: between packets the context holds no key. Otherwise every
-/// packet sets up its own context.
+/// Setting up a BoringSSL ChaCha20-Poly1305 context for every packet took
+/// about 50 ns per packet, though all it does is copy the key into the
+/// context. So, when `RekeyableChaCha20Poly1305::new()` confirms that is still
+/// all it does, a single context is kept, and each packet's key is written
+/// into it, used and wiped again: between packets the context holds no key.
+/// Otherwise every packet sets up its own context, as it always does for
+/// AES-256-GCM. AEGIS-256 has no context: it starts from the key.
 pub struct PqdrAead {
+    cipher: PqdrCipher,
+
+    /// Only for ChaCha20-Poly1305.
     rekeyable: Option<RekeyableChaCha20Poly1305>,
 }
 
 impl PqdrAead {
-    pub fn new() -> Self {
-        PqdrAead {
-            rekeyable: RekeyableChaCha20Poly1305::new(),
-        }
+    pub fn new(cipher: PqdrCipher) -> Self {
+        let rekeyable = match cipher {
+            PqdrCipher::ChaCha20Poly1305 => RekeyableChaCha20Poly1305::new(),
+
+            PqdrCipher::Aes256Gcm | PqdrCipher::Aegis256 => None,
+        };
+
+        PqdrAead { cipher, rekeyable }
     }
 
+    pub fn cipher(&self) -> PqdrCipher {
+        self.cipher
+    }
+
+    /// Runs `f` with a BoringSSL context for the key. Not for AEGIS-256.
     #[inline]
     fn with_key<T>(
         &mut self, key: &[u8; 32], f: impl FnOnce(*const EVP_AEAD_CTX_ST) -> T,
@@ -586,7 +689,7 @@ impl PqdrAead {
         match self.rekeyable {
             Some(ref mut ctx) => Ok(ctx.with_key(key, f)),
 
-            None => with_pqdr_aead(key, f),
+            None => with_pqdr_aead(self.cipher == PqdrCipher::Aes256Gcm, key, f),
         }
     }
 
@@ -597,10 +700,19 @@ impl PqdrAead {
         &mut self, key: &[u8; 32], ad: &[u8], buf: &mut [u8], in_len: usize,
     ) -> Result<usize> {
         let mut out_len = 0usize;
-        let max_out_len = in_len + 16; // plaintext + tag
+        let max_out_len = in_len + PQDR_TAG_LEN;
 
         if buf.len() < max_out_len {
             return Err(Error::CryptoFail);
+        }
+
+        if self.cipher == PqdrCipher::Aegis256 {
+            let (msg, rest) = buf.split_at_mut(in_len);
+
+            let tag = aegis256::seal(key, &PQDR_AEGIS_NONCE, ad, msg);
+            rest[..PQDR_TAG_LEN].copy_from_slice(&tag);
+
+            return Ok(max_out_len);
         }
 
         let rc = self.with_key(key, |ctx| unsafe {
@@ -626,11 +738,29 @@ impl PqdrAead {
     }
 
     /// Opens `buf` (ciphertext and tag) in place under a packet key.
+    ///
+    /// If that fails, the contents of `buf` are lost.
     #[inline]
     pub fn open(
         &mut self, key: &[u8; 32], ad: &[u8], buf: &mut [u8],
     ) -> Result<usize> {
         let mut out_len = 0usize;
+
+        if self.cipher == PqdrCipher::Aegis256 {
+            let msg_len = buf
+                .len()
+                .checked_sub(PQDR_TAG_LEN)
+                .ok_or(Error::CryptoFail)?;
+
+            let (msg, tag) = buf.split_at_mut(msg_len);
+            let tag = (&*tag).try_into().map_err(|_| Error::CryptoFail)?;
+
+            if !aegis256::open(key, &PQDR_AEGIS_NONCE, ad, msg, tag) {
+                return Err(Error::CryptoFail);
+            }
+
+            return Ok(msg_len);
+        }
 
         let rc = self.with_key(key, |ctx| unsafe {
             EVP_AEAD_CTX_open(
@@ -652,12 +782,6 @@ impl PqdrAead {
         }
 
         Ok(out_len)
-    }
-}
-
-impl Default for PqdrAead {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -810,10 +934,13 @@ mod tests {
 
     #[test]
     fn pqdr_aead_rekeyed_matches_per_packet_context() {
-        let mut rekeyed = PqdrAead::new();
+        let mut rekeyed = PqdrAead::new(PqdrCipher::ChaCha20Poly1305);
         assert!(rekeyed.rekeyable.is_some());
 
-        let mut per_packet = PqdrAead { rekeyable: None };
+        let mut per_packet = PqdrAead {
+            cipher: PqdrCipher::ChaCha20Poly1305,
+            rekeyable: None,
+        };
 
         let ad = [0x11; 20];
         let mut key = [7u8; 32];
@@ -845,6 +972,129 @@ mod tests {
             assert_eq!(b[..len], plaintext[..]);
         }
     }
+
+    const PQDR_CIPHERS: [PqdrCipher; 3] = [
+        PqdrCipher::ChaCha20Poly1305,
+        PqdrCipher::Aes256Gcm,
+        PqdrCipher::Aegis256,
+    ];
+
+    #[test]
+    fn pqdr_ciphers_seal_and_open() {
+        let ad = [0x11; 20];
+        let mut key = [7u8; 32];
+
+        for cipher in PQDR_CIPHERS {
+            let mut aead = PqdrAead::new(cipher);
+            assert_eq!(aead.cipher(), cipher);
+
+            for len in (0..300).chain([1200, 1350, 16000]) {
+                key = *blake3::hash(&key).as_bytes();
+
+                let plaintext: Vec<u8> =
+                    (0..len).map(|i| (i * 7 + len) as u8).collect();
+
+                let mut sealed = plaintext.clone();
+                sealed.resize(len + 16, 0);
+
+                assert_eq!(aead.seal(&key, &ad, &mut sealed, len), Ok(len + 16));
+
+                let mut buf = sealed.clone();
+                assert_eq!(aead.open(&key, &ad, &mut buf), Ok(len));
+                assert_eq!(buf[..len], plaintext[..]);
+
+                // Not under another key or header, nor if it was changed.
+                let mut wrong_key = key;
+                wrong_key[31] ^= 1;
+                let mut buf = sealed.clone();
+                assert!(aead.open(&wrong_key, &ad, &mut buf).is_err());
+
+                let mut wrong_ad = ad;
+                wrong_ad[19] ^= 1;
+                let mut buf = sealed.clone();
+                assert!(aead.open(&key, &wrong_ad, &mut buf).is_err());
+
+                for i in [0, len / 2, len, len + 15] {
+                    let mut buf = sealed.clone();
+                    buf[i] ^= 0x80;
+                    assert!(aead.open(&key, &ad, &mut buf).is_err());
+                }
+
+                // Nor without room for a tag.
+                assert!(aead.seal(&key, &ad, &mut buf[..len], len).is_err());
+                assert!(aead.open(&key, &ad, &mut buf[..15]).is_err());
+            }
+        }
+    }
+
+    /// Each cipher is the one it claims to be: the same key, all-zero nonce,
+    /// header and plaintext give what independent implementations give.
+    #[test]
+    fn pqdr_ciphers_known_answers() {
+        let key: [u8; 32] = std::array::from_fn(|i| i as u8);
+        let ad: [u8; 20] = std::array::from_fn(|i| 0xa0 + i as u8);
+        let plaintext: [u8; 40] = std::array::from_fn(|i| 3 * i as u8);
+
+        for (cipher, expected) in [
+            (
+                PqdrCipher::ChaCha20Poly1305,
+                concat!(
+                    "18bb4438a1e9b4c40b7a42408b64640ac882c5ccdd921919a4b3b243",
+                    "7e622f01126b6e04bd814e283ebb5d8392c97038d562e42545eaf117"
+                ),
+            ),
+            (
+                PqdrCipher::Aes256Gcm,
+                concat!(
+                    "0ebfb3d7b92391a810b3b7143c0bbbb4e270606a14be226ac8d5fdd2",
+                    "91a8070b2e3c80d5469dca7308fd0a89631aa7b07d8c1d94b0fbcbd7"
+                ),
+            ),
+            (
+                PqdrCipher::Aegis256,
+                concat!(
+                    "9d1755dd7dce2c28ab122ab481330a994a13d0fa296d21202c8dd1f1",
+                    "d858b0b27fd95e37db52f40215e027063cd74a5e196aec8b353556db"
+                ),
+            ),
+        ] {
+            let mut buf = [0; 56];
+            buf[..40].copy_from_slice(&plaintext);
+
+            let mut aead = PqdrAead::new(cipher);
+            assert_eq!(aead.seal(&key, &ad, &mut buf, 40), Ok(56));
+
+            let hex: String = buf.iter().map(|b| format!("{b:02x}")).collect();
+            assert_eq!(hex, expected, "{}", cipher.name());
+        }
+    }
+
+    #[test]
+    fn pqdr_cipher_negotiation() {
+        for a in PQDR_CIPHERS {
+            assert_eq!(PqdrCipher::from_wire(a.to_wire()), a);
+
+            // Zero means that PQDR-QUIC is not supported.
+            assert_ne!(a.to_wire(), 0);
+
+            for b in PQDR_CIPHERS {
+                let expected = if a == b {
+                    a
+                } else {
+                    PqdrCipher::ChaCha20Poly1305
+                };
+
+                assert_eq!(a.negotiate(b), expected);
+                assert_eq!(b.negotiate(a), expected);
+            }
+        }
+
+        // Endpoints without a choice of ciphers send 1.
+        assert_eq!(PqdrCipher::default().to_wire(), 1);
+
+        // A cipher that we don't know.
+        assert_eq!(PqdrCipher::from_wire(200), PqdrCipher::ChaCha20Poly1305);
+    }
 }
 
 // BLAKE3-based key derivation for PQDR-QUIC
@@ -855,6 +1105,9 @@ pub mod ratchet;
 
 // Erasure code for the PQDR-QUIC public key chunks
 mod reed_solomon;
+
+// AEGIS-256 for PQDR-QUIC packet payloads
+mod aegis256;
 
 #[cfg(test)]
 mod kdf_bench;

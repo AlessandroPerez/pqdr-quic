@@ -123,6 +123,7 @@ pub fn connect(
     config.set_initial_rtt(conn_args.initial_rtt);
     config.set_max_idle_timeout(conn_args.idle_timeout);
     config.set_pqdr_ratchet_interval(conn_args.pqdr_ratchet_interval);
+    config.set_pqdr_cipher(conn_args.pqdr_cipher);
     config.enable_chacha20_preference(conn_args.prefer_chacha20);
     config.set_max_recv_udp_payload_size(MAX_DATAGRAM_SIZE);
     config.set_max_send_udp_payload_size(MAX_DATAGRAM_SIZE);
@@ -386,6 +387,12 @@ pub fn connect(
             // is not much anyone can do to recover.
 
             let app_proto = conn.application_proto();
+
+            // The cipher agreed with the server, which may not be the one
+            // asked for.
+            if let Some(cipher) = conn.pqdr_cipher() {
+                eprintln!("PQDR-QUIC payload cipher: {}", cipher.name());
+            }
 
             if alpns::HTTP_09.contains(&app_proto) {
                 http_conn = Some(Http09Conn::with_urls(

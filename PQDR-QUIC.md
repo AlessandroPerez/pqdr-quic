@@ -62,10 +62,10 @@ Together, these properties provide **continuous security**: compromise of any si
    - Timer-based epoch activation in the send path
    - Packet encryption using ratchet-derived keys
    - Packet decryption with ratchet state
-   - Packet protection (`crypto::PqdrAead` in `quiche/src/crypto/mod.rs`): ChaCha20-Poly1305 under the packet's key, with the QUIC header as associated data and a fixed nonce that is never sent (see [Nonce and Packet Number](#nonce-and-packet-number)), through one AEAD context per connection (see [Key Material Wiping](#key-material-wiping))
+   - Packet protection (`crypto::PqdrAead` in `quiche/src/crypto/mod.rs`): the agreed payload cipher (ChaCha20-Poly1305 by default, see [Payload Ciphers](#payload-ciphers)) under the packet's key, with the QUIC header as associated data and a fixed nonce that is never sent (see [Nonce and Packet Number](#nonce-and-packet-number)); for ChaCha20-Poly1305, through one AEAD context per connection (see [Key Material Wiping](#key-material-wiping))
 
 6. **Transport Parameter Negotiation** (`quiche/src/transport_params.rs`)
-   - PQDR-QUIC support parameter (0xFF00)
+   - PQDR-QUIC support parameter (0xFF00), whose value is the payload cipher that the endpoint asks for (see [Payload Ciphers](#payload-ciphers))
    - Only enables when both peers support it
    - Proper negotiation and logging
 
@@ -73,6 +73,7 @@ Together, these properties provide **continuous security**: compromise of any si
    - `Config::enable_pqdr_quic(bool)` method, disabled by default for compatibility
    - `Config::set_pqdr_ratchet_interval(Duration)`: epoch length (60 s by default)
    - `Config::enable_chacha20_preference(bool)`: make TLS prefer ChaCha20-Poly1305 (see [Cipher Suite Configuration](#cipher-suite-configuration))
+   - `Config::set_pqdr_cipher(PqdrCipher)`: the payload cipher to ask for, and `Connection::pqdr_cipher()`: the one agreed (see [Payload Ciphers](#payload-ciphers))
 
 ## Architecture
 
@@ -220,6 +221,8 @@ Programmatically, use `Config::set_pqdr_ratchet_interval(Duration)`.
 
 **Cipher selection**: both apps make TLS prefer ChaCha20-Poly1305 by default. Pass `--no-chacha20-preference` (on both sides) to let BoringSSL choose, i.e. AES-GCM on CPUs with AES instructions.
 
+**Payload cipher**: `--pqdr-cipher chacha20|aes256gcm|aegis256` (default `chacha20`; use the same value on both sides, or both fall back to ChaCha20-Poly1305). The client prints the cipher agreed with the server, as `PQDR-QUIC payload cipher: AEGIS-256`.
+
 ## Building
 
 PQDR-QUIC requires the vendored BoringSSL (default feature), which is built from the `quiche/deps/boringssl` submodule.
@@ -244,9 +247,25 @@ cargo build --release --package=quiche_apps
 
 ### Cipher Suite Configuration
 
-PQDR-QUIC always protects payloads with ChaCha20-Poly1305, because it has **zero key schedule cost**, which makes per-packet rekeying cheap. For a fair comparison, plain QUIC should use the same cipher.
+By default PQDR-QUIC protects payloads with ChaCha20-Poly1305, because it has **zero key schedule cost**, which makes per-packet rekeying cheap (see [Payload Ciphers](#payload-ciphers) for the others). For a fair comparison, plain QUIC should use the same cipher.
 
 Upstream BoringSSL prefers AES-GCM in TLS 1.3 on CPUs with AES instructions, and offers no regular API to change that order. `Config::enable_chacha20_preference(true)` makes it prefer ChaCha20-Poly1305 anyway, through BoringSSL's AES-hardware override (`SSL_CTX_set_aes_hw_override_for_testing`, which is C++-only and reached through the small wrapper in `quiche/src/tls/boringssl_shim.cc`). The apps enable it by default, so vanilla and PQDR runs both use ChaCha20-Poly1305 from a fresh clone, without modifying BoringSSL.
+
+### Payload Ciphers
+
+Every PQDR-QUIC packet has a key of its own, so what matters is how fast a cipher is with a new key for every packet. There are three (`quiche::PqdrCipher`), all with 16-byte tags and the fixed all-zero nonce:
+
+| Cipher | `--pqdr-cipher` | Value in 0xFF00 | With a new key for every packet |
+|---|---|---|---|
+| ChaCha20-Poly1305 (RFC 8439) | `chacha20` | 1 | No key schedule. The fastest without AES instructions. |
+| AES-256-GCM | `aes256gcm` | 2 | The AES key schedule and the GHASH key are computed for every packet, in a BoringSSL context set up, used and wiped for that packet. GHASH is only fast with carry-less multiplication (PCLMULQDQ). |
+| AEGIS-256 (RFC 10032) | `aegis256` | 3 | Built from AES rounds, with no key schedule: its state starts from the key and nonce. Only fast with AES instructions. |
+
+Each endpoint asks for one cipher, as the value of its 0xFF00 transport parameter. The cipher is used if both ask for the same one, and ChaCha20-Poly1305 otherwise (`Connection::pqdr_cipher()` tells which). Endpoints from before there was a choice send 1, which is ChaCha20-Poly1305, and accept any non-zero value as PQDR-QUIC support, so they interoperate with the others over ChaCha20-Poly1305. Transport parameters are authenticated by the TLS handshake, so an attacker can't change the choice.
+
+AES-256-GCM keeps no authentication key across packets: GCM's authentication key is derived from the packet's key, like everything else. With a fixed authentication key, a repeated tag mask would reveal it, and whoever knows it can forge packets.
+
+AEGIS-256 comes from `quiche/src/crypto/aegis256.rs`. On x86-64 CPUs with AES instructions it uses them directly, with SSE2 and nothing newer. Elsewhere it uses the `aegis` crate, whose x86-64 code needs AVX as well and otherwise falls back to AES in software: on the VM below, which has AES instructions but not AVX, that made PQDR-QUIC transfers four times slower with AEGIS-256 than with ChaCha20-Poly1305. Both are checked against the test vectors of RFC 10032 and against each other.
 
 ⚠️ **Note**: `tokio-quiche` uses the `boring` crate which doesn't have ML-KEM support. Use `quiche` directly or `quiche_apps` for PQDR-QUIC.
 
@@ -256,10 +275,11 @@ Upstream BoringSSL prefers AES-GCM in TLS 1.3 on CPUs with AES instructions, and
 
 - `quiche/src/crypto/blake3_kdf.rs`: BLAKE3 KDF unit tests, including reference values for every derivation
 - `quiche/src/crypto/reed_solomon.rs`: erasure code tests (decoding from any 19 of 76 chunks)
-- `quiche/src/crypto/mod.rs`: `PqdrAead` against a context set up for each packet (identical output for 300 packet lengths, each opens what the other sealed, a wrong key is rejected)
+- `quiche/src/crypto/mod.rs`: `PqdrAead` against a context set up for each packet (identical output for 300 packet lengths, each opens what the other sealed, a wrong key is rejected); every payload cipher seals and opens packets of many lengths and rejects a wrong key, a changed header and any changed byte, and gives the same output as an independent implementation (OpenSSL for ChaCha20-Poly1305 and AES-256-GCM, a separate AEGIS-256 checked against RFC 10032); the agreement on a cipher
+- `quiche/src/crypto/aegis256.rs`: AEGIS-256 against the test vectors of RFC 10032 (including those that must fail), and the AES-instruction code against the `aegis` crate for about 700 message and header lengths
 - `quiche/src/crypto/boringssl.rs`: BoringSSL's ChaCha20-Poly1305 context holds nothing but its key, and the kept context holds a key only while a packet is sealed or opened
 - `quiche/src/crypto/ratchet.rs`: ratchet state machine unit tests (key agreement, out-of-order delivery, epoch switches with lost or reordered packets, forged packets, public key chunk positions and decoding)
-- `quiche/src/pqdr_tests.rs`: end-to-end tests over an in-memory client/server pipe, with epochs shortened via `Config::set_pqdr_ratchet_interval` (many epoch switches, ciphertext split over several packets, lost HANDSHAKE_DONE, tampered packets, lost and reordered packets at an epoch switch, the server's first ratchet-protected packets lost, three quarters of the public key chunks lost in every epoch, ChaCha20 negotiation)
+- `quiche/src/pqdr_tests.rs`: end-to-end tests over an in-memory client/server pipe, with epochs shortened via `Config::set_pqdr_ratchet_interval` (many epoch switches, ciphertext split over several packets, lost HANDSHAKE_DONE, tampered packets, lost and reordered packets at an epoch switch, the server's first ratchet-protected packets lost, three quarters of the public key chunks lost in every epoch, ChaCha20 negotiation, every payload cipher across epoch switches, and the agreement on a payload cipher for every pair of choices)
 
 Run tests:
 ```bash
@@ -268,13 +288,13 @@ cargo test -p quiche --lib -- crypto:: pqdr_tests
 
 ### Performance Testing
 
-`performance_test.sh` compares vanilla QUIC and PQDR-QUIC with end-to-end transfers over loopback, using the release `quiche-server` and `quiche-client` (build them first, see [Building](#building)). Both configurations use ChaCha20-Poly1305.
+`performance_test.sh` compares vanilla QUIC and PQDR-QUIC with end-to-end transfers over loopback, using the release `quiche-server` and `quiche-client` (build them first, see [Building](#building)). By default both configurations use ChaCha20-Poly1305. With `--ciphers`, PQDR-QUIC runs once with each listed payload cipher, and every run checks that the client reports that cipher, so a silent fallback to ChaCha20-Poly1305 fails the test.
 
 No test data is stored, on disk or in memory, so a 20GB test needs neither 20GB of disk nor of RAM:
 
 - **Timed runs** serve a sparse file, created instantly with `truncate`: it takes no disk space and reads back as zeros at memory speed. The server streams it as the connection takes it, and the client's output is only counted, so nothing else competes for CPU during the measurement.
 - **Integrity check**: before the timed runs, one untimed transfer per configuration streams random data from `/dev/urandom` through a named pipe and compares hashes computed on both sides (`b3sum` if installed, otherwise `md5sum`). Hashing during the timed runs would itself slow them down noticeably on machines with few cores.
-- **Alternating runs**: the timed runs alternate between vanilla and PQDR-QUIC, so that slow changes in machine speed during the test (thermal throttling, background load, a busy VM host) affect both configurations alike.
+- **Alternating runs**: the timed runs alternate between vanilla and PQDR-QUIC (with each cipher), so that slow changes in machine speed during the test (thermal throttling, background load, a busy VM host) affect all configurations alike.
 
 #### Running Performance Tests
 
@@ -290,6 +310,10 @@ No test data is stored, on disk or in memory, so a 20GB test needs neither 20GB 
 
 # 10 runs for more robust statistics
 ./performance_test.sh --runs 10
+
+# Every payload cipher, with plain QUIC (and PQDR header protection) on the
+# TLS library's choice, i.e. AES-128-GCM on CPUs with AES instructions
+./performance_test.sh --runs 5 --ciphers "chacha20 aes256gcm aegis256" --tls-cipher default
 ```
 
 **Available flags**:
@@ -297,6 +321,8 @@ No test data is stored, on disk or in memory, so a 20GB test needs neither 20GB 
 - `--size GB`: Transfer size in GiB (default: 20)
 - `--no-verify`: Skip the integrity check
 - `--port PORT`: UDP port for the server (default: 4433)
+- `--ciphers "C ..."`: PQDR-QUIC payload ciphers to test, from `chacha20`, `aes256gcm` and `aegis256` (default: `chacha20`)
+- `--tls-cipher chacha20|default`: TLS cipher, ChaCha20-Poly1305 or the TLS library's choice (default: `chacha20`)
 - `--help`: Show usage information
 
 **Output**: Results are saved to `performance_results.txt` with:
@@ -349,6 +375,8 @@ The server's 1184-byte ML-KEM public key for the next epoch is split into 19 dat
 
 Chain keys, packet keys, cached skipped keys, KEM shared secrets, ML-KEM private keys, the TLS exporter secret and the key copy in the AEAD context are wiped from memory when dropped. Per-packet keys are wiped with a single volatile store each (`blake3_kdf::SecretKey`), which costs a few nanoseconds per packet; the rest uses the `zeroize` crate. BoringSSL's ChaCha20-Poly1305 context stores nothing but a copy of its key (the `chacha20_poly1305_ctx_holds_only_the_key` test checks this). So each connection sets up one context, and every packet's key is written into it, used and wiped again (`crypto::PqdrAead`): between packets the context holds no key, and no packet pays for setting up a context. Only the 32 key bytes are wiped; wiping the whole 608-byte context took longer than setting it up. A context that kept an old key would protect every packet with that key and the same nonce, so `PqdrAead` checks at run time, before keeping a context, that writing a key into it gives exactly the context that setting it up with that key would; if not, it sets up a context for every packet instead.
 
+With AES-256-GCM, each packet sets up its own context, which holds the expanded key and the GHASH key, and the whole context is wiped after the packet. AEGIS-256's state is wiped when the tag has been computed. In both cases copies left on the stack by BoringSSL or by the compiler are only overwritten by later calls, and the same goes for the `aegis` crate, which is used on CPUs without AES instructions.
+
 This is best effort: Rust moves values with plain memory copies, so short-lived copies can remain on the stack until overwritten, and the internal state of the BLAKE3 compression in the per-packet derivation is not wiped (the next packet's derivation overwrites it); the derivation's own copy of the chain key is.
 
 ### Known Limitations
@@ -400,7 +428,7 @@ QUIC uses 1200-byte UDP datagrams by default (minimum MTU size):
 │   ├─ STREAM Frame Header (~12 bytes)                   │
 │   └─ Application Data (~1138 bytes)                     │
 ├─────────────────────────────────────────────────────────┤
-│ AEAD Tag (16 bytes, ChaCha20-Poly1305)                  │
+│ AEAD Tag (16 bytes)                                     │
 └─────────────────────────────────────────────────────────┘
 
 Effective data per packet: ~1161 bytes (96.7% efficiency)

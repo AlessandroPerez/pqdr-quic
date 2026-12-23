@@ -89,6 +89,7 @@ use crate::crypto::boringssl::MLKEM768_PUBLIC_KEY_BYTES;
 use crate::crypto::boringssl::MLKEM_SHARED_SECRET_BYTES;
 use crate::crypto::reed_solomon;
 use crate::crypto::PqdrAead;
+use crate::crypto::PqdrCipher;
 use crate::Error;
 use crate::Result;
 
@@ -506,12 +507,14 @@ impl RatchetState {
             handshake_secret,
             is_client,
             Duration::from_millis(RATCHET_INTERVAL_MS),
+            PqdrCipher::default(),
         )
     }
 
-    /// Like `from_handshake_secret`, with a custom epoch length.
+    /// Like `from_handshake_secret`, with a custom epoch length and cipher.
     pub fn from_handshake_secret_with_interval(
         handshake_secret: &[u8], is_client: bool, interval: Duration,
+        cipher: PqdrCipher,
     ) -> Self {
         let root_key = blake3_kdf::init_root_key_from_handshake(handshake_secret);
 
@@ -531,7 +534,7 @@ impl RatchetState {
         let mut state = RatchetState {
             is_server,
             kdf: MessageKdf::new(),
-            aead: PqdrAead::new(),
+            aead: PqdrAead::new(cipher),
             epoch: 0,
             interval,
             client_lead: interval / EPOCH_FRACTION_DIVISOR,
@@ -816,6 +819,11 @@ impl RatchetState {
     #[inline]
     pub fn aead(&mut self) -> &mut PqdrAead {
         &mut self.aead
+    }
+
+    /// The cipher that packet payloads are protected with.
+    pub fn cipher(&self) -> PqdrCipher {
+        self.aead.cipher()
     }
 
     /// Derive encryption key for outgoing packet `pn`.

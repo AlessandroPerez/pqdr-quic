@@ -288,10 +288,13 @@ fn kdf_bench() {
 
     let key = [5u8; 32];
 
-    let mut aead = PqdrAead::new();
+    let mut aead = PqdrAead::new(PqdrCipher::ChaCha20Poly1305);
     assert!(aead.rekeyable.is_some());
 
-    let mut aead_per_packet = PqdrAead { rekeyable: None };
+    let mut aead_per_packet = PqdrAead {
+        cipher: PqdrCipher::ChaCha20Poly1305,
+        rekeyable: None,
+    };
 
     time("key: written into a kept context, wiped (current)", || {
         black_box(aead.with_key(&key, black_box).unwrap());
@@ -358,6 +361,21 @@ fn kdf_bench() {
         }
 
         black_box(&buf);
+    });
+
+    // The other ciphers, which always start from the packet's key.
+    for cipher in [PqdrCipher::Aes256Gcm, PqdrCipher::Aegis256] {
+        let mut aead = PqdrAead::new(cipher);
+
+        time(&format!("seal, {}, new key", cipher.name()), || {
+            black_box(aead.seal(&key, &ad, &mut buf, PKT_LEN).unwrap());
+        });
+    }
+
+    // The `aegis` crate's own code, which needs AVX for AES instructions.
+    time("seal, AEGIS-256 from the aegis crate, new key", || {
+        let (msg, _) = buf.split_at_mut(PKT_LEN);
+        black_box(aegis256::portable::seal(&key, &[0; 32], &ad, msg));
     });
 
     println!("ML-KEM-768, once per epoch:");
