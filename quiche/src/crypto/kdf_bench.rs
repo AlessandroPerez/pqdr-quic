@@ -372,12 +372,6 @@ fn kdf_bench() {
         });
     }
 
-    // The `aegis` crate's own code, which needs AVX for AES instructions.
-    time("seal, AEGIS-256 from the aegis crate, new key", || {
-        let (msg, _) = buf.split_at_mut(PKT_LEN);
-        black_box(aegis256::portable::seal(&key, &[0; 32], &ad, msg));
-    });
-
     println!("ML-KEM-768, once per epoch:");
 
     let (private_key, public_key) = MLKEM768_private_key::generate();

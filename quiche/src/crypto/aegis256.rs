@@ -24,13 +24,16 @@
 // NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 // SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-//! AEGIS-256 (RFC 10032), for PQDR-QUIC packet payloads.
+//! AEGIS-256 (RFC 10032), for PQDR-QUIC packet payloads, from the `aegis`
+//! crate.
 //!
-//! On x86-64 CPUs with AES instructions, this uses them directly, with no
-//! other instructions beyond SSE2. Elsewhere it uses the `aegis` crate, whose
-//! own x86-64 code also needs AVX: without AVX it falls back to AES in
-//! software, which made PQDR-QUIC transfers four times slower with AEGIS-256
-//! than with ChaCha20-Poly1305 on a CPU that has AES instructions but no AVX.
+//! On x86-64 the crate uses AES instructions only on CPUs that also have AVX.
+//! Without AVX it falls back to AES in software, which made PQDR-QUIC
+//! transfers four times slower with AEGIS-256 than with ChaCha20-Poly1305 on
+//! a CPU with AES instructions but no AVX: such CPUs should use another
+//! `PqdrCipher`.
+
+use aegis::aegis256::Aegis256;
 
 /// The length of the tag. RFC 10032 also allows 32 bytes; PQDR-QUIC only uses
 /// 16, as for its other ciphers.
@@ -41,281 +44,34 @@ pub(crate) const TAG_LEN: usize = 16;
 pub(crate) fn seal(
     key: &[u8; 32], nonce: &[u8; 32], ad: &[u8], msg: &mut [u8],
 ) -> [u8; TAG_LEN] {
-    #[cfg(target_arch = "x86_64")]
-    if std::arch::is_x86_feature_detected!("aes") {
-        // SAFETY: the CPU has AES instructions.
-        return unsafe { aesni::seal(key, nonce, ad, msg) };
-    }
+    let mut cipher = Aegis256::<TAG_LEN>::new(key, nonce);
+    let tag = cipher.encrypt_in_place(msg, ad);
+    wipe(&mut cipher);
 
-    portable::seal(key, nonce, ad, msg)
+    tag
 }
 
 /// Checks `tag` against `msg` and `ad`, and decrypts `msg` in place. If the
-/// tag doesn't match, `msg` is zeroed and `false` returned.
+/// tag doesn't match, `msg` is zeroed (by the crate) and `false` returned.
 #[inline]
 pub(crate) fn open(
     key: &[u8; 32], nonce: &[u8; 32], ad: &[u8], msg: &mut [u8],
     tag: &[u8; TAG_LEN],
 ) -> bool {
-    #[cfg(target_arch = "x86_64")]
-    if std::arch::is_x86_feature_detected!("aes") {
-        // SAFETY: the CPU has AES instructions.
-        return unsafe { aesni::open(key, nonce, ad, msg, tag) };
-    }
+    let mut cipher = Aegis256::<TAG_LEN>::new(key, nonce);
+    let ok = cipher.decrypt_in_place(msg, tag, ad).is_ok();
+    wipe(&mut cipher);
 
-    portable::open(key, nonce, ad, msg, tag)
+    ok
 }
 
-/// Compares two tags in constant time.
+/// Overwrites the crate's copy of the packet key. This is best effort, as
+/// for the other ciphers: the type is `Copy`, so the crate's functions may
+/// leave copies of their own on the stack.
 #[inline]
-fn tags_match(a: &[u8; TAG_LEN], b: &[u8; TAG_LEN]) -> bool {
-    let diff = a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y));
-
-    std::hint::black_box(diff) == 0
-}
-
-/// The `aegis` crate.
-pub(crate) mod portable {
-    use super::TAG_LEN;
-
-    use aegis::aegis256::Aegis256;
-
-    pub(crate) fn seal(
-        key: &[u8; 32], nonce: &[u8; 32], ad: &[u8], msg: &mut [u8],
-    ) -> [u8; TAG_LEN] {
-        Aegis256::<TAG_LEN>::new(key, nonce).encrypt_in_place(msg, ad)
-    }
-
-    pub(crate) fn open(
-        key: &[u8; 32], nonce: &[u8; 32], ad: &[u8], msg: &mut [u8],
-        tag: &[u8; TAG_LEN],
-    ) -> bool {
-        // The crate zeroes `msg` if the tag doesn't match.
-        Aegis256::<TAG_LEN>::new(key, nonce)
-            .decrypt_in_place(msg, tag, ad)
-            .is_ok()
-    }
-}
-
-/// With AES instructions, following RFC 10032, Section 3.
-#[cfg(target_arch = "x86_64")]
-mod aesni {
-    use super::tags_match;
-    use super::TAG_LEN;
-
-    use std::arch::x86_64::__m128i;
-    use std::arch::x86_64::_mm_aesenc_si128;
-    use std::arch::x86_64::_mm_and_si128;
-    use std::arch::x86_64::_mm_loadu_si128;
-    use std::arch::x86_64::_mm_set_epi64x;
-    use std::arch::x86_64::_mm_setzero_si128;
-    use std::arch::x86_64::_mm_storeu_si128;
-    use std::arch::x86_64::_mm_xor_si128;
-
-    const C0: [u8; 16] = [
-        0x00, 0x01, 0x01, 0x02, 0x03, 0x05, 0x08, 0x0d, 0x15, 0x22, 0x37, 0x59,
-        0x90, 0xe9, 0x79, 0x62,
-    ];
-
-    const C1: [u8; 16] = [
-        0xdb, 0x3d, 0x18, 0x55, 0x6d, 0xc2, 0x2f, 0xf1, 0x20, 0x11, 0x31, 0x42,
-        0x73, 0xb5, 0x28, 0xdd,
-    ];
-
-    /// The six 128-bit blocks of the state, S0 to S5.
-    pub(super) type State = [__m128i; 6];
-
-    #[inline]
-    #[target_feature(enable = "aes")]
-    unsafe fn load(b: &[u8; 16]) -> __m128i {
-        _mm_loadu_si128(b.as_ptr().cast())
-    }
-
-    #[inline]
-    #[target_feature(enable = "aes")]
-    unsafe fn store(b: &mut [u8; 16], v: __m128i) {
-        _mm_storeu_si128(b.as_mut_ptr().cast(), v)
-    }
-
-    /// `Update(M)`: each block goes through an AES round keyed with the next
-    /// block, and M enters through S0.
-    #[inline]
-    #[target_feature(enable = "aes")]
-    pub(super) unsafe fn update(s: &mut State, m: __m128i) {
-        let s5 = s[5];
-
-        s[5] = _mm_aesenc_si128(s[4], s[5]);
-        s[4] = _mm_aesenc_si128(s[3], s[4]);
-        s[3] = _mm_aesenc_si128(s[2], s[3]);
-        s[2] = _mm_aesenc_si128(s[1], s[2]);
-        s[1] = _mm_aesenc_si128(s[0], s[1]);
-        s[0] = _mm_aesenc_si128(s5, _mm_xor_si128(s[0], m));
-    }
-
-    /// The keystream block: S1 ^ S4 ^ S5 ^ (S2 & S3).
-    #[inline]
-    #[target_feature(enable = "aes")]
-    unsafe fn keystream(s: &State) -> __m128i {
-        _mm_xor_si128(
-            _mm_xor_si128(s[1], s[4]),
-            _mm_xor_si128(s[5], _mm_and_si128(s[2], s[3])),
-        )
-    }
-
-    /// `Init(key, nonce)`, then `Absorb` of the associated data.
-    #[inline]
-    #[target_feature(enable = "aes")]
-    unsafe fn init(key: &[u8; 32], nonce: &[u8; 32], ad: &[u8]) -> State {
-        let k0 = _mm_loadu_si128(key.as_ptr().cast());
-        let k1 = _mm_loadu_si128(key[16..].as_ptr().cast());
-        let n0 = _mm_loadu_si128(nonce.as_ptr().cast());
-        let n1 = _mm_loadu_si128(nonce[16..].as_ptr().cast());
-        let c0 = load(&C0);
-        let c1 = load(&C1);
-
-        let k0n0 = _mm_xor_si128(k0, n0);
-        let k1n1 = _mm_xor_si128(k1, n1);
-
-        let mut s = [
-            k0n0,
-            k1n1,
-            c1,
-            c0,
-            _mm_xor_si128(k0, c0),
-            _mm_xor_si128(k1, c1),
-        ];
-
-        for _ in 0..4 {
-            update(&mut s, k0);
-            update(&mut s, k1);
-            update(&mut s, k0n0);
-            update(&mut s, k1n1);
-        }
-
-        let mut blocks = ad.chunks_exact(16);
-
-        for block in &mut blocks {
-            update(&mut s, _mm_loadu_si128(block.as_ptr().cast()));
-        }
-
-        let rest = blocks.remainder();
-
-        if !rest.is_empty() {
-            let mut b = [0; 16];
-            b[..rest.len()].copy_from_slice(rest);
-            update(&mut s, load(&b));
-        }
-
-        s
-    }
-
-    /// `Finalize`: the tag, from the lengths in bits. The state is wiped.
-    #[inline]
-    #[target_feature(enable = "aes")]
-    unsafe fn finalize(
-        s: &mut State, ad_len: usize, msg_len: usize,
-    ) -> [u8; TAG_LEN] {
-        let lens = _mm_set_epi64x(
-            (msg_len as u64).wrapping_mul(8) as i64,
-            (ad_len as u64).wrapping_mul(8) as i64,
-        );
-
-        let t = _mm_xor_si128(s[3], lens);
-
-        for _ in 0..7 {
-            update(s, t);
-        }
-
-        let tag = _mm_xor_si128(
-            _mm_xor_si128(_mm_xor_si128(s[0], s[1]), _mm_xor_si128(s[2], s[3])),
-            _mm_xor_si128(s[4], s[5]),
-        );
-
-        // The state could decrypt the rest of a message, if there were more.
-        *s = [_mm_setzero_si128(); 6];
-        std::hint::black_box(&*s);
-
-        let mut out = [0; TAG_LEN];
-        store(&mut out, tag);
-
-        out
-    }
-
-    #[target_feature(enable = "aes")]
-    pub(super) unsafe fn seal(
-        key: &[u8; 32], nonce: &[u8; 32], ad: &[u8], msg: &mut [u8],
-    ) -> [u8; TAG_LEN] {
-        let msg_len = msg.len();
-        let mut s = init(key, nonce, ad);
-
-        let mut blocks = msg.chunks_exact_mut(16);
-
-        for block in &mut blocks {
-            let x = _mm_loadu_si128(block.as_ptr().cast());
-            let c = _mm_xor_si128(x, keystream(&s));
-
-            _mm_storeu_si128(block.as_mut_ptr().cast(), c);
-            update(&mut s, x);
-        }
-
-        let rest = blocks.into_remainder();
-
-        if !rest.is_empty() {
-            let mut b = [0; 16];
-            b[..rest.len()].copy_from_slice(rest);
-
-            let x = load(&b);
-            store(&mut b, _mm_xor_si128(x, keystream(&s)));
-            rest.copy_from_slice(&b[..rest.len()]);
-
-            update(&mut s, x);
-        }
-
-        finalize(&mut s, ad.len(), msg_len)
-    }
-
-    #[target_feature(enable = "aes")]
-    pub(super) unsafe fn open(
-        key: &[u8; 32], nonce: &[u8; 32], ad: &[u8], msg: &mut [u8],
-        tag: &[u8; TAG_LEN],
-    ) -> bool {
-        let msg_len = msg.len();
-        let mut s = init(key, nonce, ad);
-
-        let mut blocks = msg.chunks_exact_mut(16);
-
-        for block in &mut blocks {
-            let c = _mm_loadu_si128(block.as_ptr().cast());
-            let x = _mm_xor_si128(c, keystream(&s));
-
-            _mm_storeu_si128(block.as_mut_ptr().cast(), x);
-            update(&mut s, x);
-        }
-
-        let rest = blocks.into_remainder();
-
-        if !rest.is_empty() {
-            let mut b = [0; 16];
-            b[..rest.len()].copy_from_slice(rest);
-
-            let x = _mm_xor_si128(load(&b), keystream(&s));
-            store(&mut b, x);
-            rest.copy_from_slice(&b[..rest.len()]);
-
-            // The state takes the plaintext, zero-padded: the bytes after it
-            // hold keystream.
-            b[rest.len()..].fill(0);
-            update(&mut s, load(&b));
-        }
-
-        let ok = tags_match(&finalize(&mut s, ad.len(), msg_len), tag);
-
-        if !ok {
-            msg.fill(0);
-        }
-
-        ok
-    }
+fn wipe(cipher: &mut Aegis256<TAG_LEN>) {
+    *cipher = Aegis256::new(&[0; 32], &[0; 32]);
+    std::hint::black_box(cipher);
 }
 
 #[cfg(test)]
@@ -333,35 +89,6 @@ mod tests {
 
     fn key32(s: &str) -> [u8; 32] {
         unhex(s).try_into().unwrap()
-    }
-
-    type Seal = fn(&[u8; 32], &[u8; 32], &[u8], &mut [u8]) -> [u8; TAG_LEN];
-    type Open =
-        fn(&[u8; 32], &[u8; 32], &[u8], &mut [u8], &[u8; TAG_LEN]) -> bool;
-
-    /// Every implementation that this CPU can run, by name.
-    fn implementations() -> Vec<(&'static str, Seal, Open)> {
-        let mut v: Vec<(&'static str, Seal, Open)> = vec![
-            ("dispatch", seal, open),
-            ("portable", portable::seal, portable::open),
-        ];
-
-        #[cfg(target_arch = "x86_64")]
-        if std::arch::is_x86_feature_detected!("aes") {
-            fn s(k: &[u8; 32], n: &[u8; 32], a: &[u8], m: &mut [u8]) -> [u8; 16] {
-                unsafe { aesni::seal(k, n, a, m) }
-            }
-
-            fn o(
-                k: &[u8; 32], n: &[u8; 32], a: &[u8], m: &mut [u8], t: &[u8; 16],
-            ) -> bool {
-                unsafe { aesni::open(k, n, a, m, t) }
-            }
-
-            v.push(("aesni", s, o));
-        }
-
-        v
     }
 
     const KEY: &str = "10010000000000000000000000000000
@@ -453,84 +180,33 @@ mod tests {
 
     #[test]
     fn rfc_vectors() {
-        for (name, seal, open) in implementations() {
-            for (key, nonce, ad, msg, ct, tag) in VECTORS {
-                let (key, nonce) = (key32(key), key32(nonce));
-                let (ad, msg) = (unhex(ad), unhex(msg));
+        for (key, nonce, ad, msg, ct, tag) in VECTORS {
+            let (key, nonce) = (key32(key), key32(nonce));
+            let (ad, msg) = (unhex(ad), unhex(msg));
 
-                let mut buf = msg.clone();
-                let got = seal(&key, &nonce, &ad, &mut buf);
-                assert_eq!(buf, unhex(ct), "{name}");
-                assert_eq!(got.to_vec(), unhex(tag), "{name}");
+            let mut buf = msg.clone();
+            let got = seal(&key, &nonce, &ad, &mut buf);
+            assert_eq!(buf, unhex(ct));
+            assert_eq!(got.to_vec(), unhex(tag));
 
-                assert!(open(&key, &nonce, &ad, &mut buf, &got), "{name}");
-                assert_eq!(buf, msg, "{name}");
-            }
+            assert!(open(&key, &nonce, &ad, &mut buf, &got));
+            assert_eq!(buf, msg);
+        }
 
-            for (key, nonce, ad, ct, tag) in BAD_VECTORS {
-                let (key, nonce) = (key32(key), key32(nonce));
-                let tag: [u8; 16] = unhex(tag).try_into().unwrap();
+        for (key, nonce, ad, ct, tag) in BAD_VECTORS {
+            let (key, nonce) = (key32(key), key32(nonce));
+            let tag: [u8; 16] = unhex(tag).try_into().unwrap();
 
-                let mut buf = unhex(ct);
-                assert!(
-                    !open(&key, &nonce, &unhex(ad), &mut buf, &tag),
-                    "{name}"
-                );
-                assert!(buf.iter().all(|&b| b == 0), "{name}");
-            }
+            let mut buf = unhex(ct);
+            assert!(!open(&key, &nonce, &unhex(ad), &mut buf, &tag));
+            assert!(buf.iter().all(|&b| b == 0));
         }
     }
 
-    /// RFC 10032, Appendix A.3.1.
-    #[cfg(target_arch = "x86_64")]
+    /// Round trips on lengths around block boundaries and packet sizes, and a
+    /// changed bit in the ciphertext, the tag or the associated data fails.
     #[test]
-    fn rfc_update_vector() {
-        if !std::arch::is_x86_feature_detected!("aes") {
-            return;
-        }
-
-        let block = |s: &str| -> [u8; 16] { unhex(s).try_into().unwrap() };
-
-        let before = [
-            "1fa1207ed76c86f2c4bb40e8b395b43e",
-            "b44c375e6c1e1978db64bcd12e9e332f",
-            "0dab84bfa9f0226432ff630f233d4e5b",
-            "d7ef65c9b93e8ee60c75161407b066e7",
-            "a760bb3da073fbd92bdc24734b1f56fb",
-            "a828a18d6a964497ac6e7e53c5f55c73",
-        ];
-        let m = "b165617ed04ab738afb2612c6d18a1ec";
-        let after = [
-            "e6bc643bae82dfa3d991b1b323839dcd",
-            "648578232ba0f2f0a3677f617dc052c3",
-            "ea788e0e572044a46059212dd007a789",
-            "2f1498ae19b80da13fba698f088a8590",
-            "a54c2ee95e8c2a2c3dae2ec743ae6b86",
-            "a3240fceb68e32d5d114df1b5363ab67",
-        ];
-
-        unsafe {
-            use std::arch::x86_64::_mm_loadu_si128;
-            use std::arch::x86_64::_mm_storeu_si128;
-
-            let mut s: aesni::State =
-                before.map(|b| _mm_loadu_si128(block(b).as_ptr().cast()));
-
-            aesni::update(&mut s, _mm_loadu_si128(block(m).as_ptr().cast()));
-
-            for (i, expected) in after.iter().enumerate() {
-                let mut out = [0u8; 16];
-                _mm_storeu_si128(out.as_mut_ptr().cast(), s[i]);
-                assert_eq!(out, block(expected), "S{i}");
-            }
-        }
-    }
-
-    /// All implementations agree, on lengths around block boundaries and
-    /// packet sizes, and each rejects any changed bit.
-    #[test]
-    fn implementations_agree() {
-        let impls = implementations();
+    fn round_trips_and_rejects_changes() {
         let mut seed = [3u8; 32];
 
         for msg_len in (0..=100).chain([1200, 1350, 1452, 16383]) {
@@ -546,43 +222,29 @@ mod tests {
                 stream.fill(&mut ad);
                 stream.fill(&mut msg);
 
-                let mut first: Option<(Vec<u8>, [u8; 16])> = None;
+                let mut buf = msg.clone();
+                let tag = seal(&key, &nonce, &ad, &mut buf);
 
-                for (name, seal, open) in &impls {
-                    let mut buf = msg.clone();
-                    let tag = seal(&key, &nonce, &ad, &mut buf);
+                let mut opened = buf.clone();
+                assert!(open(&key, &nonce, &ad, &mut opened, &tag));
+                assert_eq!(opened, msg);
 
-                    match first {
-                        Some((ref ct, ref t)) => {
-                            assert_eq!(&buf, ct, "{name} {msg_len} {ad_len}");
-                            assert_eq!(&tag, t, "{name} {msg_len} {ad_len}");
-                        },
+                if msg_len > 0 {
+                    let mut bad = buf.clone();
+                    bad[msg_len - 1] ^= 0x80;
+                    assert!(!open(&key, &nonce, &ad, &mut bad, &tag));
+                }
 
-                        None => first = Some((buf.clone(), tag)),
-                    }
+                let mut bad_tag = tag;
+                bad_tag[0] ^= 1;
+                let mut b = buf.clone();
+                assert!(!open(&key, &nonce, &ad, &mut b, &bad_tag));
 
-                    let mut opened = buf.clone();
-                    assert!(open(&key, &nonce, &ad, &mut opened, &tag));
-                    assert_eq!(opened, msg);
-
-                    // One changed bit, in each of ciphertext, tag and ad.
-                    if msg_len > 0 {
-                        let mut bad = buf.clone();
-                        bad[msg_len - 1] ^= 0x80;
-                        assert!(!open(&key, &nonce, &ad, &mut bad, &tag));
-                    }
-
-                    let mut bad_tag = tag;
-                    bad_tag[0] ^= 1;
+                if ad_len > 0 {
+                    let mut bad_ad = ad.clone();
+                    bad_ad[ad_len / 2] ^= 4;
                     let mut b = buf.clone();
-                    assert!(!open(&key, &nonce, &ad, &mut b, &bad_tag));
-
-                    if ad_len > 0 {
-                        let mut bad_ad = ad.clone();
-                        bad_ad[ad_len / 2] ^= 4;
-                        let mut b = buf.clone();
-                        assert!(!open(&key, &nonce, &bad_ad, &mut b, &tag));
-                    }
+                    assert!(!open(&key, &nonce, &bad_ad, &mut b, &tag));
                 }
             }
         }
