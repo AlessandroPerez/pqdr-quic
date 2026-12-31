@@ -20,6 +20,12 @@
 # uses ChaCha20-Poly1305 (the apps prefer it), as do PQDR-QUIC payloads, so the
 # comparison isolates the cost of PQDR-QUIC's per-packet ratchet. With
 # --tls-cipher default, TLS picks AES-128-GCM on CPUs with AES instructions.
+#
+# With --perf, perf stat also counts the CPU cycles that client and server
+# spend in user space during each timed run (and in the kernel where
+# kernel.perf_event_paranoid allows it), reported per byte transferred.
+# Cycles do not change with the CPU's frequency, unlike throughput. Without
+# cycle counters (a VM without a PMU), it counts CPU time instead.
 
 set -uo pipefail
 
@@ -31,6 +37,7 @@ VERIFY=1
 PORT=4433
 CIPHERS="chacha20"
 TLS_CIPHER=chacha20
+PERF=0
 
 usage() {
     echo "Usage: $0 [--runs N] [--size GB] [--no-verify] [--port PORT]"
@@ -42,6 +49,8 @@ usage() {
     echo "               aes256gcm and aegis256 (default: chacha20)"
     echo "  --tls-cipher chacha20|default  TLS cipher: ChaCha20-Poly1305, or the"
     echo "               TLS library's choice (default: chacha20)"
+    echo "  --perf       Also count client and server CPU cycles per byte with"
+    echo "               perf stat (CPU time where there are no cycle counters)"
     echo "  --help       Show this help message"
 }
 
@@ -70,6 +79,10 @@ while [[ $# -gt 0 ]]; do
         --tls-cipher)
             TLS_CIPHER="$2"
             shift 2
+            ;;
+        --perf)
+            PERF=1
+            shift
             ;;
         -h|--help)
             usage
@@ -159,6 +172,27 @@ if [ ! -x "$SERVER_BIN" ] || [ ! -x "$CLIENT_BIN" ]; then
     exit 1
 fi
 
+# Events for --perf: user-space cycles and instructions, kernel cycles where
+# perf_event_paranoid allows them, and CPU time, which perf can always count.
+PERF_EVENTS=
+if [ "$PERF" = 1 ]; then
+    if ! command -v perf > /dev/null; then
+        echo -e "${RED}Error: --perf needs 'perf' (Arch: perf, Ubuntu: linux-tools-\$(uname -r))${NC}"
+        exit 1
+    fi
+
+    if perf stat -e cycles:u true > /dev/null 2>&1; then
+        PERF_EVENTS="cycles:u,instructions:u"
+        if perf stat -e cycles:k true > /dev/null 2>&1; then
+            PERF_EVENTS+=",cycles:k"
+        fi
+        PERF_EVENTS+=",task-clock"
+    else
+        PERF_EVENTS="task-clock"
+        echo -e "${YELLOW}No CPU cycle counters (a VM without a PMU?): counting CPU time only${NC}"
+    fi
+fi
+
 if command -v b3sum > /dev/null; then
     HASH_TOOL=b3sum
 else
@@ -169,6 +203,7 @@ fi
 WWW=$(mktemp -d)
 SERVER_LOG="$WWW/server.log"
 SERVER_PID=
+PERF_SERVER_PID=
 
 GENERATOR_PID=
 
@@ -208,6 +243,9 @@ echo "=============================================="
 echo "QUIC Performance Test - ${FILE_SIZE_GB}GB File Transfer"
 echo "Runs per configuration: $RUNS"
 echo "Configurations: ${CONFIGS[*]} (TLS cipher: $TLS_CIPHER)"
+if [ "$PERF" = 1 ]; then
+    echo "perf stat events: $PERF_EVENTS"
+fi
 echo "=============================================="
 echo ""
 
@@ -232,9 +270,24 @@ start_server() {
         cat "$SERVER_LOG" >&2
         exit 1
     fi
+
+    # The server is counted from here, after its start-up, until
+    # stop_server. perf stat prints its counts on SIGINT.
+    if [ -n "${PERF_SERVER_OUT:-}" ]; then
+        perf stat -x, -o "$PERF_SERVER_OUT" -e "$PERF_EVENTS" \
+            -p "$SERVER_PID" 2> /dev/null &
+        PERF_SERVER_PID=$!
+        sleep 0.5
+    fi
 }
 
 stop_server() {
+    if [ -n "$PERF_SERVER_PID" ]; then
+        kill -INT "$PERF_SERVER_PID" 2> /dev/null || true
+        wait "$PERF_SERVER_PID" 2> /dev/null || true
+        PERF_SERVER_PID=
+    fi
+
     if [ -n "$SERVER_PID" ]; then
         kill "$SERVER_PID" 2> /dev/null || true
         wait "$SERVER_PID" 2> /dev/null || true
@@ -250,7 +303,12 @@ download() {
     local extra
     read -r -a extra <<< "$(config_args "$1" | tr '\n' ' ')"
 
-    "$CLIENT_BIN" \
+    local counted=()
+    if [ -n "${PERF_CLIENT_OUT:-}" ]; then
+        counted=(perf stat -x, -o "$PERF_CLIENT_OUT" -e "$PERF_EVENTS" --)
+    fi
+
+    "${counted[@]}" "$CLIENT_BIN" \
         --no-verify \
         "${COMMON_ARGS[@]}" \
         "${extra[@]}" \
@@ -378,6 +436,48 @@ calculate_stats() {
     echo "$mean $median $stddev $min $max $cv"
 }
 
+# perf_counts <csv>: prints the user cycles, kernel cycles and CPU time (ms)
+# from perf stat's CSV output, summing the core types of hybrid CPUs (which
+# perf lists as cpu_core/cycles/u and cpu_atom/cycles/u), with "-" for what
+# was not counted.
+perf_counts() {
+    awk -F, '
+        function out(have, v, fmt) {
+            if (have) printf fmt, v; else printf "-"
+        }
+        /^#/ || NF < 3 || $1 !~ /^[0-9.]+$/ { next }
+        $3 ~ /cycles/ && $3 ~ /[:\/]k\/?$/ { ck += $1; hk = 1; next }
+        $3 ~ /cycles/ { cu += $1; hu = 1; next }
+        $3 ~ /task-clock/ { ms += $1; hm = 1; next }
+        END {
+            out(hu, cu, "%.0f"); printf " "
+            out(hk, ck, "%.0f"); printf " "
+            out(hm, ms, "%.3f"); printf "\n"
+        }' "$1" 2> /dev/null || echo "- - -"
+}
+
+# per_byte <csv>: prints user cycles, kernel cycles and CPU nanoseconds, each
+# per byte of the transfer, with "-" for what was not counted.
+per_byte() {
+    local cu ck ms
+    read -r cu ck ms <<< "$(perf_counts "$1")"
+
+    local v
+    for v in "$cu" "$ck"; do
+        if [ "$v" = - ]; then
+            printf -- "- "
+        else
+            printf "%s " "$(echo "scale=3; $v / $FILE_SIZE_BYTES" | bc | leading_zero)"
+        fi
+    done
+
+    if [ "$ms" = - ]; then
+        echo "-"
+    else
+        echo "scale=3; $ms * 1000000 / $FILE_SIZE_BYTES" | bc | leading_zero
+    fi
+}
+
 # run_test <config> <run number>: sets DOWNLOAD_TIME, THROUGHPUT and
 # BYTES_RECEIVED.
 run_test() {
@@ -390,6 +490,12 @@ run_test() {
     echo -e "${GREEN}Test: $test_name (Run $run_number/$RUNS)${NC}"
     echo "=============================================="
 
+    if [ "$PERF" = 1 ]; then
+        PERF_SERVER_OUT="$WWW/perf-server.csv"
+        PERF_CLIENT_OUT="$WWW/perf-client.csv"
+        rm -f "$PERF_SERVER_OUT" "$PERF_CLIENT_OUT"
+    fi
+
     start_server "$config"
 
     echo -e "${BLUE}Downloading ${FILE_SIZE_GB}GB...${NC}"
@@ -401,6 +507,9 @@ run_test() {
     end_time=$(date +%s.%N)
 
     stop_server
+
+    PERF_SERVER_OUT=
+    PERF_CLIENT_OUT=
 
     if ! check_cipher "$config"; then
         WRONG_CIPHER=$((WRONG_CIPHER + 1))
@@ -423,6 +532,14 @@ run_test() {
     echo "Download time:      ${DOWNLOAD_TIME}s"
     echo "Throughput:         ${THROUGHPUT} Mbps"
     echo "Bytes received:     ${BYTES_RECEIVED}"
+
+    if [ "$PERF" = 1 ]; then
+        read -r CLIENT_CU CLIENT_CK CLIENT_NS <<< "$(per_byte "$WWW/perf-client.csv")"
+        read -r SERVER_CU SERVER_CK SERVER_NS <<< "$(per_byte "$WWW/perf-server.csv")"
+        echo "Cycles per byte:    client $CLIENT_CU user, $CLIENT_CK kernel; server $SERVER_CU user, $SERVER_CK kernel"
+        echo "CPU ns per byte:    client $CLIENT_NS, server $SERVER_NS"
+    fi
+
     echo ""
 
     sleep 2
@@ -468,6 +585,11 @@ WRONG_CIPHER=0
 declare -A DOWNLOAD_TIMES
 declare -A THROUGHPUTS
 
+# With --perf, per byte: user and kernel cycles and CPU time, client and
+# server, and the sums of both ends.
+PERF_METRICS=(client_cu server_cu total_cu client_ck server_ck total_ck client_ns server_ns total_ns)
+declare -A PERF_VALUES
+
 # run_and_record <config> <run number>
 run_and_record() {
     local config=$1
@@ -480,12 +602,49 @@ run_and_record() {
     DOWNLOAD_TIMES[$config]+="$DOWNLOAD_TIME "
     THROUGHPUTS[$config]+="$THROUGHPUT "
 
+    if [ "$PERF" = 1 ]; then
+        record_perf "$config" client_cu "$CLIENT_CU" server_cu "$SERVER_CU" total_cu "$(add_values "$CLIENT_CU" "$SERVER_CU")"
+        record_perf "$config" client_ck "$CLIENT_CK" server_ck "$SERVER_CK" total_ck "$(add_values "$CLIENT_CK" "$SERVER_CK")"
+        record_perf "$config" client_ns "$CLIENT_NS" server_ns "$SERVER_NS" total_ns "$(add_values "$CLIENT_NS" "$SERVER_NS")"
+    fi
+
     # Save individual result
     echo "=== $name - Run $i ===" >> "$RESULTS_FILE"
     echo "Download time:      ${DOWNLOAD_TIME}s" >> "$RESULTS_FILE"
     echo "Throughput:         ${THROUGHPUT} Mbps" >> "$RESULTS_FILE"
     echo "Bytes received:     ${BYTES_RECEIVED}" >> "$RESULTS_FILE"
+
+    if [ "$PERF" = 1 ]; then
+        {
+            echo "Cycles per byte:    client $CLIENT_CU user, $CLIENT_CK kernel; server $SERVER_CU user, $SERVER_CK kernel"
+            echo "CPU ns per byte:    client $CLIENT_NS, server $SERVER_NS"
+        } >> "$RESULTS_FILE"
+    fi
+
     echo "" >> "$RESULTS_FILE"
+}
+
+# add_values <a> <b>: a + b, or "-" if either is missing.
+add_values() {
+    if [ "$1" = - ] || [ "$2" = - ]; then
+        echo -
+    else
+        echo "$1 + $2" | bc | leading_zero
+    fi
+}
+
+# record_perf <config> <metric> <value> [<metric> <value> ...]: values that
+# were not counted ("-") are left out.
+record_perf() {
+    local config=$1
+    shift
+
+    while [ $# -gt 0 ]; do
+        if [ "$2" != - ]; then
+            PERF_VALUES[$config,$1]+="$2 "
+        fi
+        shift 2
+    done
 }
 
 # The configurations take turns, so that slow changes in machine speed
@@ -571,6 +730,59 @@ for config in "${CONFIGS[@]}"; do
     DL_MEAN_OF[$config]=$LAST_DL_MEAN
 done
 
+# perf_label <metric>
+perf_label() {
+    local side=${1%_*}
+    case ${1#*_} in
+        cu) echo "Cycles per byte, $side, user space" ;;
+        ck) echo "Cycles per byte, $side, kernel" ;;
+        ns) echo "CPU ns per byte, $side" ;;
+    esac
+}
+
+# The median of each perf metric, by configuration; the statistics keep
+# three decimals here, as cycles per byte are small numbers.
+declare -A PERF_MEDIAN_OF
+
+if [ "$PERF" = 1 ]; then
+    echo -e "${BLUE}CPU cost per byte (perf stat), median [min-max] of $RUNS runs:${NC}"
+    {
+        echo "=================================="
+        echo "CPU cost per byte (perf stat), median [min-max] of $RUNS runs"
+        echo "=================================="
+    } >> "$RESULTS_FILE"
+
+    for config in "${CONFIGS[@]}"; do
+        label=$(config_label "$config")
+        echo "  $label:"
+        echo "$label:" >> "$RESULTS_FILE"
+
+        for metric in "${PERF_METRICS[@]}"; do
+            values=${PERF_VALUES[$config,$metric]:-}
+            if [ -z "$values" ]; then
+                continue
+            fi
+
+            # shellcheck disable=SC2086
+            sorted=($(printf '%s\n' $values | sort -n))
+            count=${#sorted[@]}
+            if [ $((count % 2)) -eq 0 ]; then
+                median=$(echo "scale=3; (${sorted[$((count / 2 - 1))]} + ${sorted[$((count / 2))]}) / 2" | bc | leading_zero)
+            else
+                median=${sorted[$((count / 2))]}
+            fi
+            PERF_MEDIAN_OF[$config,$metric]=$median
+
+            line="$(perf_label "$metric"): $median [${sorted[0]}-${sorted[$((count - 1))]}]"
+            echo "    $line"
+            echo "  $line" >> "$RESULTS_FILE"
+        done
+    done
+
+    echo ""
+    echo "" >> "$RESULTS_FILE"
+fi
+
 # Performance comparison
 echo -e "${BLUE}Performance Comparison:${NC}"
 
@@ -605,6 +817,20 @@ for config in "${CONFIGS[@]}"; do
         echo "  Throughput difference: ${throughput_diff}%"
         echo "  Download time overhead: ${overhead}%"
     } >> "$RESULTS_FILE"
+
+    # Client and server together, from the medians.
+    for metric in total_cu total_ck total_ns; do
+        base=${PERF_MEDIAN_OF[vanilla,$metric]:-}
+        value=${PERF_MEDIAN_OF[$config,$metric]:-}
+        if [ -z "$base" ] || [ -z "$value" ] || [ "$(echo "$base == 0" | bc)" = 1 ]; then
+            continue
+        fi
+
+        diff=$(echo "scale=2; ($value - $base) * 100 / $base" | bc | leading_zero)
+        line="$(perf_label "$metric" | sed 's/, total//'), both ends: ${diff}%"
+        echo "    $line"
+        echo "  $line" >> "$RESULTS_FILE"
+    done
 done
 echo ""
 

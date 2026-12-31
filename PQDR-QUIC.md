@@ -314,7 +314,12 @@ No test data is stored, on disk or in memory, so a 20GB test needs neither 20GB 
 # Every payload cipher, with plain QUIC (and PQDR header protection) on the
 # TLS library's choice, i.e. AES-128-GCM on CPUs with AES instructions
 ./performance_test.sh --runs 5 --ciphers "chacha20 aes256gcm aegis256" --tls-cipher default
+
+# The same, also counting CPU cycles per byte with perf stat
+./performance_test.sh --runs 5 --ciphers "chacha20 aes256gcm aegis256" --tls-cipher default --perf
 ```
+
+**CPU cost with `--perf`**: `perf stat` counts the cycles that client and server each spend in user space during every timed run, divided by the bytes transferred. Cycles do not change with the CPU's frequency, so they vary far less from run to run than throughput does. Kernel cycles, mostly the UDP stack, are counted too where `kernel.perf_event_paranoid` is 1 or less (`sudo sysctl kernel.perf_event_paranoid=1`, until the next reboot); with the default of 2 only user space is counted, which is where the encryption runs. CPU time per byte (perf's `task-clock`, user and kernel) is always reported, and is the only measure on machines without cycle counters, such as a VM with a generic CPU model. The server is counted from after its start-up; the client from start to exit, handshake included. On hybrid CPUs the cycles of P-cores and E-cores are added up.
 
 **Available flags**:
 - `--runs N`: Number of timed runs per configuration (default: 1)
@@ -323,6 +328,7 @@ No test data is stored, on disk or in memory, so a 20GB test needs neither 20GB 
 - `--port PORT`: UDP port for the server (default: 4433)
 - `--ciphers "C ..."`: PQDR-QUIC payload ciphers to test, from `chacha20`, `aes256gcm` and `aegis256` (default: `chacha20`)
 - `--tls-cipher chacha20|default`: TLS cipher, ChaCha20-Poly1305 or the TLS library's choice (default: `chacha20`)
+- `--perf`: Also count client and server CPU cycles per byte with `perf stat` (CPU time where there are no cycle counters)
 - `--help`: Show usage information
 
 **Output**: Results are saved to `performance_results.txt` with:
@@ -330,6 +336,7 @@ No test data is stored, on disk or in memory, so a 20GB test needs neither 20GB 
 - Individual run results (download time, throughput, bytes received)
 - Aggregate statistics (mean, median, standard deviation, min, max, CV%)
 - Performance comparison (overhead percentage)
+- With `--perf`: cycles and CPU time per byte for each run, their medians by configuration, and the difference from vanilla QUIC for both ends together
 
 Throughput is reported in Mbps computed as `GiB × 1024 × 8 / seconds`.
 
